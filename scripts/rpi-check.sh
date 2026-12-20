@@ -1,12 +1,12 @@
 #!/bin/sh
 # rpi-check.sh: offline structural checks for the RPI workflow.
-# Framework-owned; see .agents/rpi/WORKFLOW.md. POSIX sh and utilities only.
+# Framework-owned; see .agents/rpi/CHECKER.md. POSIX sh and utilities only.
 #
 # Usage: sh scripts/rpi-check.sh [ROOT]
 #   ROOT defaults to the parent of this script's directory.
 #
 # Exit 0 when every check passes, 1 otherwise. Diagnostics go to stderr as
-# "FAIL: [<rule ID>] <diagnostic>", where the rule ID is listed in WORKFLOW.md
+# "FAIL: [<rule ID>] <diagnostic>", where the rule ID is listed in CHECKER.md
 # section 3 and the diagnostic is usually "<path>[:<line>]: <message>" (a few
 # scaffold diagnostics name the path last); every check runs before exiting.
 
@@ -534,6 +534,7 @@ for req in \
 	scripts/check.sh \
 	scripts/rpi-check.sh \
 	.agents/rpi/WORKFLOW.md \
+	.agents/rpi/CHECKER.md \
 	.agents/rpi/hooks/pre-push
 do
 	[ -f "$ROOT/$req" ] || fail RPI-SCAFFOLD-FILES "missing required file: $req"

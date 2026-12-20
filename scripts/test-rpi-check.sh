@@ -29,7 +29,7 @@ skill_rel=.agents/skills/rpi-research/SKILL.md
 
 mkdir -p "$baseline/$task_rel" "$baseline/$template_rel" "$baseline/.agents/rpi/hooks" "$baseline/scripts"
 # These scaffold files are presence checks. Only the framework checker is run.
-touch "$baseline/AGENTS.md" "$baseline/README.md" "$baseline/.agents/rpi/WORKFLOW.md" \
+touch "$baseline/AGENTS.md" "$baseline/README.md" "$baseline/.agents/rpi/WORKFLOW.md" "$baseline/.agents/rpi/CHECKER.md" \
 	"$baseline/.agents/rpi/hooks/pre-push" "$baseline/scripts/check.sh" "$baseline/scripts/rpi-check.sh"
 chmod +x "$baseline/.agents/rpi/hooks/pre-push"
 
@@ -692,7 +692,7 @@ edit_line "$report" 10 'Overall verdict: FAIL'
 run_case 0 RPI-REPORT-ROW
 
 # Required scaffold files, skill metadata, and failure accumulation.
-for scaffold_file in AGENTS.md README.md scripts/check.sh scripts/rpi-check.sh .agents/rpi/WORKFLOW.md .agents/rpi/hooks/pre-push; do
+for scaffold_file in AGENTS.md README.md scripts/check.sh scripts/rpi-check.sh .agents/rpi/WORKFLOW.md .agents/rpi/CHECKER.md .agents/rpi/hooks/pre-push; do
 	start_case "missing-scaffold-${scaffold_file##*/}"
 	rm "$fixture/$scaffold_file"
 	run_case 1 "[RPI-SCAFFOLD-FILES] missing required file: $scaffold_file"
@@ -773,16 +773,16 @@ run_case 1 "[RPI-FLAT-SYNTAX] $skill_rel:3: value for \"description\" must be do
 
 # ---------------------------------------------------------------------------
 # Rule coverage gate. The rules are the IDs that occur in the checker; the
-# documented rules are the IDs that start a bullet in WORKFLOW.md section 3.
+# documented rules are the IDs that start a bullet in CHECKER.md.
 # ---------------------------------------------------------------------------
-workflow=$repo/.agents/rpi/WORKFLOW.md
+checker_reference=$repo/.agents/rpi/CHECKER.md
 gate_failures=0
 gate_fail() {
 	printf 'coverage: %s\n' "$1" >&2
 	gate_failures=$((gate_failures + 1))
 }
 grep -oE "$rule_pattern" "$checker" | LC_ALL=C sort -u > "$suite/rules-enforced"
-grep -E '^- `RPI-' "$workflow" | sed 's/^- `\([^`]*\)`.*/\1/' | LC_ALL=C sort -u > "$suite/rules-documented"
+grep -E '^- `RPI-' "$checker_reference" | sed 's/^- `\([^`]*\)`.*/\1/' | LC_ALL=C sort -u > "$suite/rules-documented"
 LC_ALL=C sort -u "$covered_fail" > "$suite/rules-failing"
 LC_ALL=C sort -u "$covered_pass" > "$suite/rules-passing"
 LC_ALL=C sort -u "$covered_fail" "$covered_pass" > "$suite/rules-tested"
@@ -791,10 +791,10 @@ rules=$(wc -l < "$suite/rules-enforced" | tr -d ' ')
 # Print one line per ID in $1 that is not in $2.
 missing_from() { LC_ALL=C comm -23 "$suite/$1" "$suite/$2"; }
 for rule in $(missing_from rules-enforced rules-documented); do
-	gate_fail "$rule is enforced by scripts/rpi-check.sh but not documented in .agents/rpi/WORKFLOW.md section 3"
+	gate_fail "$rule is enforced by scripts/rpi-check.sh but not documented in .agents/rpi/CHECKER.md"
 done
 for rule in $(missing_from rules-documented rules-enforced); do
-	gate_fail "$rule is documented in .agents/rpi/WORKFLOW.md section 3 but not enforced by scripts/rpi-check.sh"
+	gate_fail "$rule is documented in .agents/rpi/CHECKER.md but not enforced by scripts/rpi-check.sh"
 done
 for rule in $(missing_from rules-enforced rules-failing); do
 	gate_fail "$rule has no failing case"

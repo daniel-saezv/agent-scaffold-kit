@@ -135,6 +135,7 @@ for shell in sh dash; do
 		[ ! -e "$target/docs/tasks/_template/stale.md" ] || fail_case "$name" "stale file under _template not pruned"
 		cmp -s "$repo/scripts/rpi-check.sh" "$target/scripts/rpi-check.sh" || fail_case "$name" "rpi-check.sh not replaced"
 		cmp -s "$repo/.agents/rpi/WORKFLOW.md" "$target/.agents/rpi/WORKFLOW.md" || fail_case "$name" "WORKFLOW.md not replaced"
+		cmp -s "$repo/.agents/rpi/CHECKER.md" "$target/.agents/rpi/CHECKER.md" || fail_case "$name" "CHECKER.md not replaced"
 		assert_eq "$name AGENTS" "$(cksum < "$target/AGENTS.md")" "$agents_sum"
 		assert_eq "$name README" "$(cat "$target/README.md")" "project README"
 		assert_eq "$name src" "$(cat "$target/src.txt")" "$outside_before"
