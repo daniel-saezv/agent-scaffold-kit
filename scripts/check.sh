@@ -16,6 +16,8 @@ fail() {
 # Workflow checks (framework-owned script; do not edit it here)
 # ---------------------------------------------------------------------------
 sh "$ROOT/scripts/rpi-check.sh" "$ROOT" || fail "workflow check: scripts/rpi-check.sh"
+sh "$ROOT/scripts/test-release-check.sh" sh || fail "release check tests: sh"
+dash "$ROOT/scripts/test-release-check.sh" dash || fail "release check tests: dash"
 
 # ---------------------------------------------------------------------------
 # Project checks
