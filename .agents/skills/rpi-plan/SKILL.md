@@ -13,7 +13,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
 
 ## Steps
 
-1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and confirm it matches its remote.
+1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and run `sh scripts/rpi-sync-check.sh --base <base_branch> --task <task_branch>`. If `TASK_REMOTE` or `BASE_SYNC` is `indeterminate`, report the reason and never claim it is out of sync.
 2. Check the research gate. Use `research.md` as the basis of the plan. If research was skipped (`trivial` only), put the line `Research: skipped - <reason>` in `plan.md`.
 3. Set `task.yaml` to `phase: "plan"` and `status: "draft"`, and record `plan_tool` / `plan_model`. Target a branch other than the resolved base only if the human named it in the chat, and record it in `plan.md`.
 4. Write `plan.md` from the template:
@@ -45,7 +45,7 @@ Before every publication, including after an amendment, check and record:
 
 ## Scope changes
 
-Use this procedure when findings change, the plan turns out wrong or incomplete, the human changes the scope (including a human request during Implement that contradicts or extends the approved plan or its acceptance criteria), Implement or Verify finds that a planned file changed on the base branch, or an approved plan was edited.
+Use this procedure when findings change, the plan turns out wrong or incomplete, the human changes the scope (including a human request during Implement that contradicts or extends the approved plan or its acceptance criteria), Implement or Verify finds that an upstream change on the base branch actually affects the plan, or an approved plan was edited.
 
 1. Run the preflight, recheck overlapping work, and check ownership for any new paths.
 2. Research impact: if the findings change, append a dated `## Addendum (YYYY-MM-DD): <topic>` section to `research.md` without rewriting earlier findings. Otherwise, write `no research impact` in this round's log entry.

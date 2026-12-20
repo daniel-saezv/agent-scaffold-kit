@@ -20,9 +20,12 @@ description: "Run the Verify phase of the RPI workflow: independently check each
 
 ## Steps
 
-1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and confirm it matches its remote.
+1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and run `sh scripts/rpi-sync-check.sh --base <base_branch> --task <task_branch>`. If `TASK_REMOTE` is `indeterminate`, report `TASK_REMOTE_REASON` under `## Blocked` rather than claiming it is out of sync or `FAIL`.
 2. Check the entry state: `task.yaml` is at `implement` / `approved` (or `verify` / `approved` when re-running), approval is recorded, and `plan.md` has no content edits since the approval (check its git history while the task branch is open). An edited plan takes the plan route in step 7.
-3. Sync with the base branch: fetch `base_branch`. If a file planned in `plan.md` changed there since the merge base, take the plan route in step 7. If the task branch does not contain the current base for any other reason, stop without changing files and report that Implement must sync first.
+3. Check base sync from `sh scripts/rpi-sync-check.sh --base <base_branch> --task <task_branch>`. A moved base is never a failed verification (`FAIL`):
+   - If `BASE_SYNC=in_sync`: proceed.
+   - If `BASE_SYNC=indeterminate`: report `BASE_SYNC_REASON` under `## Blocked`; never claim it is out of sync or `FAIL`.
+   - If `BASE_SYNC=moved`: inspect the upstream diff (`git diff "$MERGE_BASE..$BASE_OID" -- <planned-files>` when planned files appear in `CHANGED_FILE`). If the upstream change actually affects the plan, return to `plan` / `draft` (clear `approved_by`, `approved_at`, and implement attribution, and log the reason) without writing a failing `verify.md` or recording `FAIL`. Otherwise, stop without changing files, writing `verify.md`, or invalidating approval, and report that Implement should merge the moved base.
 4. Trivial skip: if `type` is `trivial` and `verify_skipped_reason` is nonblank, write no report. Set `phase: "verify"` and `status: "verified"`, leave the verify attribution blank, close out, then publish the skip reason in the pull request and mark it ready. No other type can skip Verify.
 5. Check every `- AC-N` line in `plan.md` independently, before changing any file:
    - Choose a method from the criterion, the plan, and the diff. For a `spike`, check ACs against `docs/tasks/<id>/report.md` and inspect the branch diff to confirm no production files changed outside `docs/tasks/<id>/` (only `docs/tasks/<id>/prototype/` when declared disposable). For an `epic`, confirm every listed child is non-`epic` and `verified` with a non-skipped `verify.md` on its own branch and PR, and verify epic-level ACs against the completed children.
