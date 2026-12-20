@@ -101,3 +101,9 @@
   - Confirmed `log.md` has an entry referencing ACs for every implementation work item (1–7). Updated `task.yaml` `implement_tool` to `"antigravity"` (`implement_model: "unspecified"`, `status: "approved"`, `phase: "implement"`).
   - Deviations: none. All implementation work items (1–7) are complete; handing off to Verify (work item 8) in a separate session without marking PR #3 ready.
   - Checks: `sh scripts/check.sh` and `dash scripts/check.sh` -> `rpi-check: OK`, `OK` (exit 0).
+- Verify defect loop — work item 8 (`AC-3, AC-10`, `antigravity` / `unspecified`, separate session, same tool as Implement; failing `verify.md` preserved in commit `452d92f`):
+  - Verdict: `FAIL` (14 of 16 ACs passed; `AC-3` and `AC-10` failed at synced revision `781feb6`). PR #3 remains a draft.
+  - Defect (`AC-3`): `scripts/rpi-check.sh:380` accepts `approved_by: "unrecorded (pre-0003)"` (`rpi-check: OK`, exit 0), violating `plan.md:60` ("no legacy IDs, approval markers, or compatibility exceptions are accepted by the checker").
+  - Defect (`AC-10`): `scripts/test-rpi-check.sh` omits the `unrecorded (pre-0003) approval` failing fixture required by the negative-test matrix (`plan.md:77,86`).
+  - Route: returned to `implement` / `approved` (approval retained; `verify.md` removed and `verify_tool` / `verify_model` cleared) for Implement to fix the checker and test harness (or for the human to request a Plan amendment if this legacy marker should not be enforced by the generic framework), then rerun Verify.
+
