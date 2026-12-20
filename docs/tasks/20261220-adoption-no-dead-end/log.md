@@ -42,3 +42,12 @@
 - Actions: Updated `.agents/rpi/WORKFLOW.md` (152 lines <= 160), `.agents/skills/rpi-research/SKILL.md` (35 <= 80), `.agents/skills/rpi-plan/SKILL.md` (71 <= 80), `.agents/skills/rpi-implement/SKILL.md` (40 <= 80), and `.agents/skills/rpi-verify/SKILL.md` (62 <= 80) to document `rpi-*`-only skill frontmatter validation, `pre-push` running only `scripts/rpi-check.sh`, install as the first commit of the adoption task on the same branch and draft PR, the adoption-task exception (Research/Plan/Implement only, `rpi-check.sh` always required, Verify requires every check in `scripts/check.sh`), and normal rules for all later tasks. Updated `.agents/rpi/seeds/AGENTS.md` and `.agents/rpi/seeds/README.md`.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` exited 0 (`rpi-check: OK`, `OK`).
+
+### 2026-12-20 (WI-4)
+
+- Work item: WI-4 (AC-7, AC-8, AC-9, AC-11)
+- Implemented by: copilot / gemini-helium
+- Preflight: clean working tree after WI-3 push (`4edc5ef`); synced with `origin/main`.
+- Actions: Updated `scripts/install.sh` hook-chaining hint from `sh scripts/check.sh` to `sh scripts/rpi-check.sh` and updated its reconcile recommendation (preserving `reconcile these files`) to make install the first commit of the adoption task on the same branch and draft PR; updated `skills/install-rpi-kit/SKILL.md` so step 8 gates only on `sh scripts/rpi-check.sh`, step 9 commits install as the first commit of the adoption task, step 10 opens a draft PR, and step 11 starts the adoption task reusing that branch and draft PR until Verify passes every check in `sh scripts/check.sh`; added assertions for the hook-chaining hint and `install-rpi-kit` step 8/step 10 in `scripts/test-install.sh`.
+- Deviations: none.
+- Check results: `sh scripts/check.sh` exited 0 (`rpi-check: OK`, `OK`); `sh scripts/test-install.sh` exited 0 (72 cases).
