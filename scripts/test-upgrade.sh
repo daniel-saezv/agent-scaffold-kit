@@ -65,8 +65,10 @@ new_project() {
 	printf 'project README\n' > "$np_dir/README.md"
 	mkdir -p "$np_dir/docs/tasks/20260101-real"
 	cp "$repo/docs/tasks/_template/task.yaml" "$np_dir/docs/tasks/20260101-real/task.yaml"
-	sed -i.bak 's/^id: .*/id: "20260101-real"/' "$np_dir/docs/tasks/20260101-real/task.yaml"
+	sed -i.bak -e 's/^id: .*/id: "20260101-real"/' -e 's/^schema: .*/schema: "1"/' "$np_dir/docs/tasks/20260101-real/task.yaml"
 	rm -f "$np_dir/docs/tasks/20260101-real/task.yaml.bak"
+	awk '!/^plan_review_tool:/ && !/^plan_review_model:/' "$np_dir/docs/tasks/20260101-real/task.yaml" > "$np_dir/docs/tasks/20260101-real/task.yaml.tmp"
+	mv "$np_dir/docs/tasks/20260101-real/task.yaml.tmp" "$np_dir/docs/tasks/20260101-real/task.yaml"
 	printf 'project file\n' > "$np_dir/src.txt"
 }
 
@@ -87,8 +89,9 @@ for shell in sh dash; do
 	cases=$((cases + 1))
 	fresh="$suite/fresh-$shell"
 	"$shell" "$installer" "$fresh" > /dev/null 2>&1
-	assert_eq "version file ($shell)" "$(cat "$fresh/.agents/rpi/VERSION")" "0.1.0"
-	assert_eq "schemas file ($shell)" "$(cat "$fresh/.agents/rpi/task-schemas.txt")" "1"
+	assert_eq "version file ($shell)" "$(cat "$fresh/.agents/rpi/VERSION")" "0.2.0"
+	assert_eq "schemas file ($shell)" "$(cat "$fresh/.agents/rpi/task-schemas.txt")" "1
+2"
 
 	# AC-2: invalid usage and refusals leave targets unchanged.
 	cases=$((cases + 1))
@@ -119,12 +122,24 @@ for shell in sh dash; do
 		name="upgrade-$shell-${old:-none}"
 		new_project "$name" "$old"
 		target="$suite/$name"
+		# Exercise BOM, CRLF, comments, a later schema key, a missing final newline,
+		# and permission preservation on the schema-1 state.
+		awk 'NR==1 { printf "\357\273\277# legacy comment\r\n%s\r\n", $0; next } { printf "%s\r\n", $0 }' "$target/docs/tasks/20260101-real/task.yaml" > "$suite/legacy.yaml"
+		mv "$suite/legacy.yaml" "$target/docs/tasks/20260101-real/task.yaml"
+		chmod 640 "$target/docs/tasks/20260101-real/task.yaml"
+		truncate -s -1 "$target/docs/tasks/20260101-real/task.yaml"
+		mkdir -p "$target/docs/tasks/20260102-current"
+		cp "$target/docs/tasks/_template/task.yaml" "$target/docs/tasks/20260102-current/task.yaml"
+		cp "$target/docs/tasks/_template/research.md" "$target/docs/tasks/20260102-current/research.md"
+		sed -i.bak 's/^id: .*/id: "20260102-current"/' "$target/docs/tasks/20260102-current/task.yaml"
+		rm -f "$target/docs/tasks/20260102-current/task.yaml.bak"
+		current_before=$(snapshot "$target/docs/tasks/20260102-current")
+		cp "$target/docs/tasks/20260101-real/task.yaml" "$suite/legacy-before.yaml"
 		printf 'stale\n' > "$target/.agents/rpi/stale-file"
 		printf 'local edit\n' > "$target/scripts/rpi-check.sh"
 		printf 'stale\n' > "$target/docs/tasks/_template/stale.md"
 		git -C "$target" config core.hooksPath .custom-hooks
 		agents_sum=$(cksum < "$target/AGENTS.md")
-		real_before=$(snapshot "$target/docs/tasks/20260101-real")
 		outside_before=$(cat "$target/src.txt")
 		"$shell" "$upgrader" "$target" "$version" > "$suite/out" 2> "$suite/err" || {
 			fail_case "upgrade $name" "upgrader exited non-zero: $(cat "$suite/err")"
@@ -139,11 +154,22 @@ for shell in sh dash; do
 		assert_eq "$name AGENTS" "$(cksum < "$target/AGENTS.md")" "$agents_sum"
 		assert_eq "$name README" "$(cat "$target/README.md")" "project README"
 		assert_eq "$name src" "$(cat "$target/src.txt")" "$outside_before"
-		assert_eq "$name real task" "$(snapshot "$target/docs/tasks/20260101-real")" "$real_before"
+		tr -d '\r' < "$target/docs/tasks/20260101-real/task.yaml" | grep -Fxq 'schema: "2"' || fail_case "$name schema" "schema-1 task was not migrated"
+		tr -d '\r' < "$target/docs/tasks/20260101-real/task.yaml" | grep -Fxq 'plan_review_tool: ""' || fail_case "$name review tool" "review tool was not added blank"
+		tr -d '\r' < "$target/docs/tasks/20260101-real/task.yaml" | grep -Fxq 'plan_review_model: ""' || fail_case "$name review model" "review model was not added blank"
+		grep -Fq '# legacy comment' "$target/docs/tasks/20260101-real/task.yaml" || fail_case "$name comment" "comment was not preserved"
+		[ "$(stat -c '%a' "$target/docs/tasks/20260101-real/task.yaml")" = 640 ] || fail_case "$name permissions" "task state permissions changed"
+		assert_eq "$name schema-2 state" "$(snapshot "$target/docs/tasks/20260102-current")" "$current_before"
+		awk 'BEGIN { bom=sprintf("%c%c%c",239,187,191) } { line=$0; if (FNR==1 && substr(line,1,3)==bom) line=substr(line,4); sub(/\r$/, "", line); if (line ~ /^[a-z][a-z0-9_]*: / && line !~ /^(schema|plan_review_tool|plan_review_model): /) print line }' "$suite/legacy-before.yaml" | LC_ALL=C sort > "$suite/before-values"
+		awk 'BEGIN { bom=sprintf("%c%c%c",239,187,191) } { line=$0; if (FNR==1 && substr(line,1,3)==bom) line=substr(line,4); sub(/\r$/, "", line); if (line ~ /^[a-z][a-z0-9_]*: / && line !~ /^(schema|plan_review_tool|plan_review_model): /) print line }' "$target/docs/tasks/20260101-real/task.yaml" | LC_ALL=C sort > "$suite/after-values"
+		cmp -s "$suite/before-values" "$suite/after-values" || fail_case "$name state preservation" "migration changed a field other than schema or added review fields"
+		[ "$(od -An -tx1 -N3 "$target/docs/tasks/20260101-real/task.yaml" | tr -d ' \n')" = efbbbf ] || fail_case "$name BOM" "migration did not preserve the BOM"
+		LC_ALL=C grep -q "$(printf '\r')" "$target/docs/tasks/20260101-real/task.yaml" || fail_case "$name CRLF" "migration did not preserve CRLF"
+		tr -d '\r' < "$target/docs/tasks/20260101-real/task.yaml" | grep -Fxq 'approved_by: ""' || fail_case "$name preservation" "existing fields were not preserved"
 		assert_eq "$name hooksPath" "$(git -C "$target" config --local --get core.hooksPath)" ".custom-hooks"
 		[ -x "$target/.agents/rpi/hooks/pre-push" ] || fail_case "$name" "pre-push not executable"
 		# The fixture's real task is a template copy, so give it valid state before checking.
-		rm -rf "$target/docs/tasks/20260101-real"
+		rm -rf "$target/docs/tasks/20260101-real" "$target/docs/tasks/20260102-current"
 		sh "$target/scripts/check.sh" > /dev/null 2>&1 || fail_case "$name" "target scripts/check.sh failed"
 	done
 
@@ -151,10 +177,10 @@ for shell in sh dash; do
 	cases=$((cases + 1))
 	new_project "schema-$shell" 0.0.1
 	target="$suite/schema-$shell"
-	sed -i.bak 's/^schema: .*/schema: "2"/' "$target/docs/tasks/20260101-real/task.yaml"
+	sed -i.bak 's/^schema: .*/schema: "9"/' "$target/docs/tasks/20260101-real/task.yaml"
 	rm -f "$target/docs/tasks/20260101-real/task.yaml.bak"
 	expect_refusal "unsupported schema ($shell)" "$shell" "$target" "$version" "20260101-real"
-	assert_contains "unsupported schema text ($shell)" "$(cat "$suite/err")" 'unsupported task schema "2"'
+	assert_contains "unsupported schema text ($shell)" "$(cat "$suite/err")" 'unsupported task schema "9"'
 	printf 'id: "x"\n' > "$target/docs/tasks/20260101-real/task.yaml"
 	expect_refusal "unreadable schema ($shell)" "$shell" "$target" "$version" "20260101-real"
 	rm "$target/docs/tasks/20260101-real/task.yaml"
@@ -175,6 +201,13 @@ for shell in sh dash; do
 	"$shell" "$upgrader" "$suite/same-$shell" "$version" > "$suite/out" 2> "$suite/err" || fail_case "same version ($shell)" "expected exit 0"
 	assert_contains "same version ($shell)" "$(cat "$suite/out")" "nothing changed"
 	assert_eq "same version unchanged ($shell)" "$(snapshot "$suite/same-$shell")" "$same_before"
+
+	# Symlinked task paths must be refused before any framework replacement.
+	cases=$((cases + 1))
+	new_project "task-symlink-$shell" 0.0.1
+	mv "$suite/task-symlink-$shell/docs/tasks/20260101-real" "$suite/task-real-$shell"
+	ln -s "$suite/task-real-$shell" "$suite/task-symlink-$shell/docs/tasks/20260101-real"
+	expect_refusal "task symlink ($shell)" "$shell" "$suite/task-symlink-$shell" "$version" "symlinked task path"
 
 	# AC-7: symlinked framework path refused.
 	cases=$((cases + 1))
