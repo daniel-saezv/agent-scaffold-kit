@@ -149,19 +149,50 @@ start_case() {
 	esac
 }
 
+# Rule coverage. Every rule ID in the checker needs at least one failing
+# case (a run_case 1 that expects a "[<ID>] " diagnostic) and one passing
+# case (a run_case 0 tagged with the ID). Only cases that match under both
+# shells count. The gate at the end of the case list enforces this.
+rule_pattern='RPI-[A-Z0-9]+(-[A-Z0-9]+)*'
+covered_fail=$suite/covered-fail
+covered_pass=$suite/covered-pass
+: > "$covered_fail"
+: > "$covered_pass"
+
 cases=0
 failures=0
+harness_errors=0
+# run_case 0 [RULE_ID...]: the checker passes; the IDs are the rules the case exercises.
+# run_case 1 "[RULE_ID] DIAGNOSTIC"...: the checker fails with exactly these diagnostics.
 run_case() {
 	expected_exit=$1
 	shift
 	cases=$((cases + 1))
 	: > "$suite/expected.stderr"
 	: > "$suite/expected.stdout"
+	: > "$suite/case-rules"
+	case_ok=1
+	case_matched=1
 	if [ "$expected_exit" -eq 0 ]; then
 		printf '%s\n' 'rpi-check: OK' > "$suite/expected.stdout"
+		for rule_tag do
+			if printf '%s\n' "$rule_tag" | grep -Eqx "$rule_pattern"; then
+				printf '%s\n' "$rule_tag" >> "$suite/case-rules"
+			else
+				printf '%s: malformed rule tag "%s"\n' "$case_name" "$rule_tag" >&2
+				case_ok=0
+			fi
+		done
 	else
 		for diagnostic do
 			printf 'FAIL: %s\n' "$diagnostic"
+			rule_id=$(printf '%s\n' "$diagnostic" | sed -n 's/^\[\([^]]*\)\] .*/\1/p')
+			if printf '%s\n' "$rule_id" | grep -Eqx "$rule_pattern"; then
+				printf '%s\n' "$rule_id" >> "$suite/case-rules"
+			else
+				printf '%s: expected diagnostic lacks a "[<rule ID>] " prefix: %s\n' "$case_name" "$diagnostic" >&2
+				case_ok=0
+			fi
 		done > "$suite/expected.stderr"
 		printf '%s\n' 'rpi-check: FAIL' >> "$suite/expected.stderr"
 	fi
@@ -182,14 +213,24 @@ run_case() {
 			fi
 		done
 		failures=$((failures + mismatch))
+		[ "$mismatch" -eq 0 ] || case_matched=0
 	done
+	if [ "$case_ok" -eq 0 ]; then
+		harness_errors=$((harness_errors + 1))
+	elif [ "$case_matched" -eq 1 ]; then
+		if [ "$expected_exit" -eq 0 ]; then
+			cat "$suite/case-rules" >> "$covered_pass"
+		else
+			cat "$suite/case-rules" >> "$covered_fail"
+		fi
+	fi
 	rm -rf -- "$fixture"
 }
 
 bad_type_line() {
 	start_case "$1"
 	edit_line "$yaml" 3 "$2"
-	run_case 1 "$yaml_rel:3: $3"
+	run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:3: $3"
 }
 
 add_frontmatter() {
@@ -218,10 +259,10 @@ run_case 0
 bad_type_line unquoted-text 'type: change' 'value for "type" must be double-quoted'
 start_case numeric-date
 edit_line "$yaml" 21 'updated: 20240301'
-run_case 1 "$yaml_rel:21: value for \"updated\" must be double-quoted"
+run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:21: value for \"updated\" must be double-quoted"
 start_case numeric-schema
 edit_line "$yaml" 1 'schema: 1'
-run_case 1 "$yaml_rel:1: value for \"schema\" must be double-quoted"
+run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:1: value for \"schema\" must be double-quoted"
 bad_type_line single-quoted "type: 'change'" 'single-quoted value for "type": use double quotes'
 bad_type_line unclosed-quote 'type: "change' 'unclosed double quote in "type" (multiline values are not supported)'
 bad_type_line no-space 'type:"change"' 'expected exactly one space after the colon of "type"'
@@ -236,8 +277,8 @@ bad_type_line escape-sequence 'type: "chan\ge"' 'escape sequences are not suppor
 start_case multiline-value
 edit_line "$yaml" 3 'type: "chan
 ge"'
-run_case 1 "$yaml_rel:3: unclosed double quote in \"type\" (multiline values are not supported)" \
-	"$yaml_rel:4: expected key: \"value\""
+run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:3: unclosed double quote in \"type\" (multiline values are not supported)" \
+	"[RPI-FLAT-SYNTAX] $yaml_rel:4: expected key: \"value\""
 bad_type_line indented-mapping ' type: "change"' 'indented line: nesting is not supported'
 bad_type_line folded-scalar 'type: >' 'block scalars are not supported'
 bad_type_line literal-scalar 'type: |' 'block scalars are not supported'
@@ -247,77 +288,86 @@ bad_type_line inline-map 'type: {value: change}' 'inline maps are not supported'
 bad_type_line anchor 'type: &ref "change"' 'anchors are not supported'
 bad_type_line alias 'type: *ref' 'aliases are not supported'
 bad_type_line control-character "$(printf 'type: "chan\tge"')" 'control character (tab or other) is not allowed'
+bad_type_line line-start-anchor '&ref: "change"' 'anchors and aliases are not supported'
+start_case reordered-keys
+awk '{ line[NR] = $0 } END { for (i = NR; i >= 1; i--) print line[i] }' "$yaml" > "$suite/edited"
+mv "$suite/edited" "$yaml"
+run_case 0 RPI-TASK-SCHEMA
 start_case duplicate-key
 printf '%s\n' 'type: "change"' >> "$yaml"
-run_case 1 "$yaml_rel:22: duplicate key \"type\" (first on line 3)"
+run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:22: duplicate key \"type\" (first on line 3)"
 start_case unclosed-skill-frontmatter
 edit_line "$skill_file" 4
-run_case 1 "$skill_rel:1: unclosed frontmatter: no closing ---"
+run_case 1 "[RPI-SKILL-FRONTMATTER] $skill_rel:1: unclosed frontmatter: no closing ---"
 start_case comments-and-blank-lines
 printf '\n# Standalone comment\n' >> "$yaml"
 set_state research_tool 'fixture#tool'
-run_case 0
+run_case 0 RPI-FLAT-SYNTAX
 start_case bom-and-crlf
 for file in "$yaml" "$skill_file"; do
 	awk 'NR == 1 { printf "\357\273\277" } { printf "%s\r\n", $0 }' "$file" > "$suite/edited"
 	mv "$suite/edited" "$file"
 done
-run_case 0
+run_case 0 RPI-FLAT-SYNTAX RPI-SKILL-FRONTMATTER
 
 # Schema, identity, profiles, and dates.
 start_case missing-state
 rm "$yaml"
-run_case 1 "$task_rel: missing task.yaml"
+run_case 1 "[RPI-TASK-STATE-FILE] $task_rel: missing task.yaml"
 start_case omitted-schema
 edit_line "$yaml" 1
-run_case 1 "$yaml_rel: missing required key \"schema\""
+run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: missing required key \"schema\""
 start_case unsupported-schema
 set_state schema 2
-run_case 1 "$yaml_rel: unsupported schema \"2\" (expected \"1\")"
+run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: unsupported schema \"2\" (expected \"1\")"
 start_case missing-required-key
 edit_line "$yaml" 18
-run_case 1 "$yaml_rel: missing required key \"base_branch\""
+run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: missing required key \"base_branch\""
 start_case unknown-key
 printf '%s\n' 'extra: "value"' >> "$yaml"
-run_case 1 "$yaml_rel:22: unknown key \"extra\""
+run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel:22: unknown key \"extra\""
 start_case mismatched-id
 set_state id 20240229-other-change
-run_case 1 "$yaml_rel: id \"20240229-other-change\" does not match folder \"$task_id\""
+run_case 1 "[RPI-TASK-ID] $yaml_rel: id \"20240229-other-change\" does not match folder \"$task_id\""
 for folder in 0042-example 20230229-example 20240229-Example 20240229-double--hyphen 20240229-trailing-; do
 	start_case "invalid-id-$folder"
 	set_state id "$folder"
 	mv "$task" "$fixture/docs/tasks/$folder"
-	run_case 1 "docs/tasks/$folder: task folder must be named YYYYMMDD-slug with a valid date and a lowercase hyphenated slug"
+	run_case 1 "[RPI-TASK-FOLDER-NAME] docs/tasks/$folder: task folder must be named YYYYMMDD-slug with a valid date and a lowercase hyphenated slug"
 done
+start_case valid-folder-name
+set_state id 20000229-a1-b2-c3
+mv "$task" "$fixture/docs/tasks/20000229-a1-b2-c3"
+run_case 0 RPI-TASK-FOLDER-NAME RPI-TASK-ID
 start_case hidden-task-directory
 mkdir "$fixture/docs/tasks/.ignored"
-run_case 0
+run_case 0 RPI-TASK-STATE-FILE
 
 for profile in change trivial spike epic; do
 	start_case "profile-$profile"
 	set_state type "$profile"
-	run_case 0
+	run_case 0 RPI-TYPE
 done
 for profile in feat ''; do
 	start_case "invalid-profile-${profile:-blank}"
 	set_state type "$profile"
-	run_case 1 "$yaml_rel: invalid type \"$profile\" (expected change, trivial, spike, or epic)"
+	run_case 1 "[RPI-TYPE] $yaml_rel: invalid type \"$profile\" (expected change, trivial, spike, or epic)"
 done
 for profile in change spike epic; do
 	start_case "$profile-research-skip"
 	set_state type "$profile"
 	research_skip
-	run_case 1 "$yaml_rel: research_skipped_reason is only allowed for type \"trivial\""
+	run_case 1 "[RPI-SKIP-TRIVIAL] $yaml_rel: research_skipped_reason is only allowed for type \"trivial\""
 	start_case "$profile-verify-skip"
 	set_state type "$profile"
 	verify_skip
-	run_case 1 "$yaml_rel: verify_skipped_reason is only allowed for type \"trivial\""
+	run_case 1 "[RPI-SKIP-TRIVIAL] $yaml_rel: verify_skipped_reason is only allowed for type \"trivial\""
 done
 start_case trivial-research-skip
 set_state type trivial
 research_skip
-run_case 0
-skip_line_diagnostic="$plan_rel: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
+run_case 0 RPI-SKIP-TRIVIAL RPI-SKIP-RESEARCH-PHASE RPI-SKIP-RESEARCH-LINE RPI-DOC-RESEARCH RPI-ATTRIBUTION-PENDING
+skip_line_diagnostic="[RPI-SKIP-RESEARCH-LINE] $plan_rel: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
 for variation in missing prefix-only indented extra-space missing-space blank tab-only; do
 	start_case "research-skip-line-$variation"
 	set_state type trivial
@@ -338,102 +388,116 @@ set_state type trivial
 set_state research_tool ''
 set_state research_model ''
 set_state research_skipped_reason 'Existing behavior is documented'
-run_case 1 "$yaml_rel: research cannot be skipped during the research phase"
+run_case 1 "[RPI-SKIP-RESEARCH-PHASE] $yaml_rel: research cannot be skipped during the research phase"
 start_case trivial-verify-skip
 set_state type trivial
 verify_skip
-run_case 0
+run_case 0 RPI-SKIP-TRIVIAL RPI-DOC-VERIFY RPI-VERIFY-SKIP-EXCLUSIVE RPI-VERIFIED-PASS RPI-ATTRIBUTION-PENDING
 start_case trivial-skip-with-report
 set_state type trivial
 set_state verify_tool ''
 set_state verify_model ''
 set_state verify_skipped_reason 'Covered by an existing check'
-run_case 1 "$task_rel: verify_skipped_reason cannot coexist with an active verify.md"
+run_case 1 "[RPI-VERIFY-SKIP-EXCLUSIVE] $task_rel: verify_skipped_reason cannot coexist with an active verify.md"
 
 for invalid_date in 01-03-2024 2024-04-31 2023-02-29; do
 	start_case "invalid-updated-$invalid_date"
 	set_state updated "$invalid_date"
-	run_case 1 "$yaml_rel: updated \"$invalid_date\" is not a valid YYYY-MM-DD date"
+	run_case 1 "[RPI-DATES] $yaml_rel: updated \"$invalid_date\" is not a valid YYYY-MM-DD date"
 done
 start_case invalid-approval-date
 set_state approved_at 2023-02-29
-run_case 1 "$yaml_rel: approved_at \"2023-02-29\" is not a valid YYYY-MM-DD date"
+run_case 1 "[RPI-DATES] $yaml_rel: approved_at \"2023-02-29\" is not a valid YYYY-MM-DD date"
+start_case leap-day-dates
+set_state updated 2000-02-29
+set_state approved_at 2024-02-29
+run_case 0 RPI-DATES
 start_case real-task-placeholder
 set_state research_tool '<tool>'
-run_case 1 "$yaml_rel: \"research_tool\" contains a placeholder (\"<...>\" segment) in \"<tool>\"; placeholders are only allowed in docs/tasks/_template/"
+run_case 1 "[RPI-PLACEHOLDER] $yaml_rel: \"research_tool\" contains a placeholder (\"<...>\" segment) in \"<tool>\"; placeholders are only allowed in docs/tasks/_template/"
 start_case embedded-placeholder
 set_state task_branch 'task/<name>-example'
-run_case 1 "$yaml_rel: \"task_branch\" contains a placeholder (\"<...>\" segment) in \"task/<name>-example\"; placeholders are only allowed in docs/tasks/_template/"
+run_case 1 "[RPI-PLACEHOLDER] $yaml_rel: \"task_branch\" contains a placeholder (\"<...>\" segment) in \"task/<name>-example\"; placeholders are only allowed in docs/tasks/_template/"
+start_case angle-brackets-without-segment
+set_state research_tool 'tool > 1 < 2'
+run_case 0 RPI-PLACEHOLDER
 for branch_key in base_branch task_branch; do
 	start_case "blank-$branch_key"
 	set_state "$branch_key" ''
-	run_case 1 "$yaml_rel: $branch_key is required"
+	run_case 1 "[RPI-BRANCHES] $yaml_rel: $branch_key is required"
 done
+start_case free-form-task-branch
+set_state task_branch 'feature/any-name'
+run_case 0 RPI-BRANCHES
 
 # Lifecycle, document presence, approval, and PR state.
 start_case research-draft research/draft
-run_case 0
+run_case 0 RPI-LIFECYCLE RPI-DOC-PLAN
 start_case plan-draft plan/draft
-run_case 0
+run_case 0 RPI-LIFECYCLE RPI-APPROVAL-REQUIRED RPI-DOC-LOG
 start_case implement-approved implement/approved
-run_case 0
+run_case 0 RPI-LIFECYCLE RPI-ATTRIBUTION-PENDING
 start_case verify-approved verify/approved
-run_case 0
+run_case 0 RPI-LIFECYCLE RPI-VERIFY-PHASE-ONLY RPI-VERIFY-NEEDS-PLAN
 for status in done in_review; do
 	start_case "invalid-status-$status"
 	set_state status "$status"
-	run_case 1 "$yaml_rel: invalid status \"$status\" (expected draft, approved, or verified)"
+	run_case 1 "[RPI-LIFECYCLE] $yaml_rel: invalid status \"$status\" (expected draft, approved, or verified)"
 done
 start_case invalid-phase implement/approved
 set_state phase review
-run_case 1 "$yaml_rel: invalid phase \"review\" (expected research, plan, implement, or verify)"
+run_case 1 "[RPI-LIFECYCLE] $yaml_rel: invalid phase \"review\" (expected research, plan, implement, or verify)"
 start_case verified-implement implement/approved
 set_state status verified
-run_case 1 "$yaml_rel: invalid phase/status pair \"implement / verified\"" \
-	"$yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+run_case 1 "[RPI-LIFECYCLE] $yaml_rel: invalid phase/status pair \"implement / verified\"" \
+	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
 start_case approved-plan implement/approved
 set_state phase plan
 set_state implement_tool ''
 set_state implement_model ''
-run_case 1 "$yaml_rel: invalid phase/status pair \"plan / approved\""
+run_case 1 "[RPI-LIFECYCLE] $yaml_rel: invalid phase/status pair \"plan / approved\""
 
 start_case missing-research research/draft
 rm "$task/research.md"
-run_case 1 "$task_rel: missing research.md"
+run_case 1 "[RPI-DOC-RESEARCH] $task_rel: missing research.md"
 start_case missing-plan plan/draft
 rm "$plan"
-run_case 1 "$task_rel: missing plan.md (required from the plan phase on)"
+run_case 1 "[RPI-DOC-PLAN] $task_rel: missing plan.md (required from the plan phase on)"
 start_case missing-log implement/approved
 rm "$task/log.md"
-run_case 1 "$task_rel: missing log.md (required from the implement phase on)"
+run_case 1 "[RPI-DOC-LOG] $task_rel: missing log.md (required from the implement phase on)"
 start_case missing-report verify/approved
 rm "$report"
-run_case 1 "$task_rel: missing verify.md (required in the verify phase unless validly skipped)"
+run_case 1 "[RPI-DOC-VERIFY] $task_rel: missing verify.md (required in the verify phase unless validly skipped)"
 start_case orphan-report verify/approved
 rm "$plan"
-run_case 1 "$task_rel: missing plan.md (required from the plan phase on)" "$task_rel: verify.md has no matching plan.md"
+run_case 1 "[RPI-DOC-PLAN] $task_rel: missing plan.md (required from the plan phase on)" "[RPI-VERIFY-NEEDS-PLAN] $task_rel: verify.md has no matching plan.md"
 start_case report-before-verify implement/approved
 cp "$baseline/$verify_rel" "$report"
-run_case 1 "$task_rel: verify.md is only allowed in the verify phase"
+run_case 1 "[RPI-VERIFY-PHASE-ONLY] $task_rel: verify.md is only allowed in the verify phase"
 for folder in "$task_rel" "$template_rel"; do
 	for document in research.md plan.md log.md verify.md; do
 		start_case "frontmatter-${folder##*/}-$document"
 		add_frontmatter "$fixture/$folder/$document"
-		run_case 1 "$folder/$document: task Markdown must not have frontmatter (state lives in task.yaml)"
+		run_case 1 "[RPI-MD-FRONTMATTER] $folder/$document: task Markdown must not have frontmatter (state lives in task.yaml)"
 	done
 done
 start_case bom-markdown-frontmatter
 { printf '\357\273\277---\r\nstatus: "draft"\r\n---\r\n'; cat "$plan"; } > "$suite/edited"
 mv "$suite/edited" "$plan"
-run_case 1 "$plan_rel: task Markdown must not have frontmatter (state lives in task.yaml)"
+run_case 1 "[RPI-MD-FRONTMATTER] $plan_rel: task Markdown must not have frontmatter (state lives in task.yaml)"
 start_case additional-markdown-frontmatter
 printf '%s\n' '---' 'status: "draft"' '---' '# Notes' > "$task/notes.md"
-run_case 1 "$task_rel/notes.md: task Markdown must not have frontmatter (state lives in task.yaml)"
+run_case 1 "[RPI-MD-FRONTMATTER] $task_rel/notes.md: task Markdown must not have frontmatter (state lives in task.yaml)"
+start_case markdown-rule-after-first-line
+printf '%s\n' '# Notes' '---' 'status: "draft"' '---' > "$task/notes.md"
+printf '\n---\n' >> "$plan"
+run_case 0 RPI-MD-FRONTMATTER
 
 for field in approved_by approved_at pull_request; do
 	start_case "blank-$field" implement/approved
 	set_state "$field" ''
-	run_case 1 "$yaml_rel: $field is required once approved"
+	run_case 1 "[RPI-APPROVAL-REQUIRED] $yaml_rel: $field is required once approved"
 done
 for stale_field in approved_by approved_at; do
 	start_case "stale-$stale_field" plan/draft
@@ -441,7 +505,7 @@ for stale_field in approved_by approved_at; do
 		approved_by) set_state approved_by 'example.user (chat)' ;;
 		approved_at) set_state approved_at '2024-02-29' ;;
 	esac
-	run_case 1 "$yaml_rel: approved_by and approved_at must be blank while draft"
+	run_case 1 "[RPI-DRAFT-UNAPPROVED] $yaml_rel: approved_by and approved_at must be blank while draft"
 done
 for variation in missing-place missing-parentheses leading-punctuation bad-character extra-space empty-place nested-place; do
 	start_case "approval-format-$variation"
@@ -455,39 +519,47 @@ for variation in missing-place missing-parentheses leading-punctuation bad-chara
 		nested-place) approver='example.user (chat (thread))' ;;
 	esac
 	set_state approved_by "$approver"
-	run_case 1 "$yaml_rel: approved_by \"$approver\" must be \"<user> (<where approved>)\", where <user> is the approver's code-host handle, e.g. \"jane.doe_2 (chat)\""
+	run_case 1 "[RPI-APPROVER-FORMAT] $yaml_rel: approved_by \"$approver\" must be \"<user> (<where approved>)\", where <user> is the approver's code-host handle, e.g. \"jane.doe_2 (chat)\""
 done
+for approver in 'jane.doe_2 (chat)' '9user (pull request review)'; do
+	start_case "approval-format-valid-${approver%% *}"
+	set_state approved_by "$approver"
+	run_case 0 RPI-APPROVER-FORMAT
+done
+start_case draft-with-pull-request plan/draft
+set_state pull_request 'https://example.test/changes/4'
+run_case 0 RPI-DRAFT-UNAPPROVED
 
 # Attribution is required for completed phases, forbidden for later or
 # skipped phases, and optional in the current phase until it is verified.
 for attribution in tool model; do
 	start_case "completed-research-blank-$attribution" plan/draft
 	set_state "research_$attribution" ''
-	run_case 1 "$yaml_rel: research_tool and research_model are required for a completed phase (use \"unknown\" or \"unspecified\" if needed)"
+	run_case 1 "[RPI-ATTRIBUTION-COMPLETED] $yaml_rel: research_tool and research_model are required for a completed phase (use \"unknown\" or \"unspecified\" if needed)"
 	start_case "completed-verify-blank-$attribution"
 	set_state "verify_$attribution" ''
-	run_case 1 "$yaml_rel: verify_tool and verify_model are required for a completed phase (use \"unknown\" or \"unspecified\" if needed)"
+	run_case 1 "[RPI-ATTRIBUTION-COMPLETED] $yaml_rel: verify_tool and verify_model are required for a completed phase (use \"unknown\" or \"unspecified\" if needed)"
 	start_case "later-implement-filled-$attribution" plan/draft
 	set_state "implement_$attribution" fixture
-	run_case 1 "$yaml_rel: implement_tool and implement_model must be blank for a phase that has not run or was skipped"
+	run_case 1 "[RPI-ATTRIBUTION-PENDING] $yaml_rel: implement_tool and implement_model must be blank for a phase that has not run or was skipped"
 	start_case "later-verify-filled-$attribution" implement/approved
 	set_state "verify_$attribution" fixture
-	run_case 1 "$yaml_rel: verify_tool and verify_model must be blank for a phase that has not run or was skipped"
+	run_case 1 "[RPI-ATTRIBUTION-PENDING] $yaml_rel: verify_tool and verify_model must be blank for a phase that has not run or was skipped"
 	start_case "skipped-research-filled-$attribution"
 	set_state type trivial
 	research_skip
 	set_state "research_$attribution" fixture
-	run_case 1 "$yaml_rel: research_tool and research_model must be blank for a phase that has not run or was skipped"
+	run_case 1 "[RPI-ATTRIBUTION-PENDING] $yaml_rel: research_tool and research_model must be blank for a phase that has not run or was skipped"
 	start_case "skipped-verify-filled-$attribution"
 	set_state type trivial
 	verify_skip
 	set_state "verify_$attribution" fixture
-	run_case 1 "$yaml_rel: verify_tool and verify_model must be blank for a phase that has not run or was skipped"
+	run_case 1 "[RPI-ATTRIBUTION-PENDING] $yaml_rel: verify_tool and verify_model must be blank for a phase that has not run or was skipped"
 done
 start_case current-phase-blank implement/approved
 set_state implement_tool ''
 set_state implement_model ''
-run_case 0
+run_case 0 RPI-ATTRIBUTION-COMPLETED
 
 # Canonical acceptance criteria only count inside the designated section.
 for variation in zero leading-zero blank bad-delimiter; do
@@ -499,85 +571,85 @@ for variation in zero leading-zero blank bad-delimiter; do
 		bad-delimiter) criterion='- AC-1 Check this behavior.' ;;
 	esac
 	edit_line "$plan" 5 "$criterion"
-	run_case 1 "$plan_rel:5: malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"
+	run_case 1 "[RPI-AC-FORMAT] $plan_rel:5: malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"
 done
 start_case duplicate-criterion implement/approved
 edit_line "$plan" 6 '- AC-1: Another criterion.'
-run_case 1 "$plan_rel:6: duplicate acceptance criterion AC-1 (first on line 5)"
+run_case 1 "[RPI-AC-UNIQUE] $plan_rel:6: duplicate acceptance criterion AC-1 (first on line 5)"
 start_case approved-plan-without-criteria implement/approved
 edit_line "$plan" 3 '## Another section'
-run_case 1 "$plan_rel: an approved plan needs at least one \"- AC-N: ...\" line under \"## Acceptance criteria\""
+run_case 1 "[RPI-AC-REQUIRED] $plan_rel: an approved plan needs at least one \"- AC-N: ...\" line under \"## Acceptance criteria\""
 start_case draft-plan-without-criteria plan/draft
 edit_line "$plan" 3 '## Another section'
-run_case 0
+run_case 0 RPI-AC-REQUIRED
 for heading_level in '#' '##'; do
 	start_case "criterion-section-boundary-${#heading_level}"
 	printf '\n%s Notes\n- AC-1: Outside the acceptance criteria.\n- AC-03: Also outside.\n' "$heading_level" >> "$plan"
-	run_case 0
+	run_case 0 RPI-AC-FORMAT RPI-AC-UNIQUE
 done
 start_case text-around-criteria
 edit_line "$plan" 4 'Additional context.'
-run_case 0
+run_case 0 RPI-AC-FORMAT
 
 # Verify report coverage and the exact Result cell.
 start_case missing-implemented-by verify/approved
 edit_line "$report" 3
-run_case 1 "$verify_rel:4: missing \"Implemented by:\" line before the table"
+run_case 1 "[RPI-REPORT-IMPLEMENTED-BY] $verify_rel:4: missing \"Implemented by:\" line before the table"
 start_case blank-implemented-by verify/approved
 edit_line "$report" 3 'Implemented by:'
-run_case 1 "$verify_rel:3: blank \"Implemented by:\" value"
+run_case 1 "[RPI-REPORT-IMPLEMENTED-BY] $verify_rel:3: blank \"Implemented by:\" value"
 start_case duplicate-implemented-by verify/approved
 edit_line "$report" 4 'Implemented by: other-tool / other-model'
-run_case 1 "$verify_rel:4: duplicate \"Implemented by:\" line (first on line 3)"
+run_case 1 "[RPI-REPORT-IMPLEMENTED-BY] $verify_rel:4: duplicate \"Implemented by:\" line (first on line 3)"
 start_case implemented-by-only-after-table verify/approved
 edit_line "$report" 3
 printf '\nImplemented by: late-tool / late-model\n' >> "$report"
-run_case 1 "$verify_rel:4: missing \"Implemented by:\" line before the table" \
-	"$verify_rel:11: missing \"Implemented by:\" line before the table"
+run_case 1 "[RPI-REPORT-IMPLEMENTED-BY] $verify_rel:4: missing \"Implemented by:\" line before the table" \
+	"[RPI-REPORT-IMPLEMENTED-BY] $verify_rel:11: missing \"Implemented by:\" line before the table"
 start_case implemented-by-multiple-pairs
 edit_line "$report" 3 'Implemented by: alpha / one; beta / two'
-run_case 0
+run_case 0 RPI-REPORT-IMPLEMENTED-BY
 start_case missing-report-header verify/approved
 edit_line "$report" 5 '| Criterion | Method | Evidence | Result |'
-run_case 1 "$verify_rel:1: missing table with header | AC ID | Method | Evidence | Result |"
+run_case 1 "[RPI-REPORT-TABLE] $verify_rel:1: missing table with header | AC ID | Method | Evidence | Result |"
 for variation in no-dash invalid-character; do
 	start_case "report-separator-$variation" verify/approved
 	case "$variation" in
 		no-dash) edit_line "$report" 6 '| : | : | : | : |' ;;
 		invalid-character) edit_line "$report" 6 '| --- | --- | invalid | --- |' ;;
 	esac
-	run_case 1 "$verify_rel:6: expected the table separator row after the header" \
-		"$verify_rel:5: missing row for AC-1" "$verify_rel:5: missing row for AC-2"
+	run_case 1 "[RPI-REPORT-TABLE] $verify_rel:6: expected the table separator row after the header" \
+		"[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-1" "[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-2"
 done
 start_case report-table-whitespace
 edit_line "$report" 5 "$(printf '\t| AC ID\t|  Method | Evidence | Result |')"
 edit_line "$report" 6 '  | :--- | :---: | --- | ---: |'
 edit_line "$report" 7 "$(printf '\t| AC-1 | Run first check | Output &#124; matches |\tPASS\t|')"
 printf '\n| This pipe line occurs after the table |\n' >> "$report"
-run_case 0
+run_case 0 RPI-REPORT-TABLE RPI-REPORT-ROW
 start_case extra-report-cell verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check | Output | matches | PASS |'
-run_case 1 "$verify_rel:7: row must have exactly 4 cells (encode literal pipes as &#124;)" \
-	"$verify_rel:5: missing row for AC-1"
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: row must have exactly 4 cells (encode literal pipes as &#124;)" \
+	"[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-1"
 start_case invalid-report-ac-id verify/approved
 edit_line "$report" 7 '| AC-01 | Run first check | Output matches | PASS |'
-run_case 1 "$verify_rel:7: invalid AC ID \"AC-01\"" "$verify_rel:5: missing row for AC-1"
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: invalid AC ID \"AC-01\"" "[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-1"
 start_case blank-report-method verify/approved
 edit_line "$report" 7 '| AC-1 |   | Output matches | PASS |'
-run_case 1 "$verify_rel:7: blank Method for AC-1"
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: blank Method for AC-1"
 start_case blank-report-evidence verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check |   | PASS |'
-run_case 1 "$verify_rel:7: blank Evidence for AC-1"
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: blank Evidence for AC-1"
 start_case missing-report-verdict verify/approved
 edit_line "$report" 10
-run_case 1 "$verify_rel:5: missing \"Overall verdict:\" line after the table"
+run_case 1 "[RPI-REPORT-VERDICT] $verify_rel:5: missing \"Overall verdict:\" line after the table"
 start_case verdict-before-table verify/approved
 edit_line "$report" 2 'Overall verdict: PASS'
 edit_line "$report" 10
-run_case 1 "$verify_rel:5: missing \"Overall verdict:\" line after the table"
+run_case 1 "[RPI-REPORT-VERDICT] $verify_rel:5: missing \"Overall verdict:\" line after the table"
 start_case verdict-content-unchecked
 edit_line "$report" 10 'Overall verdict:'
-run_case 0
+run_case 0 RPI-REPORT-VERDICT
 start_case first-matching-report-table
 cat >> "$report" <<'EOF'
 
@@ -585,110 +657,154 @@ cat >> "$report" <<'EOF'
 | --- | --- | --- | --- |
 | AC-3 | A later table | Outside the report table | FAIL |
 EOF
-run_case 0
+run_case 0 RPI-REPORT-TABLE RPI-REPORT-COVERAGE
 start_case invalid-report-verified
 edit_line "$report" 7 '| AC-1 | Run first check |   | PASS |'
-run_case 1 "$verify_rel:7: blank Evidence for AC-1" \
-	"$yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: blank Evidence for AC-1" \
+	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
 start_case missing-ac-row verify/approved
 edit_line "$report" 8
-run_case 1 "$verify_rel:5: missing row for AC-2"
+run_case 1 "[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-2"
 start_case duplicate-ac-row verify/approved
 edit_line "$report" 8 '| AC-2 | Run second check | Output matches | PASS |
 | AC-1 | Another check | Output matches | PASS |'
-run_case 1 "$verify_rel:9: duplicate row for AC-1 (first on line 7)"
+run_case 1 "[RPI-REPORT-COVERAGE] $verify_rel:9: duplicate row for AC-1 (first on line 7)"
 start_case extra-ac-row verify/approved
 edit_line "$report" 8 '| AC-2 | Run second check | Output matches | PASS |
 | AC-3 | Run extra check | Output matches | PASS |'
-run_case 1 "$verify_rel:9: AC-3 is not defined in the plan"
+run_case 1 "[RPI-REPORT-COVERAGE] $verify_rel:9: AC-3 is not defined in the plan"
 start_case ac-only-in-evidence verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check | Also mentions AC-2 | PASS |'
 edit_line "$report" 8
-run_case 1 "$verify_rel:5: missing row for AC-2"
+run_case 1 "[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-2"
 start_case verified-result-fail
 edit_line "$report" 7 '| AC-1 | Look for PASS | PASS appeared | FAIL |'
-run_case 1 "$yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+run_case 1 "[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
 start_case unknown-result verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check | Output matches | pending |'
-run_case 1 "$verify_rel:7: Result for AC-1 must be PASS or FAIL, found \"pending\""
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: Result for AC-1 must be PASS or FAIL, found \"pending\""
 start_case pass-with-fail-in-other-cells
 edit_line "$report" 7 '| AC-1 | Look for FAIL | FAIL appeared as expected | PASS |'
-run_case 0
+run_case 0 RPI-REPORT-ROW RPI-VERIFIED-PASS
 start_case approved-result-fail verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check | Output differed | FAIL |'
 edit_line "$report" 10 'Overall verdict: FAIL'
-run_case 0
+run_case 0 RPI-REPORT-ROW
 
 # Required scaffold files, skill metadata, and failure accumulation.
 for scaffold_file in AGENTS.md README.md scripts/check.sh scripts/rpi-check.sh .agents/rpi/WORKFLOW.md .agents/rpi/hooks/pre-push; do
 	start_case "missing-scaffold-${scaffold_file##*/}"
 	rm "$fixture/$scaffold_file"
-	run_case 1 "missing required file: $scaffold_file"
+	run_case 1 "[RPI-SCAFFOLD-FILES] missing required file: $scaffold_file"
 done
 start_case non-executable-pre-push
 chmod -x "$fixture/.agents/rpi/hooks/pre-push"
-run_case 1 "not executable: .agents/rpi/hooks/pre-push"
+run_case 1 "[RPI-HOOK-EXECUTABLE] not executable: .agents/rpi/hooks/pre-push"
+start_case pre-push-owner-executable
+chmod 700 "$fixture/.agents/rpi/hooks/pre-push"
+run_case 0 RPI-HOOK-EXECUTABLE
 start_case missing-template-directory
 rm -r "$fixture/$template_rel"
-run_case 1 "missing directory: $template_rel"
+run_case 1 "[RPI-SCAFFOLD-FILES] missing directory: $template_rel"
 for document in task.yaml research.md plan.md log.md verify.md; do
 	start_case "missing-template-$document"
 	rm "$fixture/$template_rel/$document"
-	run_case 1 "missing required file: $template_rel/$document"
+	run_case 1 "[RPI-SCAFFOLD-FILES] missing required file: $template_rel/$document"
 done
+start_case extra-template-file
+printf '# Notes\n' > "$fixture/$template_rel/notes.md"
+run_case 0 RPI-SCAFFOLD-FILES
 start_case template-unsupported-schema
 edit_line "$fixture/$template_rel/task.yaml" 1 'schema: "2"'
-run_case 1 "$template_rel/task.yaml: unsupported schema \"2\" (expected \"1\")"
+run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml: unsupported schema \"2\" (expected \"1\")"
 start_case template-unquoted-state
 edit_line "$fixture/$template_rel/task.yaml" 1 'schema: 1'
-run_case 1 "$template_rel/task.yaml:1: value for \"schema\" must be double-quoted"
+run_case 1 "[RPI-FLAT-SYNTAX] $template_rel/task.yaml:1: value for \"schema\" must be double-quoted"
 start_case template-missing-key
 edit_line "$fixture/$template_rel/task.yaml" 18
-run_case 1 "$template_rel/task.yaml: missing required key \"base_branch\""
+run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml: missing required key \"base_branch\""
 start_case template-unknown-key
 printf '%s\n' 'extra: "value"' >> "$fixture/$template_rel/task.yaml"
-run_case 1 "$template_rel/task.yaml:22: unknown key \"extra\""
+run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml:22: unknown key \"extra\""
 start_case template-values-unchecked
 edit_line "$fixture/$template_rel/task.yaml" 3 'type: "<type>"'
 edit_line "$fixture/$template_rel/task.yaml" 21 'updated: "<date>"'
-run_case 0
+run_case 0 RPI-TASK-SCHEMA RPI-PLACEHOLDER
 for skill in rpi-research rpi-plan rpi-implement rpi-verify; do
 	start_case "missing-skill-$skill"
 	rm "$fixture/.agents/skills/$skill/SKILL.md"
-	run_case 1 "missing required file: .agents/skills/$skill/SKILL.md"
+	run_case 1 "[RPI-SCAFFOLD-FILES] missing required file: .agents/skills/$skill/SKILL.md"
 done
 start_case skill-missing-frontmatter
 edit_line "$skill_file" 1
-run_case 1 "$skill_rel:1: missing frontmatter: first line must be ---"
+run_case 1 "[RPI-SKILL-FRONTMATTER] $skill_rel:1: missing frontmatter: first line must be ---"
+start_case skill-empty-file
+: > "$skill_file"
+run_case 1 "[RPI-SKILL-FRONTMATTER] $skill_rel:1: missing frontmatter: file is empty"
 start_case skill-missing-name
 edit_line "$skill_file" 2
-run_case 1 "$skill_rel: missing frontmatter key \"name\""
+run_case 1 "[RPI-SKILL-NAME] $skill_rel: missing frontmatter key \"name\""
 start_case skill-missing-description
 edit_line "$skill_file" 3
-run_case 1 "$skill_rel: missing frontmatter key \"description\""
+run_case 1 "[RPI-SKILL-DESCRIPTION] $skill_rel: missing frontmatter key \"description\""
 start_case skill-blank-description
 edit_line "$skill_file" 3 'description: ""'
-run_case 1 "$skill_rel:3: description must not be empty"
+run_case 1 "[RPI-SKILL-DESCRIPTION] $skill_rel:3: description must not be empty"
 start_case skill-name-mismatch
 edit_line "$skill_file" 2 'name: "rpi-plan"'
-run_case 1 "$skill_rel:2: name \"rpi-plan\" does not match directory \"rpi-research\""
+run_case 1 "[RPI-SKILL-NAME] $skill_rel:2: name \"rpi-plan\" does not match directory \"rpi-research\""
 start_case unquoted-skill-metadata
 edit_line "$skill_file" 3 'description: Fixture skill'
-run_case 1 "$skill_rel:3: value for \"description\" must be double-quoted"
+run_case 1 "[RPI-FLAT-SYNTAX] $skill_rel:3: value for \"description\" must be double-quoted"
 extra_skill=.agents/skills/example-skill/SKILL.md
 start_case additional-skill
 mkdir -p "$fixture/${extra_skill%/*}"
 printf '%s\n' '---' 'name: "example-skill"' 'description: "Fixture skill"' 'extra: "allowed"' '---' > "$fixture/$extra_skill"
-run_case 0
+run_case 0 RPI-SKILL-FRONTMATTER RPI-SKILL-NAME RPI-SKILL-DESCRIPTION
 start_case malformed-additional-skill
 mkdir -p "$fixture/${extra_skill%/*}"
 printf '%s\n' '---' 'name: "example-skill"' 'description: Fixture skill' '---' > "$fixture/$extra_skill"
-run_case 1 "$extra_skill:3: value for \"description\" must be double-quoted"
+run_case 1 "[RPI-FLAT-SYNTAX] $extra_skill:3: value for \"description\" must be double-quoted"
 start_case accumulate-task-and-skill-errors
 edit_line "$yaml" 3 'type: change'
 edit_line "$skill_file" 3 'description: Fixture skill'
-run_case 1 "$skill_rel:3: value for \"description\" must be double-quoted" \
-	"$yaml_rel:3: value for \"type\" must be double-quoted"
+run_case 1 "[RPI-FLAT-SYNTAX] $skill_rel:3: value for \"description\" must be double-quoted" \
+	"[RPI-FLAT-SYNTAX] $yaml_rel:3: value for \"type\" must be double-quoted"
+
+# ---------------------------------------------------------------------------
+# Rule coverage gate. The rules are the IDs that occur in the checker; the
+# documented rules are the IDs that start a bullet in WORKFLOW.md section 3.
+# ---------------------------------------------------------------------------
+workflow=$repo/.agents/rpi/WORKFLOW.md
+gate_failures=0
+gate_fail() {
+	printf 'coverage: %s\n' "$1" >&2
+	gate_failures=$((gate_failures + 1))
+}
+grep -oE "$rule_pattern" "$checker" | LC_ALL=C sort -u > "$suite/rules-enforced"
+grep -E '^- `RPI-' "$workflow" | sed 's/^- `\([^`]*\)`.*/\1/' | LC_ALL=C sort -u > "$suite/rules-documented"
+LC_ALL=C sort -u "$covered_fail" > "$suite/rules-failing"
+LC_ALL=C sort -u "$covered_pass" > "$suite/rules-passing"
+LC_ALL=C sort -u "$covered_fail" "$covered_pass" > "$suite/rules-tested"
+rules=$(wc -l < "$suite/rules-enforced" | tr -d ' ')
+[ "$rules" -gt 0 ] || gate_fail "no rule IDs found in scripts/rpi-check.sh"
+# Print one line per ID in $1 that is not in $2.
+missing_from() { LC_ALL=C comm -23 "$suite/$1" "$suite/$2"; }
+for rule in $(missing_from rules-enforced rules-documented); do
+	gate_fail "$rule is enforced by scripts/rpi-check.sh but not documented in .agents/rpi/WORKFLOW.md section 3"
+done
+for rule in $(missing_from rules-documented rules-enforced); do
+	gate_fail "$rule is documented in .agents/rpi/WORKFLOW.md section 3 but not enforced by scripts/rpi-check.sh"
+done
+for rule in $(missing_from rules-enforced rules-failing); do
+	gate_fail "$rule has no failing case"
+done
+for rule in $(missing_from rules-enforced rules-passing); do
+	gate_fail "$rule has no passing case (tag a run_case 0 with it)"
+done
+for rule in $(missing_from rules-tested rules-enforced); do
+	gate_fail "$rule is named by a test case but not enforced by scripts/rpi-check.sh"
+done
 
 # ---------------------------------------------------------------------------
 # Framework-owned pre-push hook tests in isolated temporary git repositories.
@@ -780,10 +896,10 @@ for hc_sh in sh dash; do
 		'could not resolve remote base branch'
 done
 
-if [ "$failures" -ne 0 ] || [ "$hook_failures" -ne 0 ]; then
-	printf 'test-rpi-check: %s of %s case/shell runs failed; %s of %s hook runs failed\n' \
-		"$failures" "$((cases * 2))" "$hook_failures" "$hook_cases" >&2
+if [ "$failures" -ne 0 ] || [ "$harness_errors" -ne 0 ] || [ "$gate_failures" -ne 0 ] || [ "$hook_failures" -ne 0 ]; then
+	printf 'test-rpi-check: %s of %s case/shell runs failed; %s malformed cases; %s coverage failures; %s of %s hook runs failed\n' \
+		"$failures" "$((cases * 2))" "$harness_errors" "$gate_failures" "$hook_failures" "$hook_cases" >&2
 	exit 1
 fi
-printf 'test-rpi-check: %s cases passed under sh and dash (%s runs); %s hook runs passed\n' \
-	"$cases" "$((cases * 2))" "$hook_cases"
+printf 'test-rpi-check: %s cases passed under sh and dash (%s runs); %s rules covered by failing and passing cases; %s hook runs passed\n' \
+	"$cases" "$((cases * 2))" "$rules" "$hook_cases"

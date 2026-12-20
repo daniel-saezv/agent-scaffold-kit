@@ -42,6 +42,16 @@ Enable the framework-owned `pre-push` hook locally with `git config core.hooksPa
 
 `scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` create isolated temporary fixtures outside the repository and clean them up on exit. Do not commit test fixtures to the repository.
 
+### Checker rule IDs
+
+Every rule that `scripts/rpi-check.sh` enforces has a stable ID (`RPI-...`). The ID is printed in each of the rule's diagnostics as `FAIL: [<ID>] ...` and documented at the start of the rule's bullet in `.agents/rpi/WORKFLOW.md` section 3. Adding a rule to `scripts/rpi-check.sh` requires all of the following:
+
+- a new ID passed to `fail` (or to the awk `err` helpers), never a renamed or reused one;
+- a bullet for it in `.agents/rpi/WORKFLOW.md` section 3 starting with the ID in backticks;
+- in `scripts/test-rpi-check.sh`, at least one failing case (a `run_case 1` whose expected diagnostic starts with `[<ID>] `) and at least one passing case (a `run_case 0` tagged with the ID).
+
+`scripts/test-rpi-check.sh` fails, naming the ID, if any of these is missing, or if `WORKFLOW.md` documents an ID that the checker does not use. Any `RPI-...` token in `scripts/rpi-check.sh` counts as a rule, so do not write literal IDs in its comments. To retire a rule, remove it from the checker, its bullet, and its test cases, and add its ID to the `Retired rule IDs:` line.
+
 ## Installing into a project
 
 Use the dependency-free POSIX `sh` installer:
