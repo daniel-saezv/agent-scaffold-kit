@@ -197,7 +197,7 @@ fi
 HOOK_ACTION=none     # none | enable | already | other | nogit
 HOOK_REASON=
 if [ -d "$TARGET" ] && git -C "$TARGET" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-	CURRENT_HOOKS=$(git -C "$TARGET" config --local --get core.hooksPath 2>/dev/null || :)
+	CURRENT_HOOKS=$(git -C "$TARGET" config --get core.hooksPath 2>/dev/null || :)
 	if [ "$CURRENT_HOOKS" = ".agents/rpi/hooks" ]; then
 		HOOK_ACTION=already
 	elif [ -n "$CURRENT_HOOKS" ]; then
@@ -397,7 +397,8 @@ if [ "$APPLY_EDITS" -eq 1 ]; then
 		esac
 	done < "$EDITS"
 elif [ "$EDIT_COUNT" -gt 0 ] && [ "$DRY" -eq 0 ]; then
-	printf 'Pending: %s edit(s) to existing files were not applied. Rerun with consent to apply them:\n  sh scripts/install.sh --yes %s\n' "$EDIT_COUNT" "$TARGET_ARG"
+	PENDING_ARG=$(printf '%s' "$TARGET_ARG" | sed "s/'/'\\\\''/g")
+	printf "Pending: %s edit(s) to existing files were not applied. Rerun with consent to apply them:\\n  sh scripts/install.sh --yes '%s'\\n" "$EDIT_COUNT" "$PENDING_ARG"
 fi
 
 # ---------------------------------------------------------------------------

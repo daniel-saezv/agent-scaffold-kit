@@ -261,8 +261,10 @@ for shell in sh dash; do
 		remove_block "$target/$f" > "$suite/removed"
 		cmp -s "$suite/removed" "$suite/orig-$shell/$f" || fail_case "remove block $f ($shell)" "removal did not restore the original bytes"
 	done
-	printf %s "$(remove_block "$target/GEMINI.md")" > "$suite/removed"
-	cmp -s "$suite/removed" "$suite/orig-$shell/GEMINI.md" || fail_case "remove block GEMINI.md ($shell)" "removal did not restore the file without a trailing newline"
+	# AC-18: a file without a final newline is restored plus exactly that one newline.
+	remove_block "$target/GEMINI.md" > "$suite/removed"
+	{ cat "$suite/orig-$shell/GEMINI.md"; printf '\n'; } > "$suite/expected"
+	cmp -s "$suite/removed" "$suite/expected" || fail_case "remove block GEMINI.md ($shell)" "removal did not restore the original plus one final newline"
 	sed '/rpi-kit:begin run-check/,/rpi-kit:end run-check/d' "$target/scripts/check.sh" > "$suite/removed"
 	cmp -s "$suite/removed" "$suite/orig-$shell/scripts/check.sh" || fail_case "remove run-check ($shell)" "removal did not restore check.sh"
 
@@ -290,6 +292,53 @@ for shell in sh dash; do
 	cp "$target/scripts/check.sh" "$suite/wired-before"
 	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "check.sh wired ($shell)" "expected exit 0"
 	cmp -s "$suite/wired-before" "$target/scripts/check.sh" || fail_case "check.sh wired ($shell)" "already wired check.sh was edited"
+
+	# AC-17: a file that already names WORKFLOW.md outside the markers gets no block.
+	cases=$((cases + 1))
+	target="$suite/points-$shell"
+	mkdir -p "$target"
+	printf 'See .agents/rpi/WORKFLOW.md\n' > "$target/AGENTS.md"
+	printf 'plain\n' > "$target/CLAUDE.md"
+	cp "$target/AGENTS.md" "$suite/points-before"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "points ($shell)" "expected exit 0"
+	cmp -s "$suite/points-before" "$target/AGENTS.md" || fail_case "points ($shell)" "file that already names WORKFLOW.md was edited"
+	assert_contains "points note ($shell)" "$(cat "$suite/out")" "points: AGENTS.md already references"
+	assert_eq "points other file edited ($shell)" "$(count_of "$target/CLAUDE.md" "$RF_BEGIN")" "1"
+
+	# AC-21: a CRLF shell check.sh is reported for manual wiring and not edited.
+	cases=$((cases + 1))
+	target="$suite/crlf-chk-$shell"
+	mkdir -p "$target/scripts"
+	printf '#!/bin/sh\r\necho hi\r\n' > "$target/scripts/check.sh"
+	cp "$target/scripts/check.sh" "$suite/crlf-before"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "crlf check.sh ($shell)" "expected exit 0"
+	cmp -s "$suite/crlf-before" "$target/scripts/check.sh" || fail_case "crlf check.sh ($shell)" "CRLF check.sh was edited"
+	assert_contains "crlf check.sh note ($shell)" "$(cat "$suite/out")" "manual: scripts/check.sh has CRLF line endings"
+
+	# AC-19: the pending rerun command quotes a target path with spaces.
+	cases=$((cases + 1))
+	target="$suite/sp ace's-$shell"
+	mkdir -p "$target"
+	printf 'rules\n' > "$target/AGENTS.md"
+	"$shell" "$installer" "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "pending quote ($shell)" "expected exit 0"
+	rerun=$(sed -n "s/^  sh scripts\/install.sh --yes //p" "$suite/out")
+	[ -n "$rerun" ] || fail_case "pending quote ($shell)" "no rerun command printed"
+	eval "set -- $rerun"
+	assert_eq "pending quote arg count ($shell)" "$#" "1"
+	assert_eq "pending quote arg value ($shell)" "$1" "$target"
+
+	# AC-20: core.hooksPath from the global git config counts as another hook manager.
+	cases=$((cases + 1))
+	target="$suite/globalhook-$shell"
+	mkdir -p "$target" "$suite/home-$shell"
+	git -C "$target" init -q
+	printf '[core]\n\thooksPath = /somewhere/else\n' > "$suite/home-$shell/.gitconfig"
+	HOME="$suite/home-$shell" XDG_CONFIG_HOME="$suite/home-$shell/xdg" GIT_CONFIG_NOSYSTEM=1 "$shell" "$installer" "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "global hooksPath ($shell)" "expected exit 0"
+	[ -z "$(git -C "$target" config --local --get core.hooksPath || :)" ] || fail_case "global hooksPath ($shell)" "local core.hooksPath was set over a global one"
+	assert_contains "global hooksPath message ($shell)" "$(cat "$suite/err")" "framework hooks are NOT active"
+	printf '[core]\n\thooksPath = .agents/rpi/hooks\n' > "$suite/home-$shell/.gitconfig"
+	HOME="$suite/home-$shell" XDG_CONFIG_HOME="$suite/home-$shell/xdg" GIT_CONFIG_NOSYSTEM=1 "$shell" "$installer" "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "global hooksPath ours ($shell)" "expected exit 0"
+	assert_contains "global hooksPath ours ($shell)" "$(cat "$suite/out")" "already"
 
 	# AC-10: malformed markers are reported and not edited.
 	cases=$((cases + 1))

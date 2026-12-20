@@ -48,3 +48,12 @@
 - Approved by: `daniel-saezv (chat)` on `2026-12-20`
 - Approval message: `"Approve plan"`, answering the question "Approve the amended docs/tasks/20261220-install-existing-setups/plan.md?" which named the plan path.
 - Preflight: clean tree on `claude/quirky-gauss-r3xrq5`; `origin/main` unchanged at `d14a9aa55abbd1d53eec6998547838e5de7eef43`, equal to the merge base.
+
+### 2026-12-20 (Defect loop: amended plan, AC-15 and AC-17 to AC-21)
+
+- ACs: AC-15, AC-17, AC-18, AC-19, AC-20, AC-21 (AC-17 and AC-21 were already the behavior; now tested and documented)
+- Implemented by: Claude Code / claude-sonnet-5-5
+- Preflight / sync: clean tree; `origin/main` unchanged at `d14a9aa55abbd1d53eec6998547838e5de7eef43`, equal to the merge base.
+- Actions: `scripts/install.sh` now reads the effective `core.hooksPath` (`git config --get`, any scope) and quotes the target in the `Pending:` rerun command. `scripts/test-install.sh` gained cases for the exemption (AC-17), the one-final-newline removal rule (AC-18, replacing the old no-newline check), the quoted path with spaces and a quote (AC-19), a global `core.hooksPath` other and ours (AC-20), and the CRLF `check.sh` (AC-21): 46 cases. `README.md` and `docs/DEVELOPMENT.md` document the removal rule, the CRLF case, any-scope detection, hook chaining and the removal recipe (AC-15).
+- Deviations: none.
+- Check results: all eight commands in `docs/DEVELOPMENT.md` exit 0; `WORKFLOW.md` stays at 150 lines.
