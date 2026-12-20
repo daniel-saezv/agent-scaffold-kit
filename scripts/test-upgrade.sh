@@ -136,6 +136,9 @@ for shell in sh dash; do
 		current_before=$(snapshot "$target/docs/tasks/20260102-current")
 		cp "$target/docs/tasks/20260101-real/task.yaml" "$suite/legacy-before.yaml"
 		printf 'stale\n' > "$target/.agents/rpi/stale-file"
+		mkdir -p "$target/.agents/rpi/seeds"
+		printf 'stale seed\n' > "$target/.agents/rpi/seeds/README.md"
+		printf 'stale harness\n' > "$target/scripts/test-rpi-check.sh"
 		printf 'local edit\n' > "$target/scripts/rpi-check.sh"
 		printf 'stale\n' > "$target/docs/tasks/_template/stale.md"
 		git -C "$target" config core.hooksPath .custom-hooks
@@ -147,6 +150,8 @@ for shell in sh dash; do
 		}
 		assert_eq "$name version" "$(cat "$target/.agents/rpi/VERSION")" "$version"
 		[ ! -e "$target/.agents/rpi/stale-file" ] || fail_case "$name" "stale file under .agents/rpi not pruned"
+		[ ! -e "$target/.agents/rpi/seeds" ] || fail_case "$name" "stale .agents/rpi/seeds not pruned"
+		[ ! -e "$target/scripts/test-rpi-check.sh" ] || fail_case "$name" "stale scripts/test-rpi-check.sh not pruned"
 		[ ! -e "$target/docs/tasks/_template/stale.md" ] || fail_case "$name" "stale file under _template not pruned"
 		cmp -s "$repo/scripts/rpi-check.sh" "$target/scripts/rpi-check.sh" || fail_case "$name" "rpi-check.sh not replaced"
 		cmp -s "$repo/.agents/rpi/WORKFLOW.md" "$target/.agents/rpi/WORKFLOW.md" || fail_case "$name" "WORKFLOW.md not replaced"
