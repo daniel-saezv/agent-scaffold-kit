@@ -141,9 +141,15 @@ Before either backward transition below:
 Choose the route based on what is wrong:
 
 - **Code misses a correct plan:** Return to `implement` / `approved` on the same branch and PR, log the defect in `log.md`, keep approval, fix the code, and rerun Verify.
-- **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** Return to `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement and verify attribution, describe only the delta under `## Amendments` in `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure.
+- **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** Return to `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement and verify attribution, amend `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure.
 
 The verifier never fixes code. A defect discovered after merge or outside the task's scope starts a new task and PR.
+
+### Amending an approved plan
+
+- `## Acceptance criteria` always holds the current set: an amendment removes retired IDs and adds new ones there. An ID is never reused.
+- `## Amendments` holds the delta in a dated subsection, including each retired ID and the reason. The rest of the approved body stays unchanged.
+- Where `## Amendments` changes any other part of the approved body (for example a test matrix or a work item), the amendment takes precedence. Implement and Verify must read the plan with its amendments applied.
 
 ## 8. Preflight and closeout
 

@@ -130,8 +130,10 @@
   - Research impact: `no research impact`.
   - Changes: updated draft `AC-18` in `## Acceptance criteria` and revised the pending `2026-12-20` subsection under `## Amendments` (including `.agents/skills/rpi-verify/SKILL.md` in the framework procedure delta and affected files) and redid `#### Self-review`. Remains at `plan` / `draft`; no code or framework files changed.
   - Self-review counts: 8 work items, 27 distinct repository files, 17 active ACs (19 IDs assigned; `AC-3` and `AC-15` retired, `AC-17`, `AC-18`, and `AC-19` added).
-
-
-
-
-
+- Approval (`2026-12-20`, human, chat): "I approve docs/tasks/20261220-workflow-rules/plan.md with its 2026-12-20 amendment." Set `task.yaml` to `implement` / `approved` with `approved_by: "daniel-saezv (chat)"` and `approved_at: "2026-12-20"`; `plan.md` unchanged.
+- Amendment 2026-12-20 implementation (`AC-17`, `AC-18`, `AC-19`; work items 1 and 5 as amended; `claude-code` / `unspecified`):
+  - Preflight: clean working tree on `task/0003-workflow-rules`, fast-forwarded to `origin/task/0003-workflow-rules` at `19cd269`.
+  - Sync: remote `main` is still `e58ce90fa5324ddbfbbe1f5c4302c3213d248a6d` and is an ancestor of the task branch; no merge needed and no planned file changed upstream.
+  - Actions: `.agents/rpi/WORKFLOW.md` gained `### Amending an approved plan` in section 7 (current set in `## Acceptance criteria`, delta and retired IDs with reasons in `## Amendments`, no ID reuse, amendment precedence, Implement and Verify read the plan with amendments applied), and the plan-route bullet now points to it. `.agents/skills/rpi-plan/SKILL.md` after-approval step now updates `## Acceptance criteria` to the current set, records retired IDs with reasons, and states the precedence rule. `.agents/skills/rpi-verify/SKILL.md` Inputs now say Verify reads the plan with its amendments applied and that amendments take precedence.
+  - `AC-17` / `AC-19`: no checker or harness change, as planned; `grep -nE '0001|0002|0003|pre-0003'` over `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`, and `.agents/rpi/WORKFLOW.md` returns nothing.
+  - Deviations: none.

@@ -7,7 +7,7 @@ description: "Run the Verify phase of the RPI workflow: independently check each
 
 ## Inputs
 
-- `docs/tasks/<id>/task.yaml` and the approved `docs/tasks/<id>/plan.md`.
+- `docs/tasks/<id>/task.yaml` and the approved `docs/tasks/<id>/plan.md`, read with its amendments applied: where `## Amendments` changes any part of the approved body, the amendment takes precedence. `## Acceptance criteria` holds the current set.
 - The task branch diff against the base branch (`git diff origin/<base_branch>...HEAD`).
 - `.agents/rpi/WORKFLOW.md`.
 - Not evidence: claims in `log.md`, in commit messages, or in the pull request. Read `log.md` only to learn which tool and model implemented the task.
