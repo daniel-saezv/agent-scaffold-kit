@@ -9,7 +9,3 @@ Replace this section with project-specific architecture, conventions, and comman
 ## Verification
 
 Run `sh scripts/check.sh` before finishing any phase or opening a pull request. Add project-specific test, lint, typecheck, and build commands in the project-checks section of `scripts/check.sh`.
-
-## Ownership
-
-`AGENTS.md` and `scripts/check.sh` are project-owned and are not overwritten during framework upgrades. The workflow definition lives in `.agents/rpi/WORKFLOW.md`.

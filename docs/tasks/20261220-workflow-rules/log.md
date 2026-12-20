@@ -33,3 +33,8 @@ updated: 2026-12-20
   - Deviations: kept existing YAML frontmatter in `plan.md` and `log.md` until work item 3 performs the atomic format/checker cutover.
   - Verified base branch from remote: `main` (`git ls-remote --symref origin HEAD` -> `e58ce90fa5324ddbfbbe1f5c4302c3213d248a6d`).
   - Verification: `sh scripts/check.sh` -> `OK` (exit 0); `dash scripts/check.sh` -> `OK` (exit 0).
+- Transition note: until work item 3 creates `task.yaml`, the approval for this task is recorded in `plan.md` frontmatter and quoted in `log.md`, which satisfies the approval gate for work items 1–2.
+- Defect loop — work item 1 (`copilot-cli` / `gemini-helium`, approval retained, `plan.md` unchanged):
+  - Preflight: clean working tree on `task/0003-workflow-rules...origin/task/0003-workflow-rules`.
+  - Defect: `.agents/rpi/WORKFLOW.md` omitted explicit rules for creating `task/<id>` from the up-to-date base branch, never committing directly to the base branch, allowing a different target branch only when explicitly named by the human in chat and recorded in `plan.md`, and reporting the exact blocker and stopping when PR operations are unavailable. `AGENTS.md` also included a redundant `## Ownership` section.
+  - Fix: added all four missing rules to `.agents/rpi/WORKFLOW.md`, removed `## Ownership` from `AGENTS.md`, and recorded the work-item 1–2 approval transition note above.

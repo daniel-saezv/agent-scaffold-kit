@@ -17,10 +17,11 @@ For the full verification procedure, read `.agents/skills/rpi-verify/SKILL.md`.
 
 ## 2. Starting a new task and IDs
 
-1. Resolve the remote base branch with `git ls-remote --symref origin HEAD`; do not assume `main`.
+1. Resolve the remote base branch with `git ls-remote --symref origin HEAD`; do not assume `main`. A different target branch is allowed only if the human names it explicitly in the chat, and it must be recorded in `plan.md`.
 2. Copy `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens.
 3. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks. There is no task registry.
-4. Record `base_branch` and `task_branch` in `task.yaml`. `task_branch` is not validated against `id`.
+4. Create the task branch `task/<id>` from the up-to-date base branch at task start.
+5. Record `base_branch` and `task_branch` in `task.yaml`. `task_branch` is not validated against `id`.
 
 ## 3. State file (`task.yaml`) and Markdown format
 
@@ -109,11 +110,11 @@ Run `sh scripts/check.sh` before finishing any phase or plan round. If a check f
 At the end of each phase and plan round:
 
 1. Run `sh scripts/check.sh`.
-2. Commit only the changes owned by the current phase or work item.
-3. Push only the task branch (allowed even in non-interactive mode). Never push the base branch.
+2. Commit only the changes owned by the current phase or work item on the task branch. Never commit or push directly to the base branch.
+3. Push only the task branch (allowed even in non-interactive mode). Never push directly to the base branch.
 4. Report the commit hash and push outcome.
 
-**Stop** means commit, push, report, then wait. On push failure, retain the local commit, report the exact error, and stop.
+**Stop** means commit, push, report, then wait. On push failure, retain the local commit, report the exact error, and stop. If pull request operations are unavailable, report the exact blocker and stop.
 
 ## 9. Non-interactive mode
 
