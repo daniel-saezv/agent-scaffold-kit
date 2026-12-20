@@ -57,66 +57,66 @@ frontmatter_value() {
 }
 
 check_artifact() {
-	file=$1
-	rel=$(relpath "$file")
-	fm=""
-	if ! fm=$(extract_frontmatter "$file"); then
-		fail "$rel: missing or unclosed YAML frontmatter"
+	ca_file=$1
+	ca_rel=$(relpath "$ca_file")
+	ca_fm=""
+	if ! ca_fm=$(extract_frontmatter "$ca_file"); then
+		fail "$ca_rel: missing or unclosed YAML frontmatter"
 		return 1
 	fi
 
-	bad=0
-	for key in status task phase tool model updated; do
-		if ! val=$(frontmatter_value "$fm" "$key"); then
-			fail "$rel: missing frontmatter key '$key'"
-			bad=1
-		elif [ -z "$val" ]; then
-			fail "$rel: empty frontmatter key '$key'"
-			bad=1
-		elif [ "$key" = "status" ]; then
-			case "$val" in
+	ca_bad=0
+	for ca_key in status task phase tool model updated; do
+		if ! ca_val=$(frontmatter_value "$ca_fm" "$ca_key"); then
+			fail "$ca_rel: missing frontmatter key '$ca_key'"
+			ca_bad=1
+		elif [ -z "$ca_val" ]; then
+			fail "$ca_rel: empty frontmatter key '$ca_key'"
+			ca_bad=1
+		elif [ "$ca_key" = "status" ]; then
+			case "$ca_val" in
 				draft|approved|done) ;;
 				*)
-					fail "$rel: invalid status '$val' (expected draft, approved, or done)"
-					bad=1
+					fail "$ca_rel: invalid status '$ca_val' (expected draft, approved, or done)"
+					ca_bad=1
 					;;
 			esac
 		fi
 	done
-	return "$bad"
+	return "$ca_bad"
 }
 
 check_skill() {
-	file=$1
-	rel=$(relpath "$file")
-	dir=$(basename -- "$(dirname -- "$file")")
-	fm=""
-	if ! fm=$(extract_frontmatter "$file"); then
-		fail "$rel: missing or unclosed YAML frontmatter"
+	cs_file=$1
+	cs_rel=$(relpath "$cs_file")
+	cs_dir=$(basename -- "$(dirname -- "$cs_file")")
+	cs_fm=""
+	if ! cs_fm=$(extract_frontmatter "$cs_file"); then
+		fail "$cs_rel: missing or unclosed YAML frontmatter"
 		return 1
 	fi
 
-	bad=0
-	if ! name=$(frontmatter_value "$fm" "name"); then
-		fail "$rel: missing frontmatter key 'name'"
-		bad=1
-	elif [ -z "$name" ]; then
-		fail "$rel: empty frontmatter key 'name'"
-		bad=1
-	elif [ "$name" != "$dir" ]; then
-		fail "$rel: frontmatter name '$name' does not match directory '$dir'"
-		bad=1
+	cs_bad=0
+	if ! cs_name=$(frontmatter_value "$cs_fm" "name"); then
+		fail "$cs_rel: missing frontmatter key 'name'"
+		cs_bad=1
+	elif [ -z "$cs_name" ]; then
+		fail "$cs_rel: empty frontmatter key 'name'"
+		cs_bad=1
+	elif [ "$cs_name" != "$cs_dir" ]; then
+		fail "$cs_rel: frontmatter name '$cs_name' does not match directory '$cs_dir'"
+		cs_bad=1
 	fi
 
-	if ! desc=$(frontmatter_value "$fm" "description"); then
-		fail "$rel: missing frontmatter key 'description'"
-		bad=1
-	elif [ -z "$desc" ]; then
-		fail "$rel: empty frontmatter key 'description'"
-		bad=1
+	if ! cs_desc=$(frontmatter_value "$cs_fm" "description"); then
+		fail "$cs_rel: missing frontmatter key 'description'"
+		cs_bad=1
+	elif [ -z "$cs_desc" ]; then
+		fail "$cs_rel: empty frontmatter key 'description'"
+		cs_bad=1
 	fi
 
-	return "$bad"
+	return "$cs_bad"
 }
 
 # Required files
@@ -139,11 +139,11 @@ done
 # Task artifacts under docs/tasks/ (including _template)
 if [ -d "$ROOT/docs/tasks" ]; then
 	if ! find "$ROOT/docs/tasks" -type f -name '*.md' | sort | {
-		bad=0
+		loop_bad=0
 		while IFS= read -r file; do
-			check_artifact "$file" || bad=1
+			check_artifact "$file" || loop_bad=1
 		done
-		exit "$bad"
+		exit "$loop_bad"
 	}; then
 		FAIL=1
 	fi
@@ -154,11 +154,11 @@ fi
 # Skills under .agents/skills/
 if [ -d "$ROOT/.agents/skills" ]; then
 	if ! find "$ROOT/.agents/skills" -type f -name 'SKILL.md' | sort | {
-		bad=0
+		loop_bad=0
 		while IFS= read -r file; do
-			check_skill "$file" || bad=1
+			check_skill "$file" || loop_bad=1
 		done
-		exit "$bad"
+		exit "$loop_bad"
 	}; then
 		FAIL=1
 	fi
