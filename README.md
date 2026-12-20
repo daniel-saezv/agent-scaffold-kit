@@ -25,8 +25,14 @@ Framework upgrades replace only framework-owned paths and never overwrite projec
 - **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
 - **Exported seeds (not upgrade targets):** `AGENTS.md`, `README.md`, and `scripts/check.sh` are provided on fresh export only. `.agents/rpi/export-paths.txt` is an export allowlist, not permission to overwrite existing project files.
 
-## Checks and CI
+## Checks and git hooks
 
-Run `sh scripts/check.sh` before finishing any phase or opening a pull request. It runs the framework workflow check (`scripts/rpi-check.sh`) and then any project-specific checks added under its `Project checks` section.
+Run `sh scripts/check.sh` before finishing any phase or opening a pull request. It runs the framework workflow check (`scripts/rpi-check.sh`) and then any project-specific checks added under its `Project checks` section. Add project-specific test, lint, typecheck, and build commands inside `scripts/check.sh`.
 
-Enforce `sh scripts/check.sh` in your CI pipeline on every pull request so workflow and project checks both block merges on failure. Add project-specific test, lint, typecheck, and build commands inside `scripts/check.sh`.
+Enable the framework-owned `pre-push` hook locally so direct pushes (including deletions) to the resolved remote base branch are blocked and `scripts/check.sh` runs on other pushes:
+
+```sh
+git config core.hooksPath .agents/rpi/hooks
+```
+
+Host enforcement such as branch protection or required CI is optional and never assumed. If your host supports them, you may optionally run `sh scripts/check.sh` in CI on pull requests as an additional check.

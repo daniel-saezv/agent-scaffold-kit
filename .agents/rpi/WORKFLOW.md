@@ -53,7 +53,7 @@ The checker enforces exactly the rules in this section, offline. It does not che
 
 **Scaffold**
 
-- Required files: `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/rpi-check.sh`, `.agents/rpi/WORKFLOW.md`, `SKILL.md` in each of `.agents/skills/rpi-research`, `rpi-plan`, `rpi-implement`, and `rpi-verify`, and `docs/tasks/_template/` with `task.yaml`, `research.md`, `plan.md`, `log.md`, and `verify.md`.
+- Required files: `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/rpi-check.sh`, `.agents/rpi/WORKFLOW.md`, `.agents/rpi/hooks/pre-push` (executable), `SKILL.md` in each of `.agents/skills/rpi-research`, `rpi-plan`, `rpi-implement`, and `rpi-verify`, and `docs/tasks/_template/` with `task.yaml`, `research.md`, `plan.md`, `log.md`, and `verify.md`.
 - Every `SKILL.md` under `.agents/skills/` follows the skill frontmatter rules above.
 - The template `task.yaml` uses the flat subset, has exactly the 21 keys, and has `schema: "1"`. Its other values are not checked, so placeholders are allowed there.
 
@@ -160,6 +160,16 @@ Before starting any phase or revision, inspect staged, unstaged, and untracked c
 ### Verification
 
 Run `sh scripts/check.sh` before finishing any phase or plan round. If a check fails, fix the files rather than loosening the script.
+
+### Git hooks and host enforcement
+
+The framework ships an executable `pre-push` hook at `.agents/rpi/hooks/pre-push`. Enable it locally with:
+
+```sh
+git config core.hooksPath .agents/rpi/hooks
+```
+
+The hook blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/check.sh` on all other pushes. Git does not activate tracked hooks automatically, and client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
 
 ### Closeout
 
