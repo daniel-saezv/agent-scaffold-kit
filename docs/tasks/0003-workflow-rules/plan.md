@@ -13,7 +13,8 @@ updated: 2026-12-20
 
 - Base branch (resolved from `git ls-remote --symref origin HEAD`): `main`
 - Task branch: `task/0003-workflow-rules`
-- Upstream overlap (checked in Research Addendum): none (no open PRs; `0001-bootstrap` and `0002-review-frontmatter` are both `done`).
+- Planning PR: `#3`; reuse it throughout this task and keep it draft until Verify passes.
+- Upstream overlap at the concurrency research baseline: none; `0001-bootstrap` and `0002-review-frontmatter` are both `done`.
 
 ## Goal
 
@@ -34,7 +35,7 @@ Keys for `task.yaml`:
 - Attribution per phase: `research_tool`, `research_model`, `plan_tool`, `plan_model`, `implement_tool`, `implement_model`, `verify_tool`, `verify_model` (`""` before that phase runs; `"unknown"` / `"unspecified"` allowed).
 - Skip reasons: `research_skipped_reason` (`""` unless research skipped for a trivial task), `verify_skipped_reason` (`""` unless verify skipped for `type: "trivial"`).
 - Approval: `approved_by` (e.g. `"<name> (chat)"`, or `"unrecorded (pre-0003)"` only for migrated pre-0003 tasks), `approved_at` (`"YYYY-MM-DD"`, or `""` only when `approved_by` is `"unrecorded (pre-0003)"`).
-- Delivery: `base_branch`, `task_branch`, `pull_request` (e.g. `"#3"` or `""` until opened / unverifiable on pre-0003 migrated tasks).
+- Delivery: `base_branch`, `task_branch`, `pull_request` (e.g. `"#3"`; blank before Plan opens the draft PR or if unverifiable for a migrated task).
 - Timestamp: `updated` (`"YYYY-MM-DD"`).
 
 ### Status & phase lifecycle (with `verify` and `in_review`)
@@ -43,13 +44,19 @@ Allowed statuses: `"draft" | "approved" | "in_review" | "done"`.
 Allowed phases: `"research" | "plan" | "implement" | "verify"`.
 
 - `phase: "research"`, `status: "draft"`: exploring and writing `research.md`.
-- `phase: "plan"`, `status: "draft"`: drafting or amending `plan.md`, awaiting explicit human approval.
-- `phase: "implement"`, `status: "approved"`: explicit human approval recorded; implementing planned changes and logging in `log.md`.
-- `phase: "verify"`, `status: "approved"`: implementation finished and `check.sh` passed; branch pushed and **draft PR** opened (or clearly marked not-ready in title if platform lacks drafts); `pull_request` recorded in `task.yaml`; awaiting independent verification.
+- `phase: "plan"`, `status: "draft"`: publish the plan and open or reuse its **draft PR** (clearly mark the title not ready if the host lacks drafts). Record the PR reference and push it before reporting and waiting for explicit approval. Push later plan revisions to the same PR.
+- `phase: "implement"`, `status: "approved"`: explicit human approval recorded; implement and log the changes, run checks, then push the handoff to the existing draft PR. Keep this phase until the verifier can publish evidence or a valid skip.
+- `phase: "verify"`, `status: "approved"`: Verify records its findings in `verify.md` and pushes them to the draft PR; a FAIL invokes the defect loop without marking the PR ready.
 - `phase: "verify"`, `status: "in_review"`: every AC in `verify.md` is `PASS` (or `type: "trivial"` with `verify_skipped_reason`); AC table added to PR description and PR marked **ready for review**.
-- `phase: "verify"`, `status: "done"`: verify passed AND PR review/QA passed; set in the final commit right before merging the PR into the base branch (never committed directly to the base branch).
+- `phase: "verify"`, `status: "done"`: record only after confirming Verify passed (or was validly skipped), review and QA passed, and the delivery PR merged. If the completion record must be updated on the base branch, land that metadata through a follow-up PR, never a direct push. Until merge, keep `in_review`.
 
-*Note for review*: Confirm `status: "in_review"` separating "draft PR awaiting verify" from "ready-for-review PR".
+*Note for review*: Confirm `status: "in_review"` separating the verified, ready-for-review PR from the draft PR used for planning and implementation.
+
+### Phase entry and closeout
+
+- At each phase start and before each plan revision, check for staged, unstaged, and untracked changes before editing or syncing. On a dirty start, report the paths and wait without discarding, stashing, staging, or publishing them.
+- Close every phase and plan revision with `check.sh`, a commit of its artifacts, a push to the remote task branch, and a report with the commit hash and push outcome. **Stop** means commit, push, report, then wait. A push failure must be reported with the exact error; retain the local commit and stop. No completed phase leaves its own work uncommitted.
+- Task-branch pushes are allowed in non-interactive mode too, but do not grant approval. Never commit or push directly to the base branch.
 
 ### Item 9 (template hygiene) — Revised Option A
 
@@ -92,7 +99,8 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
   - One-line pointer to the scope-change procedure in `.agents/skills/rpi-plan/SKILL.md`.
   - One-line pointer to the Verify phase (independent check of every AC with evidence, never fixes code) in `.agents/skills/rpi-verify/SKILL.md`.
   - Defect loop (plan right/code wrong → same task/branch/PR, no re-approval; plan wrong/incomplete → `draft` + `## Amendments`, stop for approval; merged/out-of-scope → new task/branch/PR).
-  - PR delivery: branch `task/<NNNN-slug>` from remote default branch (never hard-coded; never commit directly to base branch; different target only if explicitly named in chat and recorded in `plan.md`); after implement passes `check.sh`, push and open a **draft PR** (or clearly mark not-ready in title); verify posts AC table and marks ready for review only when all ACs pass; if push/PR is unavailable, stop and report what is missing.
+  - Phase entry and closeout: define the dirty-worktree guard, define **stop**, require commit and push of phase artifacts and all plan revisions, and require the closing report with hash and push result or exact failure reason. Allow non-interactive task-branch pushes and forbid base-branch pushes.
+  - PR delivery: branch `task/<id>` from the remote default branch (different target only if explicitly named in chat and recorded in `plan.md`). Plan opens the draft PR; Implement pushes to it; Verify marks it ready only after passing. If PR operations are unavailable, report the blocker and stop.
   - Starting a task with non-derived IDs (`YYYYMMDD-xxxx-slug`, never derived from existing numbers), no central task index/registry, dedicated tasks for workflow/meta files (`AGENTS.md`, skills, templates, `scripts/check.sh`), base branch always passes `check.sh`, template hygiene (item 9), and `unknown`/`unspecified` allowance.
 - **Acceptance criteria**: `AC-1`, `AC-2`.
 
@@ -125,13 +133,15 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
 - **Changes**:
   - Double-quote both `name` and `description` in all four `SKILL.md` frontmatters so they share the exact flat YAML subset as `task.yaml`.
   - Remove rules duplicated from `AGENTS.md` (plan-mode sentence, full `task.yaml` key list, fixing-checker phrasing); point to `AGENTS.md`.
+  - All four skills invoke the shared dirty-worktree preflight and closing report in `AGENTS.md`; they do not restate the policy.
   - `rpi-research`: branch from resolved default branch; list open tasks and open PRs touching the same files; update `task.yaml` (`research_tool`, `research_model`, `updated`); prose-only `research.md`.
   - `rpi-plan`: remove "when applicable"; research may be skipped only for trivial tasks (`research_skipped_reason` in `task.yaml` and `"Research: skipped"` with reason in `plan.md`). Record any upstream file overlap (or "none") from research. Require stable `AC-1`, `AC-2`… IDs in `plan.md`, `## Amendments`, resolved base/task branch. Add the **full scope-change procedure**:
     - If a scope change invalidates/extends findings, append a dated `## Addendum` to `research.md`; otherwise note in `log.md` that research is unaffected.
     - Before approval: rewrite affected work items in `plan.md` in place, re-checking dependency order and acceptance criteria (do not just append).
     - After approval: reset `task.yaml` `status` to `"draft"` and describe the delta under `## Amendments`.
-    - In both cases, stop for approval.
-  - `rpi-implement`: **sync the task branch with the base branch first** (if files listed in `plan.md` changed upstream, stop and apply the scope-change procedure). Verify `task.yaml` has `status: "approved"`, `approved_by`, and `approved_at`, and quote the approval message in `log.md`. Reference `AC-*` IDs in `log.md`. If implementation shows the plan is wrong or changes scope, stop, reset `status` to `"draft"`, and add an amendment (do not continue past a scope-changing deviation). After `check.sh` passes, push branch, open a **draft PR** (or mark clearly in title if drafts unsupported), record `pull_request`, and set `phase: "verify"` (keeping `status: "approved"`).
+    - In both cases, publish the revised draft to the same PR and stop for approval. Restore draft PR status if a revision invalidates verification on a previously ready PR.
+    - First plan: commit and push the checked draft, then open the draft PR with a task-folder link, AC IDs, and check results. Record the PR reference in `task.yaml`, check again, commit and push the reference, and report the resulting hash. On later rounds, reuse the existing draft PR. Stop for explicit approval; publishing the draft does not approve it.
+  - `rpi-implement`: After preflight, sync with the base branch (if files listed in `plan.md` changed upstream, apply the scope-change procedure). Require `status: "approved"` and recorded approval, quote the approval in `log.md`, and reference AC IDs there. If the plan is wrong or scope changes, reset it to draft and stop through the amendment procedure. After checks pass, commit and push to the **existing draft PR**, report the handoff hash, and leave the PR not ready.
   - `rpi-verify` (new):
     - **Sync the task branch with the base branch first** (if files listed in `plan.md` changed upstream, stop and apply the scope-change procedure).
     - Inputs: approved `plan.md`, `task.yaml`, and task branch diff/changes (`log.md` is explicitly **not** evidence).
@@ -139,13 +149,13 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
     - Output: `docs/tasks/<id>/verify.md` with one row per AC (`AC ID | Method | Evidence | Result` with `PASS`/`FAIL`) and an overall verdict.
     - Never fixes code: any `FAIL` triggers the defect loop (code vs. plan → implement; plan wrong/incomplete → plan `draft` + `## Amendments` + stop for approval).
     - Skip only when `type: "trivial"` with non-empty `verify_skipped_reason` in `task.yaml`.
-    - If every AC is `PASS`, add the AC table to the PR description, mark the PR ready for review, and set `status: "in_review"`.
-    - `status: "done"` only after verify passes and PR is merged after review/QA (final commit right before merge).
+    - If every AC is `PASS`, publish the evidence and AC table to the existing PR before marking it ready for review and recording `status: "in_review"`. Follow the documented trivial-only skip path without inventing evidence. If a push fails, stop and leave the PR not ready.
+    - Leave the task `in_review` at Verify closeout; record `done` only as specified in the post-merge lifecycle.
 - **Acceptance criteria**: `AC-6`, `AC-7`.
 
 ### 5. Update `README.md`
 - **Files**: `README.md`
-- **Changes**: Document creating a project (Use this template / clone without `.git`), template hygiene (`rm -rf docs/tasks/[0-9][0-9][0-9][0-9]-*`), starting a task with non-derived ID (`YYYYMMDD-xxxx-slug`) and `task.yaml`, four-phase **Research → Plan → Implement → Verify** flow, draft PR → verify → ready-for-review → merge, and `sh scripts/check.sh` (noting that the base branch must always pass `check.sh` and should be enforced by CI on every PR; CI config itself is out of scope). Keep concise and vendor-neutral.
+- **Changes**: Document project setup and template hygiene, non-derived IDs (`YYYYMMDD-xxxx-slug`) and `task.yaml`, and the four-phase flow: Plan opens the draft PR, Implement updates it, Verify makes it ready, and merge follows. Explain phase publication/closeout and note that CI should enforce `sh scripts/check.sh` on every PR; CI configuration stays out of scope.
 - **Acceptance criteria**: `AC-8`.
 
 ### 6. Rework `scripts/check.sh` around the flat YAML subset parser and Verify checks
@@ -176,34 +186,34 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
     - AC coverage: when `verify.md` exists, extract every AC ID (`AC-[0-9]+`) defined in `plan.md`'s Acceptance criteria section and verify each appears in `verify.md`.
     - `FAIL` blocks `done` (and `in_review`): if `verify.md` contains a table row with result `FAIL`, fail when `status` is `"done"` or `"in_review"`.
     - Approval coherence: when `status` is `approved`, `in_review`, or `done`, `approved_by` must be non-empty and `approved_at` must be a valid ISO date — except `approved_by: "unrecorded (pre-0003)"` with `approved_at: ""`.
-    - PR coherence: when `status` is `in_review` or `done`, `pull_request` must be non-empty — except `approved_by: "unrecorded (pre-0003)"`.
+    - PR coherence: allow an empty `pull_request` during Research and the first draft Plan push. Require it from Implement onward and for `approved`, `in_review`, or `done`, subject to the migrated-task exception. Check recorded state only; do not query remote PR status.
   - Validate `.agents/skills/*/SKILL.md` frontmatter with the same flat-subset parser; `name` and `description` non-empty and `name` matches folder name.
 - **Acceptance criteria**: `AC-9`, `AC-10`.
 
-### 7. Verify negative-test matrix, open draft PR, and run Verify
+### 7. Exercise the checker and hand off through the existing draft PR
 - **Files**: `docs/tasks/0003-workflow-rules/log.md`, `docs/tasks/0003-workflow-rules/verify.md` (during verify phase)
 - **Changes**:
   - Run the full 29-row negative-test matrix in a temporary copy (`mktemp -d`) under both `sh` and `dash`; record results in `log.md`; delete temp dir.
   - Run `sh scripts/check.sh`, `dash scripts/check.sh`, `wc -l AGENTS.md`, and vendor-neutral grep check.
-  - Commit each work item separately to `task/0003-workflow-rules` with `log.md` entries referencing `AC-*` IDs.
-  - Push `task/0003-workflow-rules` and open a **draft PR** against `main` linking `docs/tasks/0003-workflow-rules/` and summarizing acceptance criteria (`AC-1`–`AC-12`) and check results. Record `pull_request` and set `phase: "verify"` (`status: "approved"`).
-  - Then run Verify (independently if another session/model is available; otherwise explicitly note same-session verification in `verify.md`), post the AC table to the PR, mark ready for review, and set `status: "in_review"` once all ACs pass.
+  - Commit each work item separately to `task/0003-workflow-rules` with `log.md` entries referencing `AC-*` IDs. Run both shells before each commit; preserve checks at each work-item boundary.
+  - Reuse the planning PR against `main`. At Implement closeout, push the AC and check summary and report its hash. Do not open a second PR or mark the existing one ready.
+  - Verify independently where possible; otherwise disclose the shared session or model. Publish the evidence commit, post the AC table, mark the existing PR ready only on a pass, and record and push `status: "in_review"`. Report the resulting hash and push outcome.
 - **Acceptance criteria**: `AC-11`, `AC-12`.
 
 ## Acceptance criteria
 
-- `AC-1`: `wc -l AGENTS.md` is `<= 80`, vendor-neutral (no tool-specific names/paths), and defines all rules (4-phase RPIV, flat 21-key `task.yaml`, status/phase lifecycle, plan mode once, approval gate, scope-change pointer, verify pointer, defect loop, draft-PR delivery, non-derived IDs, no central task index, dedicated tasks for workflow files, base branch always passes `check.sh`, template hygiene).
+- `AC-1`: `AGENTS.md` stays vendor-neutral and `<= 80` lines, and covers the four-phase workflow and existing rules, including a clean-worktree guard, the definition of stop, task-only pushes including non-interactive runs, and phase closeout reports with hash and exact push failure reason if applicable.
 - `AC-2`: No duplication of the plan-mode rule, full `task.yaml` field list, full scope-change procedure, or full verify procedure between `AGENTS.md` and `.agents/skills/*/SKILL.md`.
 - `AC-3`: `docs/tasks/0001-bootstrap/task.yaml` and `docs/tasks/0002-review-frontmatter/task.yaml` exist with `schema: "1"` (21 keys), accurate verifiable metadata (`0001`: `main`/`rpi-kit-bootstrap-implement`/`#2`; `0002`: `""` for branch/PR; both `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`, empty verify fields, no fabricated `verify.md`, legacy IDs preserved), and all `.md` files in `0001`/`0002` have zero frontmatter and unchanged body prose.
 - `AC-4`: `docs/tasks/0003-workflow-rules/task.yaml` exists with `schema: "1"` (21 keys), and its `.md` files have zero frontmatter; migration is recorded in `0003`'s `log.md` only.
 - `AC-5`: `docs/tasks/_template/` has `task.yaml` (21 keys, `schema: "1"`, double-quoted placeholders including `id: "YYYYMMDD-xxxx-slug"`), frontmatter-free `{research,plan,log,verify}.md`, overlap sections in `research.md`/`plan.md`, `## Amendments` and `AC-1`/`AC-2` criteria in `plan.md`, and the AC verification table in `verify.md`.
 - `AC-6`: All four `SKILL.md` files (including new `.agents/skills/rpi-verify/SKILL.md`) have double-quoted `name` and `description` frontmatter passing the shared flat-subset parser, and retain `Inputs`, `Steps`, `Output`, `Exit criteria`.
-- `AC-7`: `rpi-research/SKILL.md` lists open tasks/PRs touching the same files; `rpi-plan/SKILL.md` records overlap, removes "when applicable" and the plan-mode sentence, and contains the full scope-change procedure; `rpi-implement/SKILL.md` syncs with the base branch first, stops on scope-changing deviations, and opens a draft PR with `phase: "verify"`; `rpi-verify/SKILL.md` syncs with the base branch first and defines `log.md`-not-evidence, independence recording, AC table, never-fixes-code rule, and `trivial`-only skip.
+- `AC-7`: All skills invoke shared preflight and closeout. Research lists overlap; Plan records it, removes "when applicable" and duplicate plan-mode wording, defines scope changes and opens or reuses the draft PR; Implement and Verify sync after preflight and use the same PR. Verify excludes `log.md` as evidence, records independence and AC results, never fixes code, and permits only trivial skips.
 - `AC-8`: `README.md` matches `AGENTS.md` and `scripts/check.sh` on `task.yaml`, non-derived task IDs, four-phase RPIV, draft PR → verify → ready-for-review, CI enforcement note for the base branch, and template hygiene.
 - `AC-9`: `sh scripts/check.sh` and `dash scripts/check.sh` exit `0` on the finished repo with zero external dependencies beyond POSIX utilities.
 - `AC-10`: Every row in the 29-row negative-test matrix below fails/passes as specified in a temporary copy under both `sh` and `dash`, with no fixtures left in the repo.
-- `AC-11`: `task/0003-workflow-rules` is pushed and a draft PR is opened against `main` linking `docs/tasks/0003-workflow-rules/`, with `task.yaml` recording `pull_request` and `phase: "verify"`.
-- `AC-12`: `docs/tasks/0003-workflow-rules/verify.md` records method, evidence, and `PASS` for every AC (`AC-1`–`AC-12`) with independence noted, AC table added to the PR description, PR marked ready for review, and `status: "in_review"`.
+- `AC-11`: The original planning PR targets `main`, links the task folder, and receives the checked implementation commit on the same task branch; the handoff reports its hash and push result and leaves that PR draft.
+- `AC-12`: Review of the Verify procedure and template confirms one method, evidence, and result per AC, an independence disclosure, an overall verdict, and rules for publishing the table and promoting the same PR only after a pass. Actual recording and promotion are phase exit steps, not prerequisites for verifying this criterion.
 
 ## Negative-test matrix for `scripts/check.sh`
 
@@ -233,7 +243,7 @@ Each row runs in an isolated temporary copy (`mktemp -d`) under both `sh` and `d
 | 20 | Required `.md` files for phase | `phase: "plan"` with `plan.md` deleted; or `phase: "verify"` with `verify.md` deleted and no trivial skip | FAIL | `phase: "verify"` with `verify.md` (or `type: "trivial"` + `verify_skipped_reason`) | OK |
 | 21 | Approval coherence | `status: "approved"` with `approved_by: ""` or `approved_at: ""` | FAIL | `status: "approved"` with `approved_by: "alice (chat)"`, `approved_at: "2026-12-20"` | OK |
 | 22 | Migrated pre-0003 task exception | `status: "done"` with `approved_by: "unrecorded (pre-0003)"` AND invalid `approved_at: "not-a-date"` | FAIL | `0001-bootstrap` & `0002-review-frontmatter` with `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`, no `verify.md` | OK |
-| 23 | `in_review`/`done` require `pull_request` | new task `status: "in_review"` with `pull_request: ""` | FAIL | `status: "in_review"` with `pull_request: "#3"` | OK |
+| 23 | PR required after the initial plan handoff | non-legacy task in Implement or Verify, or in `approved`, `in_review`, or `done`, with `pull_request: ""` | FAIL | draft Research or first draft Plan with an empty reference; approved Implement with `pull_request: "#3"` | OK |
 | 24 | Missing AC row in `verify.md` | `plan.md` defines `AC-1`, `AC-2` and `verify.md` lists only `AC-1` | FAIL | `verify.md` lists both `AC-1` and `AC-2` | OK |
 | 25 | `FAIL` row blocks `status: "done"` | `verify.md` contains a row with `FAIL` and `task.yaml` has `status: "done"` (or `"in_review"`) | FAIL | all rows `PASS` and `status: "in_review"` / `"done"` | OK |
 | 26 | Verify skipped on non-trivial task | `type: "feat"` with `verify_skipped_reason: "quick"` | FAIL | `type: "trivial"` with `verify_skipped_reason: "typo fix"` | OK |

@@ -255,6 +255,14 @@ What is the current behaviour of each requested adjustment (sections A–E, item
 6. **Base branch always passes `check.sh`**:
    - Documented in `AGENTS.md` and `README.md`. `README.md` notes this should be enforced by CI on every pull request; CI configuration itself remains out of scope.
 
+## Addendum (2026-12-20): delivery at every phase boundary
+
+- `AGENTS.md:7-9,33-39` requires checks and an approval stop but does not define a clean-worktree preflight, a commit/push boundary, or a closing report. Make these global rules in `AGENTS.md`, covering Research, Plan, Implement, Verify and every plan revision, including non-interactive runs. A dirty start is a separate exception: report the existing paths and wait without altering, staging, or pushing them.
+- `.agents/skills/rpi-research/SKILL.md:15-19` ends at the local check. `.agents/skills/rpi-plan/SKILL.md:19-21` ends at a local draft and approval stop. Apply the shared preflight and closeout to both. Plan now opens the draft PR after the first plan push, records its reference, and uses the same PR for subsequent revisions. Visibility in the PR is not approval; the named-plan approval gate still applies.
+- `.agents/skills/rpi-implement/SKILL.md:15-19` has no remote handoff. Implement now pushes to the existing draft PR, and Verify posts independent evidence there. Readiness follows successful verification, not the plan or implementation push. A scope change that invalidates verification puts an existing PR back into draft until re-verified.
+- This supersedes the earlier addendum's implement-time PR creation. The existing planning PR is open against `main` for this task branch and was not marked draft when inspected; reuse it and mark it draft rather than opening a duplicate.
+- The schema and templates need no new fields: `pull_request` is blank before the first plan push and populated once the PR exists. That two-step handoff must be checkable without a network dependency. `check.sh` can validate a recorded reference's presence where required, not worktree ownership, remote publication, merge, or PR readiness. Keep the two legacy migrations unchanged.
+- Phase closeout order: run checks, commit phase-owned files, push only the task branch, report the commit hash and push outcome, then wait when a gate requires it. On push failure, report the exact error and retain the commit; do not proceed or fall back to the base branch.
 
 
 
