@@ -55,3 +55,13 @@
   - Changes: recorded Amendment 1 under `## Amendments`, overriding only WI-3 to reconcile `docs/DEVELOPMENT.md` with current `main` release-facing behavior. No AC was retired or added.
   - Self-review: dependencies remain ordered; AC-1 through AC-7 are non-circular and covered; no pairwise conflict found; amendment checks pass; 4 work items, 9 distinct implementation files, 7 acceptance criteria.
   - Plan tool/model: copilot / unspecified
+- 2026-12-20 Approval (Amendment 1):
+  - Approval: the human replied "I approve the plan" in chat, approving `docs/tasks/20261220-release-032-light-installer/plan.md` with Amendment 1 applied. Recorded as `approved_by: "daniel-saezv (chat)"`, `approved_at: "2026-12-20"`.
+  - Preflight: working tree clean; task branch `task/20261220-release-032-light-installer` matches `origin/task/20261220-release-032-light-installer`.
+  - Sync: fetched `origin/main`; `origin/main` is at `ccbf4f729404abc1e995547c0de9ff923a68c95e`, already merged into `HEAD` via merge commit `7a0586a`.
+- 2026-12-20 WI-3 implementation (Amendment 1, AC-5, AC-6):
+  - Preflight and sync: clean working tree; `origin/main` already merged at `7a0586a` with no new upstream commits.
+  - Actions: updated `docs/DEVELOPMENT.md` to reflect the explicit runtime allowlist in `.agents/rpi/export-paths.txt`, the eight-step install skill (step 7 gates only on `sh scripts/rpi-check.sh`, step 8 opens a draft pull request), conservative hook preservation (ignoring `.sample` files), and upgrade pruning of stale `.agents/rpi/seeds/` and `scripts/test-rpi-check.sh` entries while preserving project-owned files, real task folders, git config, and marked blocks.
+  - Deviations: none.
+  - Check results: `sh` and `dash` runs of `scripts/check.sh`, `scripts/test-rpi-check.sh` (242 cases / 484 runs, 48 rules, 18 hook runs), `scripts/test-install.sh` (72 cases), and `scripts/test-upgrade.sh` (22 cases) all exited 0.
+  - Implemented by: copilot / gemini-helium
