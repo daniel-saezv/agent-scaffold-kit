@@ -330,7 +330,7 @@ check_task() {
 	for ck_k in $TASK_KEYS; do
 		eval "ck_v=\$t_$ck_k"
 		case "$ck_v" in
-			"<"*">") fail "$ck_yaml: placeholder value \"$ck_v\" for \"$ck_k\" is only allowed in docs/tasks/_template/" ;;
+			*"<"*">"*) fail "$ck_yaml: \"$ck_k\" contains a placeholder (\"<...>\" segment) in \"$ck_v\"; placeholders are only allowed in docs/tasks/_template/" ;;
 		esac
 	done
 
@@ -375,6 +375,11 @@ check_task() {
 			fi
 			;;
 	esac
+
+	if [ -n "$t_approved_by" ] &&
+		! printf '%s\n' "$t_approved_by" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]* \([^()]*[^() ][^()]*\)$'; then
+		fail "$ck_yaml: approved_by \"$t_approved_by\" must be \"<github-user> (<where approved>)\", e.g. \"octocat (chat)\""
+	fi
 
 	[ -n "$t_base_branch" ] || fail "$ck_yaml: base_branch is required"
 	[ -n "$t_task_branch" ] || fail "$ck_yaml: task_branch is required"
@@ -422,8 +427,8 @@ check_task() {
 	if [ "$ck_cur" -ge 2 ] && [ ! -f "$ck_dir/log.md" ]; then
 		fail "$ck_rel: missing log.md (required from the implement phase on)"
 	fi
-	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ] && ! grep -q '^Research: skipped' "$ck_dir/plan.md"; then
-		fail "$ck_rel/plan.md: research is skipped, so the plan must state \"Research: skipped\" and why"
+	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ] && ! grep -Eq '^Research: skipped - [^ ]' "$ck_dir/plan.md"; then
+		fail "$ck_rel/plan.md: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
 	fi
 
 	ck_report=""

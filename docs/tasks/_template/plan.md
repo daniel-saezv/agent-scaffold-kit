@@ -2,7 +2,7 @@
 
 ## Goal
 
-<!-- For a trivial task that skipped research, state "Research: skipped" and why. -->
+<!-- Trivial task that skipped research: add a line "Research: skipped - <reason>". -->
 
 ## Overlapping work
 

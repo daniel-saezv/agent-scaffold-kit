@@ -29,16 +29,16 @@ For the full verification procedure, read `.agents/skills/rpi-verify/SKILL.md`.
 
 ### Flat subset syntax
 
-- One top-level `key: "value"` per line, with exactly one space after the colon.
+- One top-level `key: "value"` per line, starting in column 1, with exactly one space after the colon.
 - Keys start with a lowercase letter followed by lowercase letters, digits, or underscores.
-- Values are double-quoted with no escapes or control characters and no inline comments.
-- Blank lines and standalone `#` comments are allowed; a leading UTF-8 BOM and CRLF are tolerated.
-- Duplicate keys, anchors, aliases, lists, blocks, nesting, multiline values, and all other syntax are rejected with path and line diagnostics.
-- Skill frontmatter retains `---` delimiters and uses the same flat quoted parser.
+- Values are double-quoted on one line with no backslashes, no control characters (tabs included), nothing after the closing quote, and no inline comments. `""` is the blank value.
+- Empty or space-only lines and comment lines starting with `#` in column 1 are allowed; a leading UTF-8 BOM and CRLF line endings are tolerated.
+- Duplicate keys, indented lines, `---`/`...` document markers, anchors, aliases, block or flow lists, inline maps, block scalars, multiline values, and all other syntax are rejected with path and line diagnostics.
+- Skill frontmatter (`.agents/skills/<name>/SKILL.md`) starts on line 1 with `---`, ends at the next `---` line, and uses the same parser. It requires `name`, equal to the skill's folder name, and a nonblank `description`; other keys are allowed.
 
 ### Schema `"1"` keys (21 required)
 
-Unknown schema versions and unknown keys are rejected.
+Unknown schema versions and unknown keys are rejected. A task with an unsupported `schema`, a syntax error, or a missing or unknown key gets no further state checks until that is fixed.
 
 - Identity and lifecycle: `schema`, `id`, `type`, `status`, `phase`
 - Phase attribution: `research_tool`, `research_model`, `plan_tool`, `plan_model`, `implement_tool`, `implement_model`, `verify_tool`, `verify_model`
@@ -47,16 +47,66 @@ Unknown schema versions and unknown keys are rejected.
 - Git and PR: `base_branch`, `task_branch`, `pull_request`
 - Date: `updated`
 
-Rules:
+### Rules enforced by `scripts/rpi-check.sh`
 
-- `id` must match the containing folder name (`YYYYMMDD-slug`).
-- `type` is the closed set `change | trivial | spike | epic`. Only `trivial` has special skip behavior: research or Verify may be skipped only with its own non-empty reason (for skipped research, also state `Research: skipped` and why in `plan.md`). No behavior is specific to `spike` or `epic`.
+The checker enforces exactly the rules in this section, offline. It does not check branch names, PR readiness, merges, or the truth of evidence.
+
+**Scaffold**
+
+- Required files: `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/rpi-check.sh`, `.agents/rpi/WORKFLOW.md`, `SKILL.md` in each of `.agents/skills/rpi-research`, `rpi-plan`, `rpi-implement`, and `rpi-verify`, and `docs/tasks/_template/` with `task.yaml`, `research.md`, `plan.md`, `log.md`, and `verify.md`.
+- Every `SKILL.md` under `.agents/skills/` follows the skill frontmatter rules above.
+- The template `task.yaml` uses the flat subset, has exactly the 21 keys, and has `schema: "1"`. Its other values are not checked, so placeholders are allowed there.
+
+**Task folders and identity**
+
+- Every non-hidden folder in `docs/tasks/` other than `_template` is a task and requires `task.yaml`.
+- The folder name is `YYYYMMDD-slug`: a valid calendar date, a hyphen, and lowercase alphanumeric segments separated by single hyphens. `id` must equal the folder name.
+- No `.md` file in a task folder or in `_template/` may start with a `---` line (after an optional BOM).
+- Placeholders are allowed only inside `docs/tasks/_template/`. In real task state, a value that contains a `<...>` segment anywhere (such as `<tool>` or `task/<YYYYMMDD-slug>`) is rejected.
+
+**Type, status, and phase**
+
+- `type` is the closed set `change | trivial | spike | epic`. Only `trivial` may skip a phase; no behavior is specific to `spike` or `epic`.
+- `status` is `draft`, `approved`, or `verified`; `phase` is `research`, `plan`, `implement`, or `verify`. The only valid pairs are those in the lifecycle table (section 4).
 - `updated` and nonblank `approved_at` must be valid ISO `YYYY-MM-DD` calendar dates.
-- Phase attribution is blank before a phase runs or when skipped; `unknown` and `unspecified` are valid when needed.
-- Quoted placeholders are allowed only inside `docs/tasks/_template/`, never in real task state.
-- `pull_request` may be blank while drafting the first plan, and is required once approved.
-- Canonical acceptance criteria in `plan.md` are lines `- AC-N: ...` under `## Acceptance criteria` with unique positive IDs never reused for new criteria after approval.
-- `verify.md` uses a four-column table (`AC ID | Method | Evidence | Result`) followed by an overall verdict, with one row per defined AC ID, no unknown IDs, and nonblank Method/Evidence cells (encode literal pipes as `&#124;`). Only the trimmed `Result` cell is matched against exact `PASS` or `FAIL`.
+- `base_branch` and `task_branch` are always nonblank. `task_branch` is not compared with `id`.
+
+**Approval and PR**
+
+- With `status` `approved` or `verified`, `approved_by`, `approved_at`, and `pull_request` are nonblank. `pull_request` may be blank only while `draft` (for example, while drafting the first plan).
+- With `status` `draft`, `approved_by` and `approved_at` must be blank.
+- `approved_by` is the approver's GitHub user name, one space, and where the approval was given in parentheses, for example `"daniel-saezv (chat)"`. The user name is letters, digits, and hyphens and starts with a letter or digit; the parenthesized part is nonblank and contains no parentheses.
+
+**Phase attribution**
+
+- Phases are ordered research, plan, implement, verify. `<phase>_tool` and `<phase>_model` are both nonblank for every phase before the current one that was not skipped, and for `verify` once `status` is `verified`. Use `unknown` or `unspecified` when the real value is not available.
+- Both are blank for every phase after the current one and for a skipped phase. Moving back therefore clears attribution: returning to `plan` / `draft` clears implement and verify attribution, and returning to `implement` / `approved` clears verify attribution.
+- The current phase's attribution may be blank or filled.
+
+**Skips**
+
+- `research_skipped_reason` and `verify_skipped_reason` may be nonblank only when `type` is `trivial`. A nonblank reason means the phase is skipped.
+- Research cannot be skipped while `phase` is `research`.
+- When research is skipped and `plan.md` exists, `plan.md` must contain a line of exactly the form `Research: skipped - <reason>`: starting in column 1, then a hyphen surrounded by single spaces, then a nonblank reason.
+
+**Required documents**
+
+- `research.md` is required in every phase unless research is skipped.
+- `plan.md` is required in the `plan`, `implement`, and `verify` phases; `log.md` in `implement` and `verify`.
+- `verify.md` exists only in the `verify` phase. There it is required unless Verify is skipped, it cannot coexist with `verify_skipped_reason`, and it requires `plan.md`.
+
+**Acceptance criteria (`plan.md`)**
+
+- Canonical criteria are lines under the `## Acceptance criteria` heading, up to the next `#` or `##` heading. Each line there that starts with `- AC-` must have the form `- AC-N: <text>`, with N a positive integer without leading zeros and nonblank text. Other lines in the section are ignored.
+- IDs are unique and never reused for new criteria after approval. An `approved` or `verified` plan needs at least one criterion.
+
+**Verify report (`verify.md`)**
+
+- The report's first table with the header `| AC ID | Method | Evidence | Result |` (cells trimmed) is the evidence table. The next line is a separator row of `|`, `-`, `:`, spaces, and tabs, containing at least one `-`. Rows continue until the first line that does not start with `|` (leading spaces or tabs are ignored, here and in the header).
+- Each row has exactly 4 cells (encode literal pipes as `&#124;`), an ID of the form `AC-N`, and nonblank Method and Evidence cells. The trimmed Result cell must be exactly `PASS` or `FAIL`; these words elsewhere are ignored.
+- There is exactly one row per criterion defined in `plan.md`, and no row for an undefined ID.
+- A line starting with `Overall verdict:` follows the table. Its value is not checked.
+- `status: "verified"` requires a report that passes all of these rules with every Result `PASS`, or a valid `trivial` Verify skip.
 
 ## 4. Lifecycle
 
@@ -85,13 +135,13 @@ Any content edit to an approved plan invalidates approval and requires returning
 Before either backward transition below:
 
 1. Restore the PR to draft status if it was previously marked ready.
-2. Invalidate the current verification state, verifier attribution, and skip reason.
+2. Invalidate the current verification state, verifier attribution (`verify_tool`, `verify_model`), and skip reason.
 3. Preserve the preceding evidence in git history rather than as an active `verify.md`.
 
 Choose the route based on what is wrong:
 
 - **Code misses a correct plan:** Return to `implement` / `approved` on the same branch and PR, log the defect in `log.md`, keep approval, fix the code, and rerun Verify.
-- **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** Return to `plan` / `draft`, clear `approved_by` and `approved_at`, describe only the delta under `## Amendments` in `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure.
+- **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** Return to `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement and verify attribution, describe only the delta under `## Amendments` in `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure.
 
 The verifier never fixes code. A defect discovered after merge or outside the task's scope starts a new task and PR.
 
