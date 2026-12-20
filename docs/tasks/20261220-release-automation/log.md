@@ -5,3 +5,20 @@
   - Research impact: no impact; findings describe the current manual tag process and missing automation.
   - Self-review: 4 work items; 11 acceptance criteria; 4 file groups; dependencies PASS, non-circular ACs PASS, coverage PASS, consistency PASS, amendment PASS/N/A, size PASS.
   - Draft pull request: https://github.com/daniel-saezv/agent-scaffold-kit/pull/19
+  - Approval: "Approve the plan (Recommended)" selected for `docs/tasks/20261220-release-automation/plan.md`.
+  - 2026-12-20: Implementation start
+  - Preflight and sync: clean worktree on task branch; origin/main is an ancestor of the task branch.
+  - Work item 1: planned shared release/version guard and tests.
+  - - Implemented by: copilot-cli / auto
+  - Work item 1 actions: implemented POSIX `scripts/release-check.sh`, `scripts/test-release-check.sh`, and added both-shell tests to `scripts/check.sh`; no deviations.
+  - Work item 1 check results: `sh scripts/check.sh` and `dash scripts/check.sh` pass; guard matrix passes under both shells.
+  - - Implemented by: copilot-cli / auto
+  - Work item 2 actions: updated `.github/workflows/ci.yml` with a release/framework guard job and made the complete test job depend on it.
+  - Work item 2 check results: full repository checks pass under `sh` and `dash`; no deviations.
+  - - Implemented by: copilot-cli / auto
+  - Work item 3 actions: added `.github/workflows/release.yml` to gate on checks and version/tag/Release absence before creating an immutable tag and GitHub Release at `GITHUB_SHA`.
+  - Work item 3 check results: full repository checks pass; no deviations. Publication behavior is covered by workflow configuration rather than a local GitHub API test.
+  - - Implemented by: copilot-cli / auto
+  - Work item 4 actions: replaced the manual-tag release steps in `docs/DEVELOPMENT.md` and added immutable release/version rules to `.agents/rpi/WORKFLOW.md`.
+  - Work item 4 check results: full repository checks pass; no deviations.
+  - - Implemented by: copilot-cli / auto

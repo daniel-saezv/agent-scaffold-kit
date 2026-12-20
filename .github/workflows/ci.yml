@@ -13,8 +13,30 @@ permissions:
   contents: read
 
 jobs:
+  release-guard:
+    name: Release and framework version guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve base revision
+        shell: sh
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "BASE_SHA=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_ENV"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            echo "BASE_SHA=${{ github.event.before }}" >> "$GITHUB_ENV"
+          else
+            echo "BASE_SHA=$(git rev-list --max-parents=0 HEAD)" >> "$GITHUB_ENV"
+          fi
+      - name: Validate release state
+        run: sh scripts/release-check.sh validate
+      - name: Require framework version bump
+        run: sh scripts/release-check.sh framework "$BASE_SHA"
   check:
     name: Workflow checks (sh and dash)
+    needs: release-guard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,3 +50,5 @@ jobs:
           dash scripts/test-install.sh
           sh scripts/test-upgrade.sh
           dash scripts/test-upgrade.sh
+          sh scripts/test-release-check.sh sh
+          dash scripts/test-release-check.sh dash

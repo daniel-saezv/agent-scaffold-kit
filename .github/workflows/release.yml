@@ -1,0 +1,65 @@
+name: Publish rpi-kit release
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Check and publish version
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run checks under sh and dash
+        run: |
+          sh scripts/check.sh
+          dash scripts/check.sh
+          sh scripts/test-rpi-check.sh
+          dash scripts/test-rpi-check.sh
+          sh scripts/test-install.sh
+          dash scripts/test-install.sh
+          sh scripts/test-upgrade.sh
+          dash scripts/test-upgrade.sh
+          sh scripts/test-release-check.sh sh
+          dash scripts/test-release-check.sh dash
+      - name: Confirm release eligibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: sh
+        run: |
+          BASE_SHA="${{ github.event.before }}"
+          if [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            BASE_SHA=$(git rev-list --max-parents=0 HEAD)
+          fi
+          sh scripts/release-check.sh release "$BASE_SHA"
+      - name: Confirm GitHub Release is absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: sh
+        run: |
+          version=$(sed -n '1p' .agents/rpi/VERSION)
+          tag="v$version"
+          if gh api "repos/${{ github.repository }}/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "release-check: release $tag already exists" >&2
+            exit 1
+          fi
+      - name: Create immutable tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: sh
+        run: |
+          version=$(sed -n '1p' .agents/rpi/VERSION)
+          tag="v$version"
+          gh api --method POST "repos/${{ github.repository }}/git/refs" \
+            -f "ref=refs/tags/$tag" \
+            -f "sha=${{ github.sha }}"
+          gh api --method POST "repos/${{ github.repository }}/releases" \
+            -f "tag_name=$tag" \
+            -f "target_commitish=${{ github.sha }}" \
+            -f "name=rpi-kit $version" \
+            -f "generate_release_notes=true"
