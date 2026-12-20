@@ -24,3 +24,4 @@ updated: 2026-12-20
 - Plan round — concurrency (`842bb9c`): integrated non-derived IDs, overlap checks, and base sync.
 - Plan round — delivery (`d8f68df`): integrated phase preflight, commit/push/report closeout, and draft PR creation at Plan.
 - Plan round — review corrections: renamed the task to `20261220-workflow-rules` and retained `task/0003-workflow-rules` to preserve the existing PR. This mismatch is intentional and is not a checker error. Replaced legacy migration with planned deletion, corrected PR attribution, and revised lifecycle, checker split, profiles, acceptance criteria, and self-review. The plan remains draft; no implementation was performed.
+- Plan round — export, ownership, and checker tests: recorded the human's clean-export decision, planned one manifest and the framework/project ownership split, and assigned the fixture harness as independent Verify evidence for AC-10. No implementation was performed.

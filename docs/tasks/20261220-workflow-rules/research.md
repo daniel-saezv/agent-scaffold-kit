@@ -273,5 +273,11 @@ What is the current behaviour of each requested adjustment (sections A–E, item
 - A closed `change | trivial | spike | epic` type field describes profiles; only `trivial` changes behavior in this task. Split the broad prior AC-1 into independently checkable criteria; exclude verification of a criterion's own result or subsequent PR promotion from the AC prerequisites.
 - Put a `## Self-review` procedure in the planning skill. The size check evaluates the plan itself by counting work items, distinct touched files, and ACs; it should fail for a plan too broad to implement and review in one session, even if each change looks small in isolation.
 
+## Addendum (2026-12-20): clean export, framework ownership, and checker test runner
+
+- The human confirmed the clean export. The previous draft inlined a broad path list in the README work item; `README.md:5-7` currently recommends copying the whole repository. Use a single machine-readable, repository-relative path manifest in `.agents/rpi/export-paths.txt`, consumed by the documented clean export and reserved for a future installer. Export only the named framework paths and initial project seeds; do not export task folders or unrelated skills/scripts. Export and upgrade are different: the export includes project seeds, but inclusion grants no permission to overwrite them on upgrade.
+- `AGENTS.md:7-39` currently owns verification, phase entry, and approval rules. Put framework rules in `.agents/rpi/WORKFLOW.md` and have the short project-owned `AGENTS.md` direct agents there first. Skills must reference the new authority; README must explain which files upgrades replace and which they never touch. The planned checker should recognize the new framework files without treating project-owned content as framework-owned.
+- `scripts/check.sh:193-251` checks scaffold files and runs project checks but has no repeatable fixture runner. Replace the draft's hand-run checker matrix with framework-owned `scripts/test-rpi-check.sh`, which generates isolated fixtures, checks exact exit codes and expected diagnostics for `rpi-check.sh` under both shells, cleans up, and fails on mismatches. Verify runs the harness itself for AC-10. Keep project-wrapper aggregation as a separate check so a framework test does not depend on downstream `scripts/check.sh` customizations.
+
 
 
