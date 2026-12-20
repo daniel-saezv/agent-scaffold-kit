@@ -74,16 +74,16 @@ The skill fetches the tag `v<version>` by default; see [Releasing](#releasing) f
 
 ## Releasing
 
-A release is a version bump merged to the base branch, followed by a tag. Do the release as a dedicated workflow task, because `.agents/rpi/VERSION` is framework-owned.
+A release is automatic: merging a version bump to the base branch is the sole human release decision. Do the version change as a dedicated workflow task, because `.agents/rpi/VERSION` is framework-owned.
 
 1. Write the new `MAJOR.MINOR.PATCH` to `.agents/rpi/VERSION`.
-2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`; the tests do not hardcode the version.
-3. Run the eight commands listed under "Framework development"; all must exit 0.
-4. Merge the pull request to the base branch.
-5. After the merge, the human creates and pushes the annotated tag on the merge result: `git tag -a v<version> -m "rpi-kit <version>" <commit>` and `git push origin v<version>`. Agents never create the tag.
-6. Check the tag: `git clone --depth 1 --branch v<version> <repository-url> <empty-dir>` and confirm that `<empty-dir>/.agents/rpi/VERSION` equals `<version>`.
+2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`.
+3. Run the eight commands listed under "Framework development"; all must exit 0. Pull-request CI also runs `scripts/release-check.sh` and requires framework-owned changes to include a version bump.
+4. Merge the pull request to the base branch. The human makes no separate tag decision.
+5. Push to the default branch triggers `.github/workflows/release.yml`. It reruns every check and skips publication successfully when the version is unchanged. For a version change, it creates an annotated `v<version>` tag at the merge commit and publishes the GitHub Release.
+6. Verify the tag: `git clone --depth 1 --branch v<version> <repository-url> <empty-dir>` and confirm that `<empty-dir>/.agents/rpi/VERSION` equals `<version>`.
 
-Until the tag exists, the install skill reports a missing tag and asks for a commit hash. `scripts/test-install.sh` ignores the caller's global and system git configuration (it unsets `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, and related variables and uses an empty `HOME`), so it passes regardless of the environment.
+Agents never create, update, delete, or force-move tags or releases. A published tag and Release are immutable. A rerun accepts an existing tag only when it resolves to the same commit, and creates a missing Release without moving that tag; a tag at another commit or a failed lookup stops publication. `scripts/test-release-check.sh` verifies the version, tag, and publication guards under `sh` and `dash`; `scripts/test-install.sh` isolates caller git configuration.
 
 ## Upgrading a project
 
