@@ -42,3 +42,9 @@
 
 - Defect: AC-3 is not met. Step 7 of `.agents/skills/rpi-implement/SKILL.md` does not limit defect fixes or state the human-request defect test; that text is on step 8.
 - Plan remains approved and unchanged. Implement should place the AC-3 defect wording on step 7, then Verify runs again.
+
+### 2026-12-20 - Implement (defect loop fix)
+
+- Defect fixed: AC-3. In `rpi-implement/SKILL.md` the attribution step is merged into step 6, so the log-entry step with the narrowed defect wording is step 7 again; later steps are back to their original numbers (8 close out, 9 report).
+- Tool and model: claude-code / claude-sonnet-5-5. Plan unchanged and still approved. Sync: `origin/main` unchanged.
+- Deviations: none.
