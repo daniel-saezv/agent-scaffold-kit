@@ -42,7 +42,7 @@ Before every publication, including after an amendment, check and record:
 
 ## Scope changes
 
-Use this procedure when findings change, the plan turns out wrong or incomplete, the human changes the scope, Implement or Verify finds that a planned file changed on the base branch, or an approved plan was edited.
+Use this procedure when findings change, the plan turns out wrong or incomplete, the human changes the scope (including a human request during Implement that contradicts or extends the approved plan or its acceptance criteria), Implement or Verify finds that a planned file changed on the base branch, or an approved plan was edited.
 
 1. Run the preflight, recheck overlapping work, and check ownership for any new paths.
 2. Research impact: if the findings change, append a dated `## Addendum (YYYY-MM-DD): <topic>` section to `research.md` without rewriting earlier findings. Otherwise, write `no research impact` in this round's log entry.
@@ -51,7 +51,7 @@ Use this procedure when findings change, the plan turns out wrong or incomplete,
    - **After approval:** first do the steps that come before any backward transition in the "Backward transitions and defect loop" section of the workflow (pull request back to draft, verification state invalidated). Then set `task.yaml` to `plan` / `draft` and clear `approved_by`, `approved_at`, and the implement and verify attribution. Update `## Acceptance criteria` to the current set: remove retired IDs and add new ones. New criteria take new AC IDs; never reuse an ID. Leave the rest of the approved body unchanged and record the delta in a dated subsection under `## Amendments`: what changes, which work items and files are affected, which criteria are added, and each retired ID with the reason.
    - **Precedence:** where `## Amendments` changes any other part of the approved body (for example a test matrix or a work item), the amendment takes precedence. Implement and Verify must read the plan with its amendments applied.
 4. Redo the self-review, covering the amendment.
-5. Log the round in `log.md`: the trigger, the research impact (or `no research impact`), and what changed.
+5. Log the round in `log.md`: the trigger (the quoted human request, when there is one), the research impact (or `no research impact`), and what changed.
 6. Publish as in step 8: check, commit, push to the same draft pull request, report, then wait for fresh named approval.
 
 ## Output
