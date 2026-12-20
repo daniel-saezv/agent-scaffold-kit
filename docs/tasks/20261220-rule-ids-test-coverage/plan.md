@@ -103,17 +103,6 @@ AC-7 (scope and checks) applies to all work items.
 
 ## Acceptance criteria
 
-- AC-1: In `.agents/rpi/WORKFLOW.md` section 3 "Rules enforced by `scripts/rpi-check.sh`":
-  - every bullet that states an enforced rule starts with exactly one ID in backticks;
-  - the set of IDs matching `RPI-[A-Z0-9]+(-[A-Z0-9]+)*` in the section, outside the `Retired rule IDs:` line, is exactly the 40 IDs in this plan's table, each appearing once at a bullet start;
-  - the section states the ID format, the diagnostic format `FAIL: [<ID>] <path>[:<line>]: <message>`, and that IDs are never renamed or reused;
-  - it contains the line `Retired rule IDs: none.`;
-  - the four unenforced statements named in the Goal carry no ID.
-- AC-2: In `scripts/rpi-check.sh`:
-  - every diagnostic it prints has the form `FAIL: [<ID>] <path>[:<line>]: <message>`;
-  - the set of distinct IDs matching `RPI-[A-Z0-9]+(-[A-Z0-9]+)*` in the file equals the 40 IDs in AC-1;
-  - the unreachable missing-file branch of `check_skill` is gone;
-  - apart from the added prefix, the diagnostic messages, their order, the final status line, and the exit codes for the existing cases are unchanged (the existing cases pass with only the `[<ID>] ` prefixes and tags added to their expectations).
 - AC-3: `scripts/test-rpi-check.sh`:
   - requires every expected diagnostic of a failing case to start with `[<ID>] `;
   - accepts rule-ID tags only on `run_case 0`;
@@ -136,6 +125,19 @@ AC-7 (scope and checks) applies to all work items.
   - `.agents/rpi/VERSION` is still `0.1.0`;
   - the diff against `main` touches only `.agents/rpi/WORKFLOW.md`, `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`, `docs/DEVELOPMENT.md`, and `docs/tasks/20261220-rule-ids-test-coverage/`;
   - `sh` and `dash` runs of `scripts/check.sh`, `scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` all exit 0.
+- AC-8: In `.agents/rpi/WORKFLOW.md` section 3 "Rules enforced by `scripts/rpi-check.sh`":
+  - every bullet that states an enforced rule starts with exactly one ID in backticks;
+  - the set of IDs matching `RPI-[A-Z0-9]+(-[A-Z0-9]+)*` in the section, outside the `Retired rule IDs:` line, is exactly the 40 IDs in this plan's table, each appearing once at a bullet start;
+  - the section states the ID format and that IDs are never renamed or reused;
+  - it states the diagnostic format as `FAIL: [<ID>] <diagnostic>`, where `<diagnostic>` is the checker's diagnostic text (usually `<path>[:<line>]: <message>`), and does not claim that every diagnostic starts with a path;
+  - it contains the line `Retired rule IDs: none.`;
+  - the four unenforced statements named in the Goal carry no ID.
+- AC-9: In `scripts/rpi-check.sh`:
+  - every diagnostic it prints is `FAIL: [<ID>] ` followed by the same diagnostic text that the checker on `origin/main` printed for the same fixture;
+  - its header comment describes the format as `FAIL: [<rule ID>] <diagnostic>` without claiming that every diagnostic starts with a path, and contains no literal ID;
+  - the set of distinct IDs matching `RPI-[A-Z0-9]+(-[A-Z0-9]+)*` in the file equals the 40 IDs in AC-8;
+  - the unreachable missing-file branch of `check_skill` is gone;
+  - apart from the added prefix, the diagnostic messages, their order, the final status line, and the exit codes for the existing cases are unchanged (the existing cases pass with only the `[<ID>] ` prefixes and tags added to their expectations).
 
 ## Risks and out of scope
 
@@ -166,3 +168,41 @@ AC-7 (scope and checks) applies to all work items.
 - **Size:** 4 work items, 4 distinct repository files (plus the task folder), 7 acceptance criteria. PASS: one session. The harness diff is large but mechanical.
 
 ## Amendments
+
+### 2026-12-20: diagnostic format covers message-first diagnostics
+
+Trigger: the first Verify run failed AC-2 (evidence preserved in `log.md`). Five scaffold diagnostics are message-first: `missing required file: <path>`, `not executable: <path>`, and `missing directory: <path>` (`scripts/rpi-check.sh:315`, `:538`, `:541`, `:545`, `:556`). AC-2 required every diagnostic to be `<path>[:<line>]: <message>` and also required the messages to stay unchanged, so it could not be met. AC-1 and work item 1 state the same path-first format for the documentation.
+
+Resolution: keep every message unchanged and document the prefix as `FAIL: [<ID>] <diagnostic>`, where `<diagnostic>` is the checker's existing text (usually `<path>[:<line>]: <message>`). The five messages are not reworded.
+
+- **Retired:** AC-1 (replaced by AC-8) and AC-2 (replaced by AC-9). Both required the path-first format for every diagnostic, which the unchanged messages cannot satisfy.
+- **Added:**
+  - AC-8: AC-1 with the corrected format statement;
+  - AC-9: AC-2 with the corrected format statement, plus a requirement on the checker's header comment.
+- **Overrides of the approved body:**
+  - Goal, "Diagnostic format": read `FAIL: [<ID>] <diagnostic>`, where `<diagnostic>` is the existing text, usually `<path>[:<line>]: <message>`.
+  - Work item 1: the paragraph states the diagnostic format as in the Goal override. The work item satisfies AC-8 instead of AC-1.
+  - Work item 2: the header comment describes the format as `FAIL: [<rule ID>] <diagnostic>`. The work item satisfies AC-9 instead of AC-2.
+  - Self-review, Coverage and Consistency: AC-1 reads as AC-8 and AC-2 as AC-9.
+  - Unchanged: the rule ID table, work items 3 and 4, AC-3 to AC-7, and the Risks section.
+- **Files affected:** the planned files of work items 1 and 2: `.agents/rpi/WORKFLOW.md` (one sentence, at line 54) and `scripts/rpi-check.sh` (the header comment). No new files; the AC-7 file list is unchanged.
+
+#### Self-review
+
+- **Amendment:** PASS.
+  - (a) `git diff 47bade9 -- docs/tasks/20261220-rule-ids-test-coverage/plan.md` shows changes only inside `## Acceptance criteria` and `## Amendments`. `47bade9` is the plan commit that was approved; `plan.md` did not change between it and the approval.
+  - (b) `## Acceptance criteria` is the approved set {AC-1 to AC-7}, minus the retired {AC-1, AC-2}, plus the added {AC-8, AC-9}. No ID is reused.
+  - (c) Every overridden part is named above: the Goal "Diagnostic format" bullet, work items 1 and 2, and the Self-review references. Work items 1 and 2 name the retired AC-1 and AC-2, and both are overridden here. Work items 3 and 4 name only current ACs (AC-3 to AC-6), and the closing AC-7 line is current.
+  - (d) Coverage and Consistency were rerun on the amended plan; the results follow.
+- **Coverage (amended):** PASS.
+  - WI-1: IDs and split bullets -> AC-8; format, stability, and diagnostic paragraph -> AC-8; `Retired rule IDs: none.` -> AC-8; unenforced notes -> AC-8; scope -> AC-7.
+  - WI-2: prefixed output with unchanged text -> AC-9; awk records -> AC-9; header comment without literal IDs -> AC-9; dead branch -> AC-9; scope -> AC-7.
+  - WI-3 and WI-4 are unchanged (AC-3 to AC-6).
+  - Every current AC is covered: AC-3 to AC-5 by WI-3, AC-6 by WI-4, AC-7 by all, AC-8 by WI-1, and AC-9 by WI-2.
+- **Consistency (amended):** PASS. All 21 pairs of the 7 current ACs (AC-3 to AC-9) were checked, and each AC against the work items and the Goal with its override. No conflicts were found.
+  - AC-9's "same text as on `origin/main`" and "messages unchanged" agree, because both allow only the prefix to be added.
+  - AC-8 and AC-9 describe the same format.
+  - AC-8 and AC-9 require the same 40-ID set.
+  - AC-3's requirement that every expected diagnostic starts with `[<ID>] ` is compatible with message-first diagnostics.
+  - AC-7's file list covers the two files the amendment touches.
+- **Size:** 4 work items, 4 files, 7 current ACs. PASS: the remaining work is two one-line edits plus reverification.

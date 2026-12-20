@@ -94,3 +94,16 @@ Task is ready for Verify, preferably in another session.
 | AC-7 | `cat .agents/rpi/VERSION`; `git diff --name-only origin/main...HEAD`; ran `sh` and `dash` on all four scripts | `VERSION` is `0.1.0`. The diff lists only the four planned files and the task folder. All eight runs exit 0: check `OK`, test-rpi-check as in AC-4, `test-install: OK (14 cases)`, `test-upgrade: OK (18 cases)` | PASS |
 
 Overall verdict: FAIL
+
+### 2026-12-20 (plan round 2: amendment)
+
+- Round: plan amendment after the Verify FAIL on AC-2.
+- Planned by: claude-code / claude-opus-5-5
+- Trigger: the Verify session's report above. AC-2 required path-first diagnostics everywhere, and also required the five message-first scaffold diagnostics to stay unchanged.
+- Research impact: added "Addendum (2026-12-20): diagnostic shapes" to `research.md`.
+- Changes:
+  - retired AC-1 and AC-2;
+  - added AC-8 and AC-9, which document the prefix as `FAIL: [<ID>] <diagnostic>` and keep every message unchanged;
+  - added a dated amendment overriding the Goal's diagnostic-format bullet and work items 1 and 2.
+- Self-review (amendment): Amendment PASS; Coverage PASS; Consistency PASS (21 pairs of 7 current ACs, no conflicts); Size 4 work items / 4 files / 7 ACs, PASS.
+- Check results: `sh scripts/check.sh` exits 0.

@@ -80,3 +80,14 @@ none. `gh api repos/daniel-saezv/agent-scaffold-kit/pulls?state=open` returned n
 5. **Dead code:** remove the unreachable `check_skill` missing-file branch (`scripts/rpi-check.sh:498-501`) rather than invent a case for it. Recommended: remove it.
 6. **Baseline as passing case:** should the untouched baseline count as a passing case for a rule? Recommended: no. Each rule needs a named passing case that exercises it, so some new small passing cases are needed.
 7. **VERSION:** keep `.agents/rpi/VERSION` at `0.1.0`, as earlier framework tasks did?
+
+## Addendum (2026-12-20): diagnostic shapes
+
+- The first Verify run found that not every diagnostic starts with a path. Five scaffold diagnostics put the message first and the path last:
+  - `missing required file: <path>` (`scripts/rpi-check.sh:315`, `:538`, `:545`);
+  - `not executable: .agents/rpi/hooks/pre-push` (`:541`);
+  - `missing directory: docs/tasks/_template` (`:556`).
+- These message texts predate this task: they are the same on `origin/main` apart from the new prefix.
+- All other diagnostics have the form `<path>[:<line>]: <message>`.
+- The format "`FAIL: <path>[:<line>]: <message>`" in the checker's original header comment was therefore already imprecise before this task.
+- The amendment documents the prefix as `FAIL: [<ID>] <diagnostic>`, with `<diagnostic>` unchanged from before.
