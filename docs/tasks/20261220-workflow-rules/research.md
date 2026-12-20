@@ -279,5 +279,11 @@ What is the current behaviour of each requested adjustment (sections A–E, item
 - `AGENTS.md:7-39` currently owns verification, phase entry, and approval rules. Put framework rules in `.agents/rpi/WORKFLOW.md` and have the short project-owned `AGENTS.md` direct agents there first. Skills must reference the new authority; README must explain which files upgrades replace and which they never touch. The planned checker should recognize the new framework files without treating project-owned content as framework-owned.
 - `scripts/check.sh:193-251` checks scaffold files and runs project checks but has no repeatable fixture runner. Replace the draft's hand-run checker matrix with framework-owned `scripts/test-rpi-check.sh`, which generates isolated fixtures, checks exact exit codes and expected diagnostics for `rpi-check.sh` under both shells, cleans up, and fails on mismatches. Verify runs the harness itself for AC-10. Keep project-wrapper aggregation as a separate check so a framework test does not depend on downstream `scripts/check.sh` customizations.
 
+## Addendum (2026-12-20): generic export seeds and compulsory workflow read
+
+- The previous draft treated `AGENTS.md` as a place for project notes and put the framework repository's export instructions in `README.md`. The root `AGENTS.md:5` and `README.md:1-7` currently describe rpi-kit itself; exporting those unchanged would carry framework repository context into every new project. Keep the three exported root seeds generic and move framework development and release/export instructions to non-exported `docs/DEVELOPMENT.md`. Retain generic project-facing usage and ownership guidance in `README.md`.
+- The existing project-check extension points (`scripts/check.sh:240-244`) are generic. Preserve that property in the exported wrapper: no rpi-kit-specific test commands or assumptions. The checker harness remains a separate framework command documented for contributors and run for AC-10.
+- Replace the suggested workflow pointer with the human's exact imperative text so reading `WORKFLOW.md` is a prerequisite to editing or running Git commands in downstream projects. The manifest still exports the root seeds for now. Record dedicated seed files under `.agents/rpi/seeds/` as a follow-up for the future installer task, not work for this plan.
+
 
 
