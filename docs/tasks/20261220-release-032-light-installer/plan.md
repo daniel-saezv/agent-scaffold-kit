@@ -47,3 +47,17 @@ Scope includes the export manifest and installer/upgrade implementation, install
 - **Size:** 4 work items, 9 distinct implementation files, 7 acceptance criteria. This fits one implementation session.
 
 ## Amendments
+- 2026-12-20 Amendment 1:
+  - Trigger: Verify attempt 1 failed AC-6 because `docs/DEVELOPMENT.md` on the task branch had stale step and export references after upstream `main` changed through PR #19.
+  - Research impact: no additional research impact; the amendment reconciles the approved plan with the merged base and does not change the underlying findings.
+  - Override WI-3: reconcile `docs/DEVELOPMENT.md` with `main`, including the current eight-step install skill, runtime inventory, hook guarantees, upgrade pruning, and release-facing behavior. Keep `README.md` and `skills/install-rpi-kit/SKILL.md` within the approved WI-3 scope. Files: `skills/install-rpi-kit/SKILL.md`, `README.md`, `docs/DEVELOPMENT.md`.
+  - Criteria: AC-1 through AC-7 remain unchanged; no criterion is retired or added.
+  - Sync: merged `origin/main` into the task branch as merge commit `7a0586a`; upstream PR #19 task and release files are now available on the task branch.
+
+  #### Self-review
+  - **Dependencies:** the amendment reconciles documentation after implementation and before the next implementation round; no other work item changes dependency order.
+  - **Non-circular ACs:** AC-6 remains an objectively checkable documentation comparison and does not depend on its own verification result or PR state.
+  - **Coverage:** WI-3's reconciled documentation requirement remains covered by AC-6; no distinct requirement lacks an AC and no AC lacks work-item coverage.
+  - **Consistency:** one AC set remains; AC-6 may refer to the reconciled documentation, while AC-1 through AC-7 retain no pairwise conflicts. The override names the only approved work item and file scope changed.
+  - **Amendment:** the merge commit is `7a0586a`; approved body outside `## Acceptance criteria` and `## Amendments` is preserved, except the explicit WI-3 override precedence recorded above. AC-1 through AC-7 are unchanged and no AC ID is reused. The coverage and consistency checks apply to the amended plan.
+  - **Size:** 4 work items, 9 distinct implementation files, 7 acceptance criteria. The plan remains one implementation session.

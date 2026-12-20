@@ -47,3 +47,11 @@
     | AC-7 | Read `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md:8`, `README.md:53`; run `sh`/`dash` check and test scripts | `VERSION` is `0.3.2`, `SKILL.md:8` is `Pinned version: 0.3.2`, `README.md:53` is `sh scripts/upgrade.sh /path/to/your-repo 0.3.2`. `sh` and `dash` runs of `scripts/check.sh`, `scripts/test-rpi-check.sh` (`242 cases passed under sh and dash (484 runs); 48 rules covered by failing and passing cases; 18 hook runs passed`), `scripts/test-install.sh` (`72 cases`), and `scripts/test-upgrade.sh` (`22 cases`) all exited 0. | PASS |
   - Overall verdict: FAIL
   - Route/reason: **Plan route** (`plan` / `draft`). Planned file `docs/DEVELOPMENT.md` changed upstream on `main` (PR #19 merged at `ccbf4f7`, 13 commits ahead of merge base `b83d72b29812eaf59a7667f90823691d36a769c`), so `rpi-verify` step 3 requires returning to `plan` / `draft`, clearing `approved_by`, `approved_at`, implement attribution, and verify attribution. In addition, `docs/DEVELOPMENT.md:69` and `docs/DEVELOPMENT.md:94` still contain stale references contradicting AC-6. Next Plan round should reconcile with `main`, record the amendment, and wait for fresh named approval.
+- 2026-12-20 Plan round 2:
+  - Trigger: Verify attempt 1 failed AC-6 after upstream `main` moved and PR #19 changed `docs/DEVELOPMENT.md`.
+  - Research impact: no additional research impact; the amendment reconciles the approved plan with the merged base.
+  - Preflight: working tree clean; task branch `task/20261220-release-032-light-installer` matches `origin/task/20261220-release-032-light-installer` before the sync.
+  - Sync: merged `origin/main` into the task branch as merge commit `7a0586a`; the merge also brought PR #19 task/release files onto the task branch.
+  - Changes: recorded Amendment 1 under `## Amendments`, overriding only WI-3 to reconcile `docs/DEVELOPMENT.md` with current `main` release-facing behavior. No AC was retired or added.
+  - Self-review: dependencies remain ordered; AC-1 through AC-7 are non-circular and covered; no pairwise conflict found; amendment checks pass; 4 work items, 9 distinct implementation files, 7 acceptance criteria.
+  - Plan tool/model: copilot / unspecified
