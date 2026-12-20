@@ -1,0 +1,11 @@
+.agents/rpi
+.agents/skills/rpi-research
+.agents/skills/rpi-plan
+.agents/skills/rpi-implement
+.agents/skills/rpi-verify
+docs/tasks/_template
+scripts/rpi-check.sh
+scripts/test-rpi-check.sh
+AGENTS.md
+README.md
+scripts/check.sh

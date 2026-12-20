@@ -1,19 +1,32 @@
-# rpi-kit
+# Project
 
-A minimal, vendor-neutral template for the RPI workflow (**Research → Plan → Implement**).
+This repository uses the vendor-neutral **Research → Plan → Implement → Verify** (RPI) workflow. Read `AGENTS.md` and `.agents/rpi/WORKFLOW.md` before starting work.
 
-## Create a project
+## Workflow and phase delivery
 
-Click **Use this template** on GitHub, or clone this repository and remove `.git` before initializing your own history.
+All task state lives under `docs/tasks/<id>/`, with `task.yaml` as the only structured state file and prose-only Markdown (`research.md`, `plan.md`, `log.md`, `verify.md`) without frontmatter.
 
-## Start a task
+1. **Research (`research` / `draft`)** — Explore the codebase, record findings and overlapping open tasks or PRs, commit, and push.
+2. **Plan (`plan` / `draft`)** — Write or revise `plan.md`, open or reuse a draft pull request, record its reference, push, report, and wait for explicit named human approval.
+3. **Implement (`implement` / `approved`)** — Record the approval, sync with the base branch, implement only planned files, log each work item, check, commit, and push to the same draft pull request.
+4. **Verify (`verify` / `approved` → `verify` / `verified`)** — Independently verify each acceptance criterion against the synced branch, record the evidence table and verdict in `verify.md`, and mark the pull request ready only after every criterion passes (or a valid `trivial` skip is recorded).
 
-Copy `docs/tasks/_template/` to `docs/tasks/NNNN-slug/` using the next 4-digit number, then prompt any agent:
+`verified` is the final task-branch status; merging to the base branch completes the task with no follow-up bookkeeping pull request.
 
-> Read AGENTS.md and run the research phase for task NNNN-slug.
+## Task IDs
 
-After research, run the plan phase. Review the resulting `plan.md` and set `status: approved` before running the implement phase.
+Start a task by copying `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks; there is no task registry.
 
-## Verify
+## Ownership
 
-Run `sh scripts/check.sh`. Add project-specific test and lint commands under the `Project checks` section.
+Framework upgrades replace only framework-owned paths and never overwrite project files:
+
+- **Framework-owned (replaced on upgrade):** `.agents/rpi/`, `.agents/skills/rpi-research/`, `.agents/skills/rpi-plan/`, `.agents/skills/rpi-implement/`, `.agents/skills/rpi-verify/`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
+- **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
+- **Exported seeds (not upgrade targets):** `AGENTS.md`, `README.md`, and `scripts/check.sh` are provided on fresh export only. `.agents/rpi/export-paths.txt` is an export allowlist, not permission to overwrite existing project files.
+
+## Checks and CI
+
+Run `sh scripts/check.sh` before finishing any phase or opening a pull request. It runs the framework workflow check (`scripts/rpi-check.sh`) and then any project-specific checks added under its `Project checks` section.
+
+Enforce `sh scripts/check.sh` in your CI pipeline on every pull request so workflow and project checks both block merges on failure. Add project-specific test, lint, typecheck, and build commands inside `scripts/check.sh`.
