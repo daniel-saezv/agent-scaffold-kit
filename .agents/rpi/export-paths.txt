@@ -6,6 +6,3 @@
 docs/tasks/_template
 scripts/rpi-check.sh
 scripts/test-rpi-check.sh
-AGENTS.md
-README.md
-scripts/check.sh
