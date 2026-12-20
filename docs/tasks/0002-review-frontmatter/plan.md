@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 task: 0002-review-frontmatter
 phase: plan
 tool: copilot-coding-agent
