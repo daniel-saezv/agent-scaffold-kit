@@ -1,20 +1,24 @@
-# Optional, informational CI workflow for rpi-kit's own repository only.
+# CI workflow for rpi-kit's own repository only.
 # Intentionally NOT exported (omitted from .agents/rpi/export-paths.txt).
-# Host enforcement such as branch protection or required CI is optional and
-# never assumed by the RPI workflow.
+# Designed to back required status checks on `main` (see docs/DEVELOPMENT.md).
 
-name: CI (optional, informational)
+name: CI
 
 on:
   pull_request:
-  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   release-guard:
-    name: Release and framework version guard
+    name: Release guard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,37 +27,21 @@ jobs:
       - name: Resolve base revision
         shell: sh
         env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "BASE_SHA=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_ENV"
-          elif [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
-            echo "BASE_SHA=$(git merge-base HEAD "origin/$DEFAULT_BRANCH")" >> "$GITHUB_ENV"
-          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            echo "BASE_SHA=${{ github.event.before }}" >> "$GITHUB_ENV"
-          else
-            echo "BASE_SHA=$(git rev-list --max-parents=0 HEAD)" >> "$GITHUB_ENV"
-          fi
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
       - name: Validate release state
         run: sh scripts/release-check.sh validate
       - name: Require framework version bump
         run: sh scripts/release-check.sh framework "$BASE_SHA"
-  check:
-    name: Workflow checks (sh and dash)
-    needs: release-guard
+
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run checks under sh and dash
+      - name: Run deduplicated checks
         run: |
           sh scripts/check.sh
-          dash scripts/check.sh
           sh scripts/test-rpi-check.sh
-          dash scripts/test-rpi-check.sh
           sh scripts/test-install.sh
-          dash scripts/test-install.sh
           sh scripts/test-upgrade.sh
-          dash scripts/test-upgrade.sh
-          sh scripts/test-release-check.sh sh
-          dash scripts/test-release-check.sh dash

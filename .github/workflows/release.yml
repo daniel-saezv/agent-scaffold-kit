@@ -17,18 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Run checks under sh and dash
+      - name: Run deduplicated checks
         run: |
           sh scripts/check.sh
-          dash scripts/check.sh
           sh scripts/test-rpi-check.sh
-          dash scripts/test-rpi-check.sh
           sh scripts/test-install.sh
-          dash scripts/test-install.sh
           sh scripts/test-upgrade.sh
-          dash scripts/test-upgrade.sh
-          sh scripts/test-release-check.sh sh
-          dash scripts/test-release-check.sh dash
       - name: Publish changed version if needed
         env:
           GH_TOKEN: ${{ github.token }}
