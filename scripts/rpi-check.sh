@@ -253,6 +253,169 @@ END {
 '
 
 # ---------------------------------------------------------------------------
+# Spike prototype declaration (plan.md). Tolerates optional BOM and CRLF.
+# ---------------------------------------------------------------------------
+has_spike_prototype() {
+	awk '
+	{
+		line = $0
+		if (NR == 1 && substr(line, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) line = substr(line, 4)
+		sub(/\r$/, "", line)
+		if (line ~ /^Prototype: none$/ || line ~ /^Prototype: disposable - [^[:space:]]/) {
+			found = 1
+			exit
+		}
+	}
+	END { exit !found }' "$1"
+}
+
+# ---------------------------------------------------------------------------
+# Epic child tasks (plan.md).
+# Prints "E<TAB>line<TAB>rule ID<TAB>message", "C<TAB>child_id" per valid
+# unique child, and "N<TAB>count". Tolerates optional BOM and CRLF.
+# ---------------------------------------------------------------------------
+CHILD_AWK='
+function err(n, id, msg) { printf "E\t%d\t%s\t%s\n", n, id, msg }
+function clean(s) {
+	if (NR == 1 && substr(s, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) s = substr(s, 4)
+	sub(/\r$/, "", s)
+	return s
+}
+function valid_ymd(d,    y, m, dd, len, max) {
+	if (d !~ /^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$/) return 0
+	y = substr(d, 1, 4) + 0; m = substr(d, 5, 2) + 0; dd = substr(d, 7, 2) + 0
+	if (y < 1 || m < 1 || m > 12 || dd < 1) return 0
+	split("31 28 31 30 31 30 31 31 30 31 30 31", len, " ")
+	max = len[m]
+	if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) max = 29
+	return (dd <= max)
+}
+{
+	line = clean($0)
+	if (line ~ /^##?[ \t]/) { in_ch = (line ~ /^## Child tasks[ \t]*$/); next }
+	if (!in_ch || line !~ /^- Child:/) next
+	if (line !~ /^- Child: [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9]+(-[a-z0-9]+)*: [^[:space:]]/) {
+		err(NR, "RPI-EPIC-CHILD-FORMAT", "malformed child entry (expected \"- Child: <YYYYMMDD-slug>: <summary>\")")
+		next
+	}
+	cid = line; sub(/^- Child: /, "", cid); sub(/:.*/, "", cid)
+	if (!valid_ymd(substr(cid, 1, 8))) {
+		err(NR, "RPI-EPIC-CHILD-FORMAT", "invalid calendar date in child task ID \"" cid "\"")
+		next
+	}
+	if (cid == epic_id) {
+		err(NR, "RPI-EPIC-CHILD-UNIQUE", "child task \"" cid "\" must not reference the epic itself")
+		next
+	}
+	if (cid in seen) {
+		err(NR, "RPI-EPIC-CHILD-UNIQUE", "duplicate child task \"" cid "\" (first on line " seen[cid] ")")
+		next
+	}
+	seen[cid] = NR
+	nch++
+	printf "C\t%s\n", cid
+}
+END {
+	printf "N\t%d\n", nch + 0
+}
+'
+
+# Check whether exact line $1 appears in newline-delimited list $2.
+line_in_list() {
+	[ -n "$2" ] && printf '%s\n' "$2" | grep -Fqx -- "$1"
+}
+
+# Validate one epic child task without clobbering parent t_* variables.
+# Prints nothing on success; calls fail directly on violations.
+check_epic_child() {
+	ce_rel=$1
+	ce_id=$2
+	ce_epic_branch=$3
+	ce_epic_pr=$4
+	ce_seen_branches=$5
+	ce_seen_prs=$6
+	ce_dir=$ROOT/docs/tasks/$ce_id
+	ce_yaml=$ce_dir/task.yaml
+	ce_last_branch=""
+	ce_last_pr=""
+
+	if [ ! -f "$ce_yaml" ] || [ ! -r "$ce_yaml" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" is missing readable docs/tasks/$ce_id/task.yaml"
+		return 0
+	fi
+	ce_out=$(parse_flat "$ce_yaml" task)
+	ce_bad=0
+	ce_schema=""
+	ce_type=""
+	ce_status=""
+	ce_vskip=""
+	ce_branch=""
+	ce_pr=""
+	ce_key_count=0
+	ce_unknown=0
+	while IFS="$TAB" read -r ce_tag ce_k ce_line ce_val; do
+		case "$ce_tag" in
+			E) ce_bad=1 ;;
+			K)
+				if is_task_key "$ce_k"; then
+					ce_key_count=$((ce_key_count + 1))
+					case "$ce_k" in
+						schema) ce_schema=$ce_val ;;
+						type) ce_type=$ce_val ;;
+						status) ce_status=$ce_val ;;
+						verify_skipped_reason) ce_vskip=$ce_val ;;
+						task_branch) ce_branch=$ce_val ;;
+						pull_request) ce_pr=$ce_val ;;
+					esac
+				else
+					ce_unknown=1
+				fi
+				;;
+		esac
+	done <<EOF
+$ce_out
+EOF
+	if [ "$ce_bad" -ne 0 ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" has invalid task.yaml syntax"
+		return 0
+	fi
+	if [ "$ce_unknown" -ne 0 ] || [ "$ce_key_count" -ne 23 ] || [ "$ce_schema" != "2" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" must have valid schema \"2\" task.yaml"
+		return 0
+	fi
+	if [ "$ce_type" = "epic" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" must not have type \"epic\""
+	fi
+	if [ "$ce_status" != "verified" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" must have status \"verified\" (found \"$ce_status\")"
+	fi
+	if [ -n "$ce_vskip" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" must not skip verify"
+	fi
+	if [ ! -f "$ce_dir/verify.md" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" is missing verify.md"
+	fi
+	if [ -z "$ce_branch" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" must have a nonblank task_branch"
+	elif [ "$ce_branch" = "$ce_epic_branch" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" shares task_branch \"$ce_branch\" with the epic"
+	elif line_in_list "$ce_branch" "$ce_seen_branches"; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" shares task_branch \"$ce_branch\" with another child task"
+	else
+		ce_last_branch=$ce_branch
+	fi
+	if [ -z "$ce_pr" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" must have a nonblank pull_request"
+	elif [ "$ce_pr" = "$ce_epic_pr" ]; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" shares pull_request \"$ce_pr\" with the epic"
+	elif line_in_list "$ce_pr" "$ce_seen_prs"; then
+		fail RPI-EPIC-CHILD-VERIFIED "$ce_rel/plan.md: child task \"$ce_id\" shares pull_request \"$ce_pr\" with another child task"
+	else
+		ce_last_pr=$ce_pr
+	fi
+}
+
+# ---------------------------------------------------------------------------
 # Task state.
 # ---------------------------------------------------------------------------
 TASK_KEYS="schema id type status phase research_tool research_model plan_review_tool plan_review_model plan_tool plan_model implement_tool implement_model verify_tool verify_model research_skipped_reason verify_skipped_reason approved_by approved_at base_branch task_branch pull_request updated"
@@ -497,6 +660,54 @@ EOF
 
 	if [ "$t_status" = verified ] && [ "$ck_vskip" -eq 0 ] && [ "$ck_pass" -ne 1 ]; then
 		fail RPI-VERIFIED-PASS "$ck_yaml: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+	fi
+
+	# Spike profile checks.
+	if [ "$t_type" = "spike" ]; then
+		if [ "$t_phase" = "verify" ] && [ ! -f "$ck_dir/report.md" ]; then
+			fail RPI-SPIKE-REPORT "$ck_rel: missing report.md (required in the verify phase for type \"spike\")"
+		fi
+		if [ -f "$ck_dir/plan.md" ] && ! has_spike_prototype "$ck_dir/plan.md"; then
+			fail RPI-SPIKE-PROTOTYPE "$ck_rel/plan.md: spike plan needs a line \"Prototype: none\" or \"Prototype: disposable - <disposition>\""
+		fi
+	fi
+
+	# Epic profile checks.
+	if [ "$t_type" = "epic" ] && [ -f "$ck_dir/plan.md" ]; then
+		ck_ch_count=0
+		ck_ch_ids=""
+		ck_ch_res=$(awk -v epic_id="$t_id" "$CHILD_AWK" "$ck_dir/plan.md")
+		while IFS="$TAB" read -r ck_tag ck_a ck_b ck_c; do
+			case "$ck_tag" in
+				E) fail "$ck_b" "$ck_rel/plan.md:$ck_a: $ck_c" ;;
+				C) ck_ch_ids=${ck_ch_ids:+$ck_ch_ids
+}$ck_a ;;
+				N) ck_ch_count=$ck_a ;;
+			esac
+		done <<EOF
+$ck_ch_res
+EOF
+		if [ "$t_status" != "draft" ] && [ "$ck_ch_count" -eq 0 ]; then
+			fail RPI-EPIC-CHILD-REQUIRED "$ck_rel/plan.md: an approved epic plan needs at least one \"- Child: <YYYYMMDD-slug>: <summary>\" line under \"## Child tasks\""
+		fi
+		if [ "$t_status" = "verified" ] && [ -n "$ck_ch_ids" ]; then
+			ck_seen_branches=""
+			ck_seen_prs=""
+			while IFS= read -r ck_cid; do
+				[ -n "$ck_cid" ] || continue
+				check_epic_child "$ck_rel" "$ck_cid" "$t_task_branch" "$t_pull_request" "$ck_seen_branches" "$ck_seen_prs"
+				if [ -n "$ce_last_branch" ]; then
+					ck_seen_branches=${ck_seen_branches:+$ck_seen_branches
+}$ce_last_branch
+				fi
+				if [ -n "$ce_last_pr" ]; then
+					ck_seen_prs=${ck_seen_prs:+$ck_seen_prs
+}$ce_last_pr
+				fi
+			done <<EOF
+$ck_ch_ids
+EOF
+		fi
 	fi
 }
 

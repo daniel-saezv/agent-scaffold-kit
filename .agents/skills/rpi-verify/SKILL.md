@@ -25,7 +25,7 @@ description: "Run the Verify phase of the RPI workflow: independently check each
 3. Sync with the base branch: fetch `base_branch`. If a file planned in `plan.md` changed there since the merge base, take the plan route in step 7. If the task branch does not contain the current base for any other reason, stop without changing files and report that Implement must sync first.
 4. Trivial skip: if `type` is `trivial` and `verify_skipped_reason` is nonblank, write no report. Set `phase: "verify"` and `status: "verified"`, leave the verify attribution blank, close out, then publish the skip reason in the pull request and mark it ready. No other type can skip Verify.
 5. Check every `- AC-N` line in `plan.md` independently, before changing any file:
-   - Choose a method from the criterion, the plan, and the diff.
+   - Choose a method from the criterion, the plan, and the diff. For a `spike`, check ACs against `docs/tasks/<id>/report.md` and inspect the branch diff to confirm no production files changed outside `docs/tasks/<id>/` (only `docs/tasks/<id>/prototype/` when declared disposable). For an `epic`, confirm every listed child is non-`epic` and `verified` with a non-skipped `verify.md` on its own branch and PR, and verify epic-level ACs against the completed children.
    - Run every checkable command yourself, at least `sh scripts/check.sh`, and every command the plan names (for example `sh scripts/test-rpi-check.sh` and `dash scripts/test-rpi-check.sh` when the plan lists them for a criterion).
    - For file-review criteria, cite `path:line`.
    - Record the actual output or a concise reference to it.

@@ -17,7 +17,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
 2. Check the research gate. Use `research.md` as the basis of the plan. If research was skipped (`trivial` only), put the line `Research: skipped - <reason>` in `plan.md`.
 3. Set `task.yaml` to `phase: "plan"` and `status: "draft"`, and record `plan_tool` / `plan_model`. Target a branch other than the resolved base only if the human named it in the chat, and record it in `plan.md`.
 4. Write `plan.md` from the template:
-   - `## Goal`: the outcome, scope, and delivery branch and pull request.
+   - `## Goal`: the outcome, scope, and delivery branch and pull request. For a `spike`, declare `Prototype: none` or `Prototype: disposable - <disposition>` and target `docs/tasks/<id>/report.md`. For an `epic`, add `## Child tasks` listing non-epic children as `- Child: <YYYYMMDD-slug>: <summary>`.
    - `## Overlapping work`: repeat the overlap check from Research for the paths the plan will change. List each overlap, or write `none` when the check found nothing, or `unavailable` with the reason.
    - `## Work items`: in dependency order, each with its files and the AC IDs it satisfies.
    - `## Acceptance criteria`: one `- AC-N: <criterion>` line per objectively checkable criterion.
