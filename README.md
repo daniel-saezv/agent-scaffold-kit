@@ -13,6 +13,8 @@ All task state lives under `docs/tasks/<id>/`, with `task.yaml` as the only stru
 
 `verified` is the final task-branch status; merging to the base branch completes the task with no follow-up bookkeeping pull request.
 
+The workflow supports merge commits, squash merges, and rebase merges. State and evidence needed after merge live in files under `docs/tasks/<id>/`, while commit hashes are informative references only.
+
 ## Task IDs
 
 Start a task by copying `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks; there is no task registry.

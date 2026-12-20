@@ -33,3 +33,12 @@
 - Actions: aligned the verify, implement, research, and plan phase skills plus the verify template with merge-strategy independence and informative revision/hash guidance.
 - Deviations: none.
 - Check: `sh scripts/check.sh` passed before the work item commit.
+
+### 2026-12-20 — Work item 3
+
+- Work item / AC IDs: 3 / AC-8, AC-9.
+- Tool / model: `copilot-cli` / `unknown`.
+- Preflight and sync: work item 2 commit pushed to the task branch; task branch remains synchronized.
+- Actions: added concise merge-strategy independence guidance to the generic `README.md` seed.
+- Deviations: none.
+- Check: `sh scripts/check.sh`, `dash scripts/check.sh`, `sh scripts/test-rpi-check.sh`, and `dash scripts/test-rpi-check.sh` all passed; the test suite reported 184 cases passed under `sh` and `dash` (368 runs), plus 14 hook runs.
