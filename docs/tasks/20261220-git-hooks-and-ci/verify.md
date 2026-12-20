@@ -3,6 +3,8 @@
 Verifier: claude-code / unspecified. Session: separate session and different tool from Implement (copilot-cli / gemini-helium); did not implement the task.
 Synced revision: fd65bbff18b2981ef90b3577548d283f162dfa4d (contains `origin/main` e33a7ba; `plan.md` unchanged since approval, last edited in 4283fe2).
 
+Implemented by: copilot-cli / gemini-helium
+
 | AC ID | Method | Evidence | Result |
 |---|---|---|---|
 | AC-1 | File review, `git ls-files -s`, `dash -n`, manifest review | `.agents/rpi/hooks/pre-push:1` is `#!/bin/sh`; index mode `100755`; `dash -n` OK; `.agents/rpi/export-paths.txt:1` lists `.agents/rpi`, and the clean export contains the hook with mode `rwx` | PASS |

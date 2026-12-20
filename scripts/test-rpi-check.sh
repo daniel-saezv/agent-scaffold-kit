@@ -75,6 +75,8 @@ EOF
 cat > "$baseline/$verify_rel" <<'EOF'
 # Verification
 
+Implemented by: test-tool / test-model
+
 | AC ID | Method | Evidence | Result |
 | --- | --- | --- | --- |
 | AC-1 | Run first check | Output matches | PASS |
@@ -518,46 +520,63 @@ edit_line "$plan" 4 'Additional context.'
 run_case 0
 
 # Verify report coverage and the exact Result cell.
+start_case missing-implemented-by verify/approved
+edit_line "$report" 3
+run_case 1 "$verify_rel:4: missing \"Implemented by:\" line before the table"
+start_case blank-implemented-by verify/approved
+edit_line "$report" 3 'Implemented by:'
+run_case 1 "$verify_rel:3: blank \"Implemented by:\" value"
+start_case duplicate-implemented-by verify/approved
+edit_line "$report" 4 'Implemented by: other-tool / other-model'
+run_case 1 "$verify_rel:4: duplicate \"Implemented by:\" line (first on line 3)"
+start_case implemented-by-only-after-table verify/approved
+edit_line "$report" 3
+printf '\nImplemented by: late-tool / late-model\n' >> "$report"
+run_case 1 "$verify_rel:4: missing \"Implemented by:\" line before the table" \
+	"$verify_rel:11: missing \"Implemented by:\" line before the table"
+start_case implemented-by-multiple-pairs
+edit_line "$report" 3 'Implemented by: alpha / one; beta / two'
+run_case 0
 start_case missing-report-header verify/approved
-edit_line "$report" 3 '| Criterion | Method | Evidence | Result |'
+edit_line "$report" 5 '| Criterion | Method | Evidence | Result |'
 run_case 1 "$verify_rel:1: missing table with header | AC ID | Method | Evidence | Result |"
 for variation in no-dash invalid-character; do
 	start_case "report-separator-$variation" verify/approved
 	case "$variation" in
-		no-dash) edit_line "$report" 4 '| : | : | : | : |' ;;
-		invalid-character) edit_line "$report" 4 '| --- | --- | invalid | --- |' ;;
+		no-dash) edit_line "$report" 6 '| : | : | : | : |' ;;
+		invalid-character) edit_line "$report" 6 '| --- | --- | invalid | --- |' ;;
 	esac
-	run_case 1 "$verify_rel:4: expected the table separator row after the header" \
-		"$verify_rel:3: missing row for AC-1" "$verify_rel:3: missing row for AC-2"
+	run_case 1 "$verify_rel:6: expected the table separator row after the header" \
+		"$verify_rel:5: missing row for AC-1" "$verify_rel:5: missing row for AC-2"
 done
 start_case report-table-whitespace
-edit_line "$report" 3 "$(printf '\t| AC ID\t|  Method | Evidence | Result |')"
-edit_line "$report" 4 '  | :--- | :---: | --- | ---: |'
-edit_line "$report" 5 "$(printf '\t| AC-1 | Run first check | Output &#124; matches |\tPASS\t|')"
+edit_line "$report" 5 "$(printf '\t| AC ID\t|  Method | Evidence | Result |')"
+edit_line "$report" 6 '  | :--- | :---: | --- | ---: |'
+edit_line "$report" 7 "$(printf '\t| AC-1 | Run first check | Output &#124; matches |\tPASS\t|')"
 printf '\n| This pipe line occurs after the table |\n' >> "$report"
 run_case 0
 start_case extra-report-cell verify/approved
-edit_line "$report" 5 '| AC-1 | Run first check | Output | matches | PASS |'
-run_case 1 "$verify_rel:5: row must have exactly 4 cells (encode literal pipes as &#124;)" \
-	"$verify_rel:3: missing row for AC-1"
+edit_line "$report" 7 '| AC-1 | Run first check | Output | matches | PASS |'
+run_case 1 "$verify_rel:7: row must have exactly 4 cells (encode literal pipes as &#124;)" \
+	"$verify_rel:5: missing row for AC-1"
 start_case invalid-report-ac-id verify/approved
-edit_line "$report" 5 '| AC-01 | Run first check | Output matches | PASS |'
-run_case 1 "$verify_rel:5: invalid AC ID \"AC-01\"" "$verify_rel:3: missing row for AC-1"
+edit_line "$report" 7 '| AC-01 | Run first check | Output matches | PASS |'
+run_case 1 "$verify_rel:7: invalid AC ID \"AC-01\"" "$verify_rel:5: missing row for AC-1"
 start_case blank-report-method verify/approved
-edit_line "$report" 5 '| AC-1 |   | Output matches | PASS |'
-run_case 1 "$verify_rel:5: blank Method for AC-1"
+edit_line "$report" 7 '| AC-1 |   | Output matches | PASS |'
+run_case 1 "$verify_rel:7: blank Method for AC-1"
 start_case blank-report-evidence verify/approved
-edit_line "$report" 5 '| AC-1 | Run first check |   | PASS |'
-run_case 1 "$verify_rel:5: blank Evidence for AC-1"
+edit_line "$report" 7 '| AC-1 | Run first check |   | PASS |'
+run_case 1 "$verify_rel:7: blank Evidence for AC-1"
 start_case missing-report-verdict verify/approved
-edit_line "$report" 8
-run_case 1 "$verify_rel:3: missing \"Overall verdict:\" line after the table"
+edit_line "$report" 10
+run_case 1 "$verify_rel:5: missing \"Overall verdict:\" line after the table"
 start_case verdict-before-table verify/approved
 edit_line "$report" 2 'Overall verdict: PASS'
-edit_line "$report" 8
-run_case 1 "$verify_rel:3: missing \"Overall verdict:\" line after the table"
+edit_line "$report" 10
+run_case 1 "$verify_rel:5: missing \"Overall verdict:\" line after the table"
 start_case verdict-content-unchecked
-edit_line "$report" 8 'Overall verdict:'
+edit_line "$report" 10 'Overall verdict:'
 run_case 0
 start_case first-matching-report-table
 cat >> "$report" <<'EOF'
@@ -568,36 +587,36 @@ cat >> "$report" <<'EOF'
 EOF
 run_case 0
 start_case invalid-report-verified
-edit_line "$report" 5 '| AC-1 | Run first check |   | PASS |'
-run_case 1 "$verify_rel:5: blank Evidence for AC-1" \
+edit_line "$report" 7 '| AC-1 | Run first check |   | PASS |'
+run_case 1 "$verify_rel:7: blank Evidence for AC-1" \
 	"$yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
 start_case missing-ac-row verify/approved
-edit_line "$report" 6
-run_case 1 "$verify_rel:3: missing row for AC-2"
+edit_line "$report" 8
+run_case 1 "$verify_rel:5: missing row for AC-2"
 start_case duplicate-ac-row verify/approved
-edit_line "$report" 6 '| AC-2 | Run second check | Output matches | PASS |
+edit_line "$report" 8 '| AC-2 | Run second check | Output matches | PASS |
 | AC-1 | Another check | Output matches | PASS |'
-run_case 1 "$verify_rel:7: duplicate row for AC-1 (first on line 5)"
+run_case 1 "$verify_rel:9: duplicate row for AC-1 (first on line 7)"
 start_case extra-ac-row verify/approved
-edit_line "$report" 6 '| AC-2 | Run second check | Output matches | PASS |
+edit_line "$report" 8 '| AC-2 | Run second check | Output matches | PASS |
 | AC-3 | Run extra check | Output matches | PASS |'
-run_case 1 "$verify_rel:7: AC-3 is not defined in the plan"
+run_case 1 "$verify_rel:9: AC-3 is not defined in the plan"
 start_case ac-only-in-evidence verify/approved
-edit_line "$report" 5 '| AC-1 | Run first check | Also mentions AC-2 | PASS |'
-edit_line "$report" 6
-run_case 1 "$verify_rel:3: missing row for AC-2"
+edit_line "$report" 7 '| AC-1 | Run first check | Also mentions AC-2 | PASS |'
+edit_line "$report" 8
+run_case 1 "$verify_rel:5: missing row for AC-2"
 start_case verified-result-fail
-edit_line "$report" 5 '| AC-1 | Look for PASS | PASS appeared | FAIL |'
+edit_line "$report" 7 '| AC-1 | Look for PASS | PASS appeared | FAIL |'
 run_case 1 "$yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
 start_case unknown-result verify/approved
-edit_line "$report" 5 '| AC-1 | Run first check | Output matches | pending |'
-run_case 1 "$verify_rel:5: Result for AC-1 must be PASS or FAIL, found \"pending\""
+edit_line "$report" 7 '| AC-1 | Run first check | Output matches | pending |'
+run_case 1 "$verify_rel:7: Result for AC-1 must be PASS or FAIL, found \"pending\""
 start_case pass-with-fail-in-other-cells
-edit_line "$report" 5 '| AC-1 | Look for FAIL | FAIL appeared as expected | PASS |'
+edit_line "$report" 7 '| AC-1 | Look for FAIL | FAIL appeared as expected | PASS |'
 run_case 0
 start_case approved-result-fail verify/approved
-edit_line "$report" 5 '| AC-1 | Run first check | Output differed | FAIL |'
-edit_line "$report" 8 'Overall verdict: FAIL'
+edit_line "$report" 7 '| AC-1 | Run first check | Output differed | FAIL |'
+edit_line "$report" 10 'Overall verdict: FAIL'
 run_case 0
 
 # Required scaffold files, skill metadata, and failure accumulation.

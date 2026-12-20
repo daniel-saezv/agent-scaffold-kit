@@ -80,6 +80,7 @@ The checker enforces exactly the rules in this section, offline. It does not che
 **Phase attribution**
 
 - Phases are ordered research, plan, implement, verify. `<phase>_tool` and `<phase>_model` are both nonblank for every phase before the current one that was not skipped, and for `verify` once `status` is `verified`. Use `unknown` or `unspecified` when the real value is not available.
+- For Implement, `implement_tool` / `implement_model` name the last session that changed files in Implement, including a defect-loop fix; each implementing session overwrites them. The `- Implemented by: <tool> / <model>` lines in `log.md` are the complete record of every implementing tool and model.
 - Both are blank for every phase after the current one and for a skipped phase. Moving back therefore clears attribution: returning to `plan` / `draft` clears implement and verify attribution, and returning to `implement` / `approved` clears verify attribution.
 - The current phase's attribution may be blank or filled.
 
@@ -102,6 +103,7 @@ The checker enforces exactly the rules in this section, offline. It does not che
 
 **Verify report (`verify.md`)**
 
+- The report has exactly one line starting with `Implemented by:` before the evidence table, with a nonblank value.
 - The report's first table with the header `| AC ID | Method | Evidence | Result |` (cells trimmed) is the evidence table. The next line is a separator row of `|`, `-`, `:`, spaces, and tabs, containing at least one `-`. Rows continue until the first line that does not start with `|` (leading spaces or tabs are ignored, here and in the header).
 - Each row has exactly 4 cells (encode literal pipes as `&#124;`), an ID of the form `AC-N`, and nonblank Method and Evidence cells. The trimmed Result cell must be exactly `PASS` or `FAIL`; these words elsewhere are ignored.
 - There is exactly one row per criterion defined in `plan.md`, and no row for an undefined ID.
@@ -142,7 +144,7 @@ Before either backward transition below:
 
 Choose the route based on what is wrong:
 
-- **Code misses a correct plan:** Return to `implement` / `approved` on the same branch and PR, log the defect in `log.md`, keep approval, fix the code, and rerun Verify.
+- **Code misses a correct plan:** Return to `implement` / `approved` on the same branch and PR, log the defect in `log.md`, keep approval, fix the code, and rerun Verify. A defect-loop fix logs its own `- Implemented by: <tool> / <model>` line.
 - **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** Return to `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement and verify attribution, amend `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure.
 
 A human request during Implement that contradicts or extends the approved plan or its acceptance criteria is not a defect: it takes the plan route (see `.agents/skills/rpi-implement/SKILL.md`).

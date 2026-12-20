@@ -3,6 +3,8 @@
 Verifier: copilot-cli / gemini-helium. Session: separate session using the same tool (copilot-cli); Implement recorded model as unknown.
 Synced revision: a25e611330f6557c5ea344c6d4b03117e322c71c (informative reference only).
 
+Implemented by: copilot-cli / unknown
+
 | AC ID | Method | Evidence | Result |
 |---|---|---|---|
 | AC-1 | File review | `.agents/rpi/WORKFLOW.md:123` states the workflow works with merge commits, squash merges, and rebase merges, that anything needed after merge must live in files under `docs/tasks/<id>/` rather than only in git history, and that commit hashes are informative references only. | PASS |

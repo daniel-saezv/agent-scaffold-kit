@@ -3,6 +3,8 @@
 Verifier: copilot-cli / unknown. Session: separate verification session; implementation used copilot-cli / gemini-helium.
 Synced revision: dabd925909779c501d5ddfd5012f2ff874554e04 (informative reference only).
 
+Implemented by: copilot-cli / gemini-helium
+
 | AC ID | Method | Evidence | Result |
 |---|---|---|---|
 | AC-1 | File and executable review | `.agents/rpi/seeds/AGENTS.md`, `.agents/rpi/seeds/README.md`, and `.agents/rpi/seeds/check.sh` exist; seed check is executable; static review shows the seeds are covered by the `.agents/rpi` manifest entry. | PASS |

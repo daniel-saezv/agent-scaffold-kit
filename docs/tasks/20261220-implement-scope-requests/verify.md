@@ -3,6 +3,8 @@
 Verifier: cursor / grok-4.7. Session: separate verification session; this session did not implement the task. Implementation used claude-code / claude-sonnet-5-5.
 Synced revision: ea7b752a5171d8395c506fbe34ffd705c4dbade8 (informative reference only).
 
+Implemented by: claude-code / claude-sonnet-5-5
+
 | AC ID | Method | Evidence | Result |
 |---|---|---|---|
 | AC-1 | File review of the Implement skill | `.agents/skills/rpi-implement/SKILL.md:23` is step 5. It handles human requests during Implement, uses the approved plan with its amendments applied as the defect test, and says that if the request contradicts the plan or any of its ACs, or adds behavior the plan does not describe, the agent changes no files, tells the human which work item or AC IDs it conflicts with, and states that confirming returns the task to `plan` / `draft` and invalidates approval. | PASS |

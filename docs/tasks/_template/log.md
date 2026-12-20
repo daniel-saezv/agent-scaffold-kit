@@ -4,7 +4,8 @@
 
 ### <YYYY-MM-DD>
 
-- Work item: <n> (<AC IDs>), <tool> / <model>
+- Work item: <n> (<AC IDs>)
+- Implemented by: <tool> / <model>
 - Preflight:
 - Actions:
 - Deviations:
