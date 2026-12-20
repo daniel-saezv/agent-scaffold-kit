@@ -1,32 +1,39 @@
 ---
 name: "rpi-implement"
-description: "Run the implementation phase of the RPI workflow from an approved docs/tasks/<NNNN-slug>/plan.md, logging actions and deviations in log.md and verifying with scripts/check.sh. Use only after a human sets plan.md to status: approved."
+description: "Run the Implement phase of the RPI workflow from an explicitly approved docs/tasks/<id>/plan.md: record the approval, sync with the base branch, change only planned files, log each work item, and push to the existing draft pull request. Use only after a human approves the plan by name."
 ---
 
 # RPI Implement
 
 ## Inputs
 
-- `docs/tasks/<NNNN-slug>/plan.md` with `status: approved`.
-- `AGENTS.md`.
+- `docs/tasks/<id>/task.yaml`, the approved `docs/tasks/<id>/plan.md`, and `docs/tasks/<id>/log.md`.
+- `.agents/rpi/WORKFLOW.md` and `AGENTS.md`.
+- The existing draft pull request recorded in `pull_request`.
 
 ## Steps
 
-1. Check `docs/tasks/<NNNN-slug>/plan.md`. If it is missing or does not have `status: approved`, stop immediately without changing files.
-2. Implement the planned changes in small, logical steps.
-3. Append dated entries to `docs/tasks/<NNNN-slug>/log.md` recording actions taken, deviations from the plan with rationale, and verification results.
-4. Run `sh scripts/check.sh`. If it fails, fix the files rather than loosening the script.
-5. When all acceptance criteria are satisfied and checks pass, set `log.md` and `plan.md` to `status: done`.
+1. Run the preflight in `.agents/rpi/WORKFLOW.md` section 8, check out the task branch, and confirm it matches its remote.
+2. Check the approval gate (section 6 of the workflow):
+   - If `task.yaml` is at `plan` / `draft` and the human approved `docs/tasks/<id>/plan.md` by name in this session, set `phase: "implement"`, `status: "approved"`, `approved_by`, and `approved_at`, and quote the approval message in `log.md`.
+   - If `task.yaml` is already at `implement` / `approved`, confirm that `plan.md` has no content edits since the approval (check its git history). An edit means returning to the plan through the scope-change procedure in `.agents/skills/rpi-plan/SKILL.md`.
+   - Otherwise, stop without changing files.
+3. Sync with the base branch: fetch `base_branch` from the remote. If it moved past the task branch, list the files it changed since the merge base. If any of them is planned in `plan.md`, stop and apply the scope-change procedure in `.agents/skills/rpi-plan/SKILL.md`. Otherwise, merge the base branch into the task branch (never rebase or force-push it) and run the check.
+4. Check ownership: change only the files the plan names for the work items in scope, and framework-owned paths (section 10 of the workflow) only when the plan is a dedicated workflow task. If an unplanned file must change, or the plan is wrong or incomplete, stop and apply the scope-change procedure.
+5. Implement the work items in scope in dependency order. If the plan or the human limits the session (for example, one work item per session), implement only that.
+6. Record `implement_tool` / `implement_model` for this session (`unknown` or `unspecified` when not available).
+7. Add a `log.md` entry for each work item: the work item and its AC IDs, the tool and model, the preflight and sync results, the actions, every deviation with its reason, and the check results. If a defect is found in earlier work of this phase while the plan is still correct, fix it, and log it as a defect loop entry.
+8. Close out as in section 8 of the workflow: run `sh scripts/check.sh`, commit only the changes owned by this work item, and push the task branch to the existing draft pull request. Do not open another pull request and do not mark it ready.
+9. Report the commit hash and push outcome. Stay at `implement` / `approved`. When every work item is done, report that the task is ready for Verify, preferably in another session.
 
 ## Output
 
-- Code and documentation changes matching the approved plan.
-- `docs/tasks/<NNNN-slug>/log.md` with valid frontmatter (`status: done`, `task`, `phase: implement`, `tool`, `model`, `updated`).
-- `docs/tasks/<NNNN-slug>/plan.md` updated to `status: done`.
+- Code and documentation changes that match the approved plan.
+- `docs/tasks/<id>/log.md` with the approval quote and one entry per work item.
+- `docs/tasks/<id>/task.yaml` at `implement` / `approved` with approval and implement attribution.
 
 ## Exit criteria
 
 - `sh scripts/check.sh` exits 0.
-- All acceptance criteria in `plan.md` are met.
-- Every deviation from the plan is recorded in `log.md` with the reason.
-- Both `plan.md` and `log.md` have `status: done`.
+- Only planned files changed, and every deviation is logged with its reason.
+- The commit is pushed to the task branch, and the pull request is still a draft.

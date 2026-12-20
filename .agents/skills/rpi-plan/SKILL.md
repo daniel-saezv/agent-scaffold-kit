@@ -1,33 +1,67 @@
 ---
 name: "rpi-plan"
-description: "Run the planning phase of the RPI workflow and write an approval-gated plan to docs/tasks/<NNNN-slug>/plan.md. Use after research is complete and before implementing any changes."
+description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks/<id>/plan.md with overlapping work, work items, and acceptance criteria, self-review it, publish it in a draft pull request, and wait for named human approval. Also owns the scope-change procedure before and after approval."
 ---
 
 # RPI Plan
 
 ## Inputs
 
-- `docs/tasks/<NNNN-slug>/research.md` (with `status: done` when research is applicable).
-- `AGENTS.md` and current repository state.
+- `docs/tasks/<id>/task.yaml` and `docs/tasks/<id>/research.md`. Without `research.md`, the task must be `trivial` with a nonblank `research_skipped_reason`.
+- `.agents/rpi/WORKFLOW.md` and `AGENTS.md`.
+- The repository, its base branch, and its open pull requests.
 
 ## Steps
 
-1. Define the goal, scope, and explicit out-of-scope items.
-2. List file-by-file changes required to meet the goal.
-3. Write objectively verifiable acceptance criteria; map them to `scripts/check.sh` checks where possible.
-4. Document key risks and mitigations.
-5. If the tool has a plan mode, save its output to `docs/tasks/<NNNN-slug>/plan.md`.
-6. Write `docs/tasks/<NNNN-slug>/plan.md` with the required six-key frontmatter and `status: draft`.
-7. Run `sh scripts/check.sh`, then stop and wait for human approval.
+1. Run the preflight in `.agents/rpi/WORKFLOW.md` section 8, check out the task branch, and confirm it matches its remote.
+2. Check the research gate. Use `research.md` as the basis of the plan. If research was skipped (`trivial` only), put the line `Research: skipped - <reason>` in `plan.md`.
+3. Set `task.yaml` to `phase: "plan"` and `status: "draft"`, and record `plan_tool` / `plan_model`. Target a branch other than the resolved base only if the human named it in the chat, and record it in `plan.md`.
+4. Write `plan.md` from the template:
+   - `## Goal`: the outcome, scope, and delivery branch and pull request.
+   - `## Overlapping work`: repeat the overlap check from Research for the paths the plan will change. List each overlap, or write `none` when the check found nothing, or `unavailable` with the reason.
+   - `## Work items`: in dependency order, each with its files and the AC IDs it satisfies.
+   - `## Acceptance criteria`: one `- AC-N: <criterion>` line per objectively checkable criterion.
+   - `## Risks and out of scope`.
+5. Check ownership: if a planned path is framework-owned (section 10 of the workflow), confirm this is a dedicated workflow task. If it is not, take the path out of the plan and propose a separate task.
+6. Self-review the plan (see `## Self-review` below) and record the result under `## Self-review` in `plan.md`.
+7. Log the round: add an entry to `log.md` (copy it from the template if it does not exist yet) naming the round, what changed, and the self-review counts.
+8. Publish and wait:
+   1. Run `sh scripts/check.sh`, commit the task folder, and push the task branch.
+   2. Open a draft pull request from the task branch to the base branch, or reuse the one already open for it; never open a second one. If the host has no draft pull requests, mark the pull request not ready in its title.
+   3. Record its reference in `pull_request` in `task.yaml`, run the check again, commit, and push.
+   4. Report the commit hash, the push outcome, the pull request, and the self-review counts, then stop. Publishing is not approval: only a human message naming `docs/tasks/<id>/plan.md` approves it, and the Implement phase records that approval.
+
+## Self-review
+
+Before every publication, including after an amendment, check and record:
+
+- **Dependencies:** every work item comes after the work items it depends on, and none depends on a later one.
+- **Non-circular ACs:** no AC depends on its own verification result, on the Verify phase running, or on the pull request becoming ready.
+- **Coverage:** every work item names at least one AC, and every AC is covered by a work item.
+- **Size:** count the work items, the distinct repository files they touch, and the ACs, and write the three numbers down. If the plan is too large to implement and review in one session, mark the size check as failing and propose either a split into separate, independently checkable plans or one work item per session.
+
+## Scope changes
+
+Use this procedure when findings change, the plan turns out wrong or incomplete, the human changes the scope, Implement or Verify finds that a planned file changed on the base branch, or an approved plan was edited.
+
+1. Run the preflight, recheck overlapping work, and check ownership for any new paths.
+2. Research impact: if the findings change, append a dated `## Addendum (YYYY-MM-DD): <topic>` section to `research.md` without rewriting earlier findings. Otherwise, write `no research impact` in this round's log entry.
+3. Edit the plan:
+   - **Before approval** (`plan` / `draft`, never approved): rewrite the affected work items, criteria, and sections in place.
+   - **After approval:** first do the steps that come before any backward transition in section 7 of the workflow (pull request back to draft, verification state invalidated). Then set `task.yaml` to `plan` / `draft` and clear `approved_by`, `approved_at`, and the implement and verify attribution. Leave the approved body unchanged and record only the delta in a dated subsection under `## Amendments`: what changes, which work items and files are affected, and which criteria are added or retired. New criteria take new AC IDs; never reuse an ID.
+4. Redo the self-review, covering the amendment.
+5. Log the round in `log.md`: the trigger, the research impact (or `no research impact`), and what changed.
+6. Publish as in step 8: check, commit, push to the same draft pull request, report, then wait for fresh named approval.
 
 ## Output
 
-- `docs/tasks/<NNNN-slug>/plan.md` with valid frontmatter (`status: draft`, `task`, `phase: plan`, `tool`, `model`, `updated`) and populated `Goal`, `Files`, `Acceptance criteria`, and `Risks` sections.
+- `docs/tasks/<id>/plan.md` (prose only) with goal, overlapping work, work items, `- AC-N:` criteria, risks, `## Self-review`, and `## Amendments` (delta only, after approval).
+- `docs/tasks/<id>/task.yaml` at `plan` / `draft` with plan attribution and the draft pull request in `pull_request`.
+- A `log.md` entry for every plan round, pushed before waiting.
 
 ## Exit criteria
 
-- Acceptance criteria are objectively checkable.
-- `scripts/check.sh` covers those criteria where possible.
-- Risks and out-of-scope items are documented.
-- `plan.md` has `status: draft` awaiting human approval.
-- `sh scripts/check.sh` exits 0.
+- Every criterion is objectively checkable and has a unique `AC-N` ID.
+- `## Overlapping work` and `## Self-review` are filled, with the three size counts.
+- `sh scripts/check.sh` exits 0, the commits are pushed, and the draft pull request exists and is recorded.
+- The plan is at `plan` / `draft`, waiting for named human approval.
