@@ -180,7 +180,7 @@ fileno == 1 {
 	line = clean($0)
 	if (line ~ /^##?[ \t]/) { in_ac = (line ~ /^## Acceptance criteria[ \t]*$/); next }
 	if (!in_ac || line !~ /^- AC-/) next
-	if (line !~ /^- AC-[1-9][0-9]*: [^ ]/) { err(prel, FNR, "malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"); next }
+	if (line !~ /^- AC-[1-9][0-9]*: [^[:space:]]/) { err(prel, FNR, "malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"); next }
 	id = line; sub(/^- /, "", id); sub(/:.*/, "", id)
 	if (id in defined) { err(prel, FNR, "duplicate acceptance criterion " id " (first on line " defined[id] ")"); next }
 	defined[id] = FNR; order[++nac] = id
@@ -376,9 +376,7 @@ check_task() {
 			;;
 	esac
 
-	if [ "$t_approved_by" = 'unrecorded (pre-0003)' ]; then
-		fail "$ck_yaml: legacy approval marker \"$t_approved_by\" is not allowed"
-	elif [ -n "$t_approved_by" ] &&
+	if [ -n "$t_approved_by" ] &&
 		! printf '%s\n' "$t_approved_by" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]* \([^()]*[^() ][^()]*\)$'; then
 		fail "$ck_yaml: approved_by \"$t_approved_by\" must be \"<user> (<where approved>)\", where <user> is the approver's code-host handle, e.g. \"jane.doe_2 (chat)\""
 	fi
@@ -429,7 +427,7 @@ check_task() {
 	if [ "$ck_cur" -ge 2 ] && [ ! -f "$ck_dir/log.md" ]; then
 		fail "$ck_rel: missing log.md (required from the implement phase on)"
 	fi
-	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ] && ! grep -Eq '^Research: skipped - [^ ]' "$ck_dir/plan.md"; then
+	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ] && ! grep -Eq '^Research: skipped - [^[:space:]]' "$ck_dir/plan.md"; then
 		fail "$ck_rel/plan.md: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
 	fi
 

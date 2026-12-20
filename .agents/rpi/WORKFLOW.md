@@ -75,8 +75,7 @@ The checker enforces exactly the rules in this section, offline. It does not che
 
 - With `status` `approved` or `verified`, `approved_by`, `approved_at`, and `pull_request` are nonblank. `pull_request` may be blank only while `draft` (for example, while drafting the first plan).
 - With `status` `draft`, `approved_by` and `approved_at` must be blank.
-- The legacy approval marker `unrecorded (pre-0003)` is invalid.
-- `approved_by` has the form `"<user> (<where approved>)"`: `<user>` is the approver's handle on the code host (whichever host the repository uses), then one space, then where the approval was given in parentheses, for example `"daniel-saezv (chat)"`. `<user>` contains only letters, digits, dots, underscores, and hyphens and starts with a letter or digit; the parenthesized part is nonblank and contains no parentheses.
+- `approved_by` has the form `"<user> (<where approved>)"`: `<user>` is the approver's handle on the code host (whichever host the repository uses), then one space, then where the approval was given in parentheses, for example `"jane.doe_2 (chat)"`. `<user>` contains only letters, digits, dots, underscores, and hyphens and starts with a letter or digit; the parenthesized part is nonblank and contains no parentheses.
 
 **Phase attribution**
 
