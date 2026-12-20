@@ -1080,12 +1080,12 @@ make_hook_repo() {
 		git -C "$mh_dir" update-ref "refs/remotes/origin/$mh_base" "$init_oid"
 		git -C "$mh_dir" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$mh_base"
 	fi
-	cat > "$mh_dir/scripts/check.sh" <<EOF
+	cat > "$mh_dir/scripts/rpi-check.sh" <<EOF
 #!/bin/sh
-echo "stub-check exit=$mh_check_exit"
+echo "stub-rpi-check exit=$mh_check_exit"
 exit $mh_check_exit
 EOF
-	chmod +x "$mh_dir/scripts/check.sh"
+	chmod +x "$mh_dir/scripts/rpi-check.sh"
 }
 
 zero_oid=0000000000000000000000000000000000000000
@@ -1102,13 +1102,28 @@ for hc_sh in sh dash; do
 		'direct pushes to base branch "main" are blocked'
 	run_hook_case allow-task-push "$hc_sh" "$hr_pass" 0 \
 		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
-		'stub-check exit=0'
+		'stub-rpi-check exit=0'
+
+	hr_projfail=$suite/hook-projfail-$hc_sh
+	make_hook_repo "$hr_projfail" main 0
+	printf '#!/bin/sh\necho "stub-project-check exit=1"\nexit 1\n' > "$hr_projfail/scripts/check.sh"
+	chmod +x "$hr_projfail/scripts/check.sh"
+	run_hook_case allow-task-push-when-project-check-fails "$hc_sh" "$hr_projfail" 0 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'stub-rpi-check exit=0'
+
+	hr_missing=$suite/hook-missing-$hc_sh
+	make_hook_repo "$hr_missing" main 0
+	rm "$hr_missing/scripts/rpi-check.sh"
+	run_hook_case fail-closed-missing-rpi-check "$hc_sh" "$hr_missing" 1 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'missing'
 
 	hr_fail=$suite/hook-fail-$hc_sh
 	make_hook_repo "$hr_fail" main 1
 	run_hook_case block-failing-check "$hc_sh" "$hr_fail" 1 \
 		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
-		'stub-check exit=1'
+		'stub-rpi-check exit=1'
 
 	hr_trunk=$suite/hook-trunk-$hc_sh
 	make_hook_repo "$hr_trunk" trunk 0
@@ -1117,7 +1132,7 @@ for hc_sh in sh dash; do
 		'direct pushes to base branch "trunk" are blocked'
 	run_hook_case allow-main-when-base-is-trunk "$hc_sh" "$hr_trunk" 0 \
 		"refs/heads/main $fake_oid refs/heads/main $zero_oid" \
-		'stub-check exit=0'
+		'stub-rpi-check exit=0'
 
 	hr_nobase=$suite/hook-nobase-$hc_sh
 	make_hook_repo "$hr_nobase" '' 0
