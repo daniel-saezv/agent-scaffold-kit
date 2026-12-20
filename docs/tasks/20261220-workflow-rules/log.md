@@ -1,0 +1,26 @@
+---
+status: draft
+task: 20261220-workflow-rules
+phase: implement
+tool: copilot-cli
+model: gemini-helium
+updated: 2026-12-20
+---
+
+# Log: workflow rules, template hygiene, and checker hardening
+
+## Entries
+
+### 2026-12-20
+
+- Actions:
+  - Resolved default branch from remote as `main` (`git ls-remote --symref origin HEAD`).
+  - Created task branch `task/0003-workflow-rules` from `main`.
+  - Completed `docs/tasks/0003-workflow-rules/research.md` (`status: done`).
+- Deviations: none.
+- Plan round — initial draft (`f35441e`): recorded workflow adjustments, checker requirements, and approval gate.
+- Plan round — structured state and scope changes (`160600d`): integrated `task.yaml`, prose-only artifacts, and the scope-change procedure.
+- Plan round — Verify (`1f7db06`): integrated evidence per AC and independent verification.
+- Plan round — concurrency (`842bb9c`): integrated non-derived IDs, overlap checks, and base sync.
+- Plan round — delivery (`d8f68df`): integrated phase preflight, commit/push/report closeout, and draft PR creation at Plan.
+- Plan round — review corrections: renamed the task to `20261220-workflow-rules` and retained `task/0003-workflow-rules` to preserve the existing PR. This mismatch is intentional and is not a checker error. Replaced legacy migration with planned deletion, corrected PR attribution, and revised lifecycle, checker split, profiles, acceptance criteria, and self-review. The plan remains draft; no implementation was performed.

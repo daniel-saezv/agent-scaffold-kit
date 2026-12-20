@@ -1,6 +1,6 @@
 ---
 status: done
-task: 0003-workflow-rules
+task: 20261220-workflow-rules
 phase: research
 tool: copilot-cli
 model: gemini-helium
@@ -263,6 +263,15 @@ What is the current behaviour of each requested adjustment (sections A–E, item
 - This supersedes the earlier addendum's implement-time PR creation. The existing planning PR is open against `main` for this task branch and was not marked draft when inspected; reuse it and mark it draft rather than opening a duplicate.
 - The schema and templates need no new fields: `pull_request` is blank before the first plan push and populated once the PR exists. That two-step handoff must be checkable without a network dependency. `check.sh` can validate a recorded reference's presence where required, not worktree ownership, remote publication, merge, or PR readiness. Keep the two legacy migrations unchanged.
 - Phase closeout order: run checks, commit phase-owned files, push only the task branch, report the commit hash and push outcome, then wait when a gate requires it. On push failure, report the exact error and retain the commit; do not proceed or fall back to the base branch.
+
+## Addendum (2026-12-20): review corrections and task identity
+
+- The merged PR's changed-file list (`gh pr view 2 --json files`) includes all three `docs/tasks/0002-review-frontmatter/` artifacts, despite the title naming bootstrap. This corrects the earlier inference that `0002` had no attributable PR. Delete the `0001` and `0002` task folders upon implementation, preserving their history in PR #2. This replaces migration: no legacy IDs, approval markers, or exemptions are needed in schema v1. The active task also needs to stay out of new-project exports; the draft chooses a clean template distribution rather than claiming that a copy of the development base excludes it.
+- Rename the active folder and its task identity to `20261220-workflow-rules` during this draft round. Keep the existing branch and planning PR; the branch string is a delivery reference, not a second copy of the task ID. Continue using existing Markdown frontmatter until the approved format cutover.
+- The previous plan's `in_review`/`done` mapping and post-merge bookkeeping would duplicate hosting state. Use `draft`, `approved`, and `verified`; a verified task on the base branch is complete. For regressions, explicitly invalidate verification, return the existing PR to draft, and route to Implement or Plan according to whether the plan was correct.
+- Split general workflow validation from project checks: `scripts/rpi-check.sh` owns the portable parser and artifact rules, and `scripts/check.sh` runs it plus project-specific checks and combines their exit results. Existing invocations of `sh scripts/check.sh` remain valid. Within verification tables, only the Result cell carries a verdict; words in the Method or Evidence cells are not statuses.
+- A closed `change | trivial | spike | epic` type field describes profiles; only `trivial` changes behavior in this task. Split the broad prior AC-1 into independently checkable criteria; exclude verification of a criterion's own result or subsequent PR promotion from the AC prerequisites.
+- Put a `## Self-review` procedure in the planning skill. The size check evaluates the plan itself by counting work items, distinct touched files, and ACs; it should fail for a plan too broad to implement and review in one session, even if each change looks small in isolation.
 
 
 
