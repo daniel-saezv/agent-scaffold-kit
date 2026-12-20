@@ -25,20 +25,27 @@ Modify framework-owned files only in a dedicated workflow task, following `.agen
 - `scripts/rpi-check.sh`
 - `scripts/test-rpi-check.sh`
 
-Before finishing any phase or opening a pull request, run both entry points and both test harnesses under both `sh` and `dash`:
+Before finishing any phase or opening a pull request, run the four deduplicated verification commands:
 
 ```sh
 sh scripts/check.sh
-dash scripts/check.sh
 sh scripts/test-rpi-check.sh
-dash scripts/test-rpi-check.sh
 sh scripts/test-install.sh
-dash scripts/test-install.sh
 sh scripts/test-upgrade.sh
-dash scripts/test-upgrade.sh
 ```
 
-Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository also includes an optional, informational GitHub Actions workflow at `.github/workflows/ci.yml` that runs the eight commands above on `pull_request` and `push`. It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). Host enforcement such as branch protection or required CI is optional and never assumed.
+`scripts/check.sh` already runs `scripts/rpi-check.sh` and `scripts/test-release-check.sh` under both `sh` and `dash`, and `scripts/test-rpi-check.sh` already runs every case under both `sh` and `dash` internally. On `ubuntu-latest`, `/bin/sh` is `dash`.
+
+Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository includes a kit-only GitHub Actions workflow named `CI` at `.github/workflows/ci.yml` that runs on `pull_request` targeting `main` (no duplicate branch `push` trigger), cancels superseded runs via `concurrency`, and executes two parallel jobs: `Release guard` and `Checks` (running the four commands above). It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). For adopting repositories, host enforcement remains optional and never assumed.
+
+### Host configuration (required for enforcement)
+
+Repository ruleset and Actions settings APIs return HTTP `403` to agents, so a human must configure the host once in GitHub:
+
+1. **Require status checks on `main`:** Open **Settings → Rules → Rulesets → `default` → Require status checks to pass**, and add the exact check names:
+   - `Release guard`
+   - `Checks`
+2. **Allow agent-opened PR workflows to run automatically:** Open **Settings → Actions → General**, confirm Actions permissions allow workflows to run on pull requests opened by agents/collaborators without manual approval stalling checks.
 
 `scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` create isolated temporary fixtures outside the repository and clean them up on exit. Do not commit test fixtures to the repository.
 
@@ -78,7 +85,7 @@ A release is automatic: merging a version bump to the base branch is the sole hu
 
 1. Write the new `MAJOR.MINOR.PATCH` to `.agents/rpi/VERSION`.
 2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`.
-3. Run the eight commands listed under "Framework development"; all must exit 0. Pull-request CI also runs `scripts/release-check.sh` and requires framework-owned changes to include a version bump.
+3. Run the four commands listed under "Framework development"; all must exit 0. Pull-request CI also runs `scripts/release-check.sh` and requires framework-owned changes to include a version bump.
 4. Merge the pull request to the base branch. The human makes no separate tag decision.
 5. Push to the default branch triggers `.github/workflows/release.yml`. It reruns every check and skips publication successfully when the version is unchanged. For a version change, it creates an annotated `v<version>` tag at the merge commit and publishes the GitHub Release.
 6. Verify the tag: `git clone --depth 1 --branch v<version> <repository-url> <empty-dir>` and confirm that `<empty-dir>/.agents/rpi/VERSION` equals `<version>`.
