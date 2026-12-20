@@ -255,7 +255,7 @@ END {
 # ---------------------------------------------------------------------------
 # Task state.
 # ---------------------------------------------------------------------------
-TASK_KEYS="schema id type status phase research_tool research_model plan_tool plan_model implement_tool implement_model verify_tool verify_model research_skipped_reason verify_skipped_reason approved_by approved_at base_branch task_branch pull_request updated"
+TASK_KEYS="schema id type status phase research_tool research_model plan_review_tool plan_review_model plan_tool plan_model implement_tool implement_model verify_tool verify_model research_skipped_reason verify_skipped_reason approved_by approved_at base_branch task_branch pull_request updated"
 
 is_task_key() {
 	case " $TASK_KEYS " in
@@ -320,7 +320,7 @@ check_template() {
 	ct_out=$(parse_flat "$1/task.yaml" task)
 	report_errors "$ct_out" "$ct_rel/task.yaml" || return 0
 	load_task_keys "$ct_out" "$ct_rel/task.yaml" || return 0
-	[ "$t_schema" = "1" ] || fail RPI-TASK-SCHEMA "$ct_rel/task.yaml: unsupported schema \"$t_schema\" (expected \"1\")"
+	[ "$t_schema" = "2" ] || fail RPI-TASK-SCHEMA "$ct_rel/task.yaml: unsupported schema \"$t_schema\" (expected \"2\")"
 }
 
 check_task() {
@@ -344,8 +344,8 @@ check_task() {
 	report_errors "$ck_out" "$ck_yaml" || return 0
 	load_task_keys "$ck_out" "$ck_yaml" || return 0
 
-	if [ "$t_schema" != "1" ]; then
-		fail RPI-TASK-SCHEMA "$ck_yaml: unsupported schema \"$t_schema\" (expected \"1\")"
+	if [ "$t_schema" != "2" ]; then
+		fail RPI-TASK-SCHEMA "$ck_yaml: unsupported schema \"$t_schema\" (expected \"2\")"
 		return 0
 	fi
 
@@ -406,6 +406,13 @@ check_task() {
 
 	[ -n "$t_base_branch" ] || fail RPI-BRANCHES "$ck_yaml: base_branch is required"
 	[ -n "$t_task_branch" ] || fail RPI-BRANCHES "$ck_yaml: task_branch is required"
+	if { [ -n "$t_plan_review_tool" ] && [ -z "$t_plan_review_model" ]; } ||
+		{ [ -z "$t_plan_review_tool" ] && [ -n "$t_plan_review_model" ]; }; then
+		fail RPI-PLAN-REVIEW-PAIR "$ck_yaml: plan_review_tool and plan_review_model must both be blank or both be nonblank"
+	fi
+	if [ "$ck_cur" -eq 0 ] && { [ -n "$t_plan_review_tool" ] || [ -n "$t_plan_review_model" ]; }; then
+		fail RPI-PLAN-REVIEW-PHASE "$ck_yaml: plan review attribution is only allowed from the plan phase onwards"
+	fi
 
 	# Skips: only the trivial profile may skip research or Verify.
 	ck_rskip=0

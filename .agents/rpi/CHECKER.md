@@ -18,7 +18,7 @@ Retired rule IDs: none.
 - `RPI-SKILL-FRONTMATTER` Every `SKILL.md` under `.agents/skills/` starts on line 1 with `---` (after an optional BOM) and has a closing `---` line.
 - `RPI-SKILL-NAME` Its frontmatter has `name`, equal to the skill's folder name.
 - `RPI-SKILL-DESCRIPTION` Its frontmatter has a nonblank `description`.
-- Note: the template `task.yaml` is checked only by `RPI-FLAT-SYNTAX` and `RPI-TASK-SCHEMA` (exactly the 21 keys, `schema: "1"`). Its other values are not checked, so placeholders are allowed there.
+- Note: the template `task.yaml` is checked only by `RPI-FLAT-SYNTAX` and `RPI-TASK-SCHEMA` (exactly the 23 schema-2 keys). Its other values are not checked, so placeholders are allowed there.
 
 **Task folders and identity**
 
@@ -47,6 +47,11 @@ Retired rule IDs: none.
 - `RPI-ATTRIBUTION-PENDING` Both are blank for every phase after the current one and for a skipped phase. Moving back therefore clears attribution: returning to `plan` / `draft` clears implement and verify attribution, and returning to `implement` / `approved` clears verify attribution.
 - Note: the current phase's attribution may be blank or filled.
 - Note: for Implement, `implement_tool` / `implement_model` name the last session that changed files in Implement, including a defect-loop fix; each implementing session overwrites them. The `- Implemented by: <tool> / <model>` lines in `log.md` are the complete record of every implementing tool and model.
+
+**Optional Plan review**
+
+- `RPI-PLAN-REVIEW-PAIR` `plan_review_tool` and `plan_review_model` are both blank or both nonblank.
+- `RPI-PLAN-REVIEW-PHASE` Review attribution is blank during Research; a populated pair is allowed from Plan onwards. Matching author/reviewer values are valid because distinct sessions can use the same tool and model.
 
 **Skips**
 

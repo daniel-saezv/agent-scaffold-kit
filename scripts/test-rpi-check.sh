@@ -40,7 +40,7 @@ for skill in rpi-research rpi-plan rpi-implement rpi-verify; do
 done
 
 cat > "$baseline/$yaml_rel" <<EOF
-schema: "1"
+schema: "2"
 id: "$task_id"
 type: "change"
 status: "verified"
@@ -61,6 +61,8 @@ base_branch: "main"
 task_branch: "task/example-branch"
 pull_request: "https://example.test/changes/3"
 updated: "2024-03-01"
+plan_review_tool: ""
+plan_review_model: ""
 EOF
 printf '# Research\n' > "$baseline/$task_rel/research.md"
 printf '# Log\n' > "$baseline/$task_rel/log.md"
@@ -295,7 +297,7 @@ mv "$suite/edited" "$yaml"
 run_case 0 RPI-TASK-SCHEMA
 start_case duplicate-key
 printf '%s\n' 'type: "change"' >> "$yaml"
-run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:22: duplicate key \"type\" (first on line 3)"
+run_case 1 "[RPI-FLAT-SYNTAX] $yaml_rel:24: duplicate key \"type\" (first on line 3)"
 start_case unclosed-skill-frontmatter
 edit_line "$skill_file" 4
 run_case 1 "[RPI-SKILL-FRONTMATTER] $skill_rel:1: unclosed frontmatter: no closing ---"
@@ -318,14 +320,14 @@ start_case omitted-schema
 edit_line "$yaml" 1
 run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: missing required key \"schema\""
 start_case unsupported-schema
-set_state schema 2
-run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: unsupported schema \"2\" (expected \"1\")"
+set_state schema 1
+run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: unsupported schema \"1\" (expected \"2\")"
 start_case missing-required-key
 edit_line "$yaml" 18
 run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel: missing required key \"base_branch\""
 start_case unknown-key
 printf '%s\n' 'extra: "value"' >> "$yaml"
-run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel:22: unknown key \"extra\""
+run_case 1 "[RPI-TASK-SCHEMA] $yaml_rel:24: unknown key \"extra\""
 start_case mismatched-id
 set_state id 20240229-other-change
 run_case 1 "[RPI-TASK-ID] $yaml_rel: id \"20240229-other-change\" does not match folder \"$task_id\""
@@ -431,6 +433,19 @@ set_state task_branch 'feature/any-name'
 run_case 0 RPI-BRANCHES
 
 # Lifecycle, document presence, approval, and PR state.
+# Optional independent plan review attribution.
+start_case plan-review-pair
+set_state plan_review_tool test-tool
+set_state plan_review_model test-model
+run_case 0 RPI-PLAN-REVIEW-PAIR RPI-PLAN-REVIEW-PHASE
+start_case plan-review-partial
+set_state plan_review_tool test-tool
+run_case 1 "[RPI-PLAN-REVIEW-PAIR] $yaml_rel: plan_review_tool and plan_review_model must both be blank or both be nonblank"
+start_case plan-review-during-research research/draft
+set_state plan_review_tool test-tool
+set_state plan_review_model test-model
+run_case 1 "[RPI-PLAN-REVIEW-PHASE] $yaml_rel: plan review attribution is only allowed from the plan phase onwards"
+
 start_case research-draft research/draft
 run_case 0 RPI-LIFECYCLE RPI-DOC-PLAN
 start_case plan-draft plan/draft
@@ -715,8 +730,8 @@ start_case extra-template-file
 printf '# Notes\n' > "$fixture/$template_rel/notes.md"
 run_case 0 RPI-SCAFFOLD-FILES
 start_case template-unsupported-schema
-edit_line "$fixture/$template_rel/task.yaml" 1 'schema: "2"'
-run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml: unsupported schema \"2\" (expected \"1\")"
+edit_line "$fixture/$template_rel/task.yaml" 1 'schema: "1"'
+run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml: unsupported schema \"1\" (expected \"2\")"
 start_case template-unquoted-state
 edit_line "$fixture/$template_rel/task.yaml" 1 'schema: 1'
 run_case 1 "[RPI-FLAT-SYNTAX] $template_rel/task.yaml:1: value for \"schema\" must be double-quoted"
@@ -725,7 +740,7 @@ edit_line "$fixture/$template_rel/task.yaml" 18
 run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml: missing required key \"base_branch\""
 start_case template-unknown-key
 printf '%s\n' 'extra: "value"' >> "$fixture/$template_rel/task.yaml"
-run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml:22: unknown key \"extra\""
+run_case 1 "[RPI-TASK-SCHEMA] $template_rel/task.yaml:24: unknown key \"extra\""
 start_case template-values-unchecked
 edit_line "$fixture/$template_rel/task.yaml" 3 'type: "<type>"'
 edit_line "$fixture/$template_rel/task.yaml" 21 'updated: "<date>"'

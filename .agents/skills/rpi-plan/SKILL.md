@@ -24,8 +24,9 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
    - `## Risks and out of scope`.
 5. Check ownership: if a planned path is framework-owned (the "Framework changes and ownership" section of the workflow), confirm this is a dedicated workflow task. If it is not, take the path out of the plan and propose a separate task.
 6. Self-review the plan (see `## Self-review` below) and record the result under `## Self-review` in `plan.md`.
-7. Log the round: add an entry to `log.md` (copy it from the template if it does not exist yet) naming the round, what changed, and the self-review counts.
-8. Publish and wait:
+7. Optionally request an independent review of the current draft from a separate session or tool after self-review and before named human approval. The reviewer checks scope, dependencies, and testable acceptance criteria. Record the reviewed revision, reviewer tool and model in `task.yaml` (`plan_review_tool` / `plan_review_model`), and findings or an explicit no-findings result in that round's `log.md`. The author addresses findings before requesting approval. A plan edit makes the review stale: first preserve its revision and findings in the log, then clear both attribution fields and review the new draft if desired. A matching author and reviewer tool/model pair is valid when the review used a separate session.
+8. Log the round in `log.md`, including what changed and the self-review counts. Include independent review evidence when used.
+9. Publish and wait:
    1. Run `sh scripts/check.sh`, commit the task folder, and push the task branch.
    2. Open a draft pull request from the task branch to the base branch, or reuse the one already open for it; never open a second one. If the host has no draft pull requests, mark the pull request not ready in its title.
    3. Record its reference in `pull_request` in `task.yaml`, run the check again, commit, and push.

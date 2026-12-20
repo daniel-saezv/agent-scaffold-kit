@@ -42,10 +42,13 @@ Unknown schema versions and unknown keys are rejected. A task with an unsupporte
 
 - Identity and lifecycle: `schema`, `id`, `type`, `status`, `phase`
 - Phase attribution: `research_tool`, `research_model`, `plan_tool`, `plan_model`, `implement_tool`, `implement_model`, `verify_tool`, `verify_model`
+- Optional independent Plan review: `plan_review_tool`, `plan_review_model`
 - Skip reasons: `research_skipped_reason`, `verify_skipped_reason`
 - Approval: `approved_by`, `approved_at`
 - Git and PR: `base_branch`, `task_branch`, `pull_request`
 - Date: `updated`
+
+Schema 2 adds an optional independent Plan review. Both review fields are blank or both nonblank. A populated pair is allowed from Plan onward and describes the current draft. Any plan content change clears the active pair; retain the prior reviewed revision and findings in `log.md` first.
 
 Read `.agents/rpi/CHECKER.md` only when interpreting checker diagnostics or changing checker rules.
 
@@ -56,7 +59,7 @@ Maintainers should keep `WORKFLOW.md` to at most 160 physical lines and each `.a
 | `phase` / `status` | Entry and exit |
 |---|---|
 | `research` / `draft` | Explore, record findings and overlapping open tasks/PRs, commit, and push. |
-| `plan` / `draft` | Write or revise the plan. Commit and push, open or reuse the draft PR, record its reference in a checked commit and push it, report, then wait. If drafts are unavailable, mark the PR not ready in its title. |
+| `plan` / `draft` | Write or revise the plan and self-review it. Optionally request independent review before named approval; record the reviewed revision, reviewer provenance, and findings or no-findings result in `log.md`, address findings, and clear review attribution after a plan edit. Commit and push, open or reuse the draft PR, record its reference in a checked commit and push it, report, then wait. |
 | `implement` / `approved` | Record explicit approval and quote the message in `log.md`. Sync against the current base, implement and check, commit, and push to the same draft PR. Stay in this phase until Verify can publish a report or valid skip. |
 | `verify` / `approved` | Sync again; independently produce and push verification evidence. A `FAIL` cannot make the PR ready. |
 | `verify` / `verified` | All Verify results are `PASS`, or the task has a valid `trivial` skip. Publish the evidence table (or explicit skip reason) in the PR and mark it ready only after the checked verification state is pushed. |

@@ -8,9 +8,11 @@
 # Replaces only the framework-owned paths listed in .agents/rpi/export-paths.txt
 # (files the kit no longer ships inside those paths are removed), which also
 # records the new version in <target-dir>/.agents/rpi/VERSION. Project-owned
-# files, real task folders, seeds, and git config are never touched.
-# Refuses, changing nothing, on a version mismatch, a downgrade, a missing
-# install, a symlinked framework path, or an unsupported project task schema.
+# files, task Markdown, seeds, and git config are never touched; schema-1
+# task.yaml files receive the documented state migration.
+# Migrates schema-1 task states and replaces only framework paths.
+# Refuses, changing nothing, on a version mismatch, downgrade, missing install,
+# symlinked paths, or unsupported task schemas.
 set -eu
 
 if [ "$#" -ne 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
@@ -125,7 +127,9 @@ while IFS= read -r rel; do
 done < "$ENTRIES"
 
 # Every real task must declare a task schema this kit supports.
-if [ -d "$TARGET/docs/tasks" ]; then
+if [ -L "$TARGET/docs/tasks" ]; then
+	problem "docs/tasks is a symlinked task path"
+elif [ -d "$TARGET/docs/tasks" ]; then
 	for task_dir in "$TARGET"/docs/tasks/*/; do
 		[ -d "$task_dir" ] || continue
 		task_name=$(basename -- "$task_dir")
@@ -135,7 +139,11 @@ if [ -d "$TARGET/docs/tasks" ]; then
 			problem "docs/tasks/$task_name: missing task.yaml, cannot read its schema"
 			continue
 		fi
-		schema_lines=$(tr -d '\r' < "$task_yaml" | grep -E '^schema: "[^"]*"$' || :)
+		if [ -L "$TARGET/docs/tasks/$task_name" ] || [ -L "$task_yaml" ]; then
+			problem "docs/tasks/$task_name: symlinked task path is unsafe to migrate"
+			continue
+		fi
+		schema_lines=$(awk 'BEGIN { bom=sprintf("%c%c%c",239,187,191) } { line=$0; if (NR==1 && substr(line,1,3)==bom) line=substr(line,4); sub(/\r$/, "", line); if (line ~ /^schema: "[^"]*"$/) print line }' "$task_yaml")
 		schema_count=$(printf '%s' "$schema_lines" | grep -c . || :)
 		if [ "$schema_count" -ne 1 ]; then
 			problem "docs/tasks/$task_name/task.yaml: no single readable schema value"
@@ -157,6 +165,39 @@ while IFS= read -r rel; do
 	cp -pR -- "$KIT_ROOT/$rel" "$STAGE/$rel" || die "could not stage $rel; nothing was changed"
 done < "$ENTRIES"
 
+# Keep the old version marker until every task migration has been written.
+cp -p -- "$KIT_ROOT/.agents/rpi/VERSION" "$STAGE/new-version" || die "could not stage the new version marker"
+if [ -f "$TARGET/.agents/rpi/VERSION" ]; then
+	cp -p -- "$TARGET/.agents/rpi/VERSION" "$STAGE/.agents/rpi/VERSION" || die "could not preserve the installed version during staging"
+else
+	rm -f -- "$STAGE/.agents/rpi/VERSION"
+fi
+
+# Stage schema-1 task migrations, preserving comments, BOM, CRLF, and permissions.
+if [ -d "$TARGET/docs/tasks" ]; then
+	for task_dir in "$TARGET"/docs/tasks/*/; do
+		[ -d "$task_dir" ] || continue
+		task_name=$(basename -- "$task_dir")
+		[ "$task_name" != "_template" ] || continue
+		task_yaml="$task_dir"task.yaml
+		schema_value=$(awk 'BEGIN { bom=sprintf("%c%c%c",239,187,191) } { line=$0; if (NR==1 && substr(line,1,3)==bom) line=substr(line,4); sub(/\r$/, "", line); if (line ~ /^schema: "[^"]*"$/) { sub(/^schema: "/, "", line); sub(/"$/, "", line); print line } }' "$task_yaml")
+		[ "$schema_value" = "1" ] || continue
+		mkdir -p -- "$STAGE/task-migrations/$task_name"
+		cp -p -- "$task_yaml" "$STAGE/task-migrations/$task_name/task.yaml"
+		awk 'BEGIN { bom=sprintf("%c%c%c",239,187,191) }
+		{
+			line=$0; cr=""
+			if (substr(line,length(line),1)=="\r") { cr="\r"; sub(/\r$/, "", line) }
+			if (NR==1 && substr(line,1,3)==bom) { prefix=bom; line=substr(line,4) } else prefix=""
+			if (line == "schema: \"1\"") line="schema: \"2\""
+			print prefix line cr
+			if (line ~ /^research_model: /) { print "plan_review_tool: \"\"" cr; print "plan_review_model: \"\"" cr }
+		}' "$task_yaml" > "$STAGE/task-migrations/$task_name/migrated.yaml"
+		chmod --reference="$task_yaml" "$STAGE/task-migrations/$task_name/migrated.yaml" 2>/dev/null || chmod "$(stat -c '%a' "$task_yaml")" "$STAGE/task-migrations/$task_name/migrated.yaml"
+		mv -- "$STAGE/task-migrations/$task_name/migrated.yaml" "$STAGE/task-migrations/$task_name/task.yaml"
+	done
+fi
+
 # Replace each framework-owned path, which also prunes files the kit dropped.
 while IFS= read -r rel; do
 	rm -rf -- "$TARGET/${rel:?}"
@@ -165,5 +206,13 @@ while IFS= read -r rel; do
 	printf 'replace: %s\n' "$rel"
 done < "$ENTRIES"
 
+if [ -d "$TARGET/docs/tasks" ]; then
+	for migrated in "$STAGE"/task-migrations/*/task.yaml; do
+		[ -f "$migrated" ] || continue
+		task_name=$(basename -- "$(dirname -- "$migrated")")
+		mv -- "$migrated" "$TARGET/docs/tasks/$task_name/task.yaml" || die "could not write migrated task state docs/tasks/$task_name/task.yaml; rerun the upgrade to finish"
+	done
+fi
+cp -p -- "$STAGE/new-version" "$TARGET/.agents/rpi/VERSION" || die "task migrations completed but the version marker could not be updated; rerun the upgrade"
 [ "$(read_version "$TARGET/.agents/rpi/VERSION")" = "$PINNED" ] || die "recorded version in $TARGET/.agents/rpi/VERSION is not $PINNED"
 printf 'Upgraded %s from %s to %s.\n' "$TARGET" "$INSTALLED" "$PINNED"

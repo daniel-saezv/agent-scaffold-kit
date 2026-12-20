@@ -19,6 +19,8 @@ The workflow supports merge commits, squash merges, and rebase merges. State and
 
 Start a task by copying `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks; there is no task registry.
 
+Version 0.2.0 upgrades schema-1 task states to schema 2 by adding blank `plan_review_tool` and `plan_review_model` fields while preserving prior task values. The upgrade stages migrations before writing, rejects symlinked task paths, supports retries over mixed schema states, and records the installed version after migrations complete.
+
 ## Ownership
 
 Framework upgrades replace only framework-owned paths and never overwrite project files:

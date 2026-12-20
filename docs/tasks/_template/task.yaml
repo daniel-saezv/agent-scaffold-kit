@@ -1,6 +1,6 @@
-# Task state, schema "1". Rules: .agents/rpi/WORKFLOW.md section 3.
+# Task state, schema "2". Rules: .agents/rpi/WORKFLOW.md section 3.
 # Replace every <placeholder>; placeholders are not allowed outside _template.
-schema: "1"
+schema: "2"
 id: "<YYYYMMDD-slug>"
 type: "change"
 status: "draft"
@@ -21,3 +21,5 @@ base_branch: "<base-branch>"
 task_branch: "task/<YYYYMMDD-slug>"
 pull_request: ""
 updated: "<YYYY-MM-DD>"
+plan_review_tool: ""
+plan_review_model: ""

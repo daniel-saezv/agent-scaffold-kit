@@ -1,6 +1,6 @@
 # Task state, schema "1". Rules: .agents/rpi/WORKFLOW.md section 3.
 # Replace every <placeholder>; placeholders are not allowed outside _template.
-schema: "1"
+schema: "2"
 id: "20261220-implement-scope-requests"
 type: "change"
 status: "verified"
@@ -21,3 +21,5 @@ base_branch: "main"
 task_branch: "claude/sweet-clarke-ivuzrx"
 pull_request: "https://github.com/daniel-saezv/agent-scaffold-kit/pull/8"
 updated: "2026-12-20"
+plan_review_tool: ""
+plan_review_model: ""
