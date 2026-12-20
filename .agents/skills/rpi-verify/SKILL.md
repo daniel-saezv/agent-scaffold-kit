@@ -10,13 +10,13 @@ description: "Run the Verify phase of the RPI workflow: independently check each
 - `docs/tasks/<id>/task.yaml` and the approved `docs/tasks/<id>/plan.md`, read with its amendments applied: where `## Amendments` changes any part of the approved body, the amendment takes precedence. `## Acceptance criteria` holds the current set.
 - The task branch diff against the base branch (`git diff origin/<base_branch>...HEAD`).
 - `.agents/rpi/WORKFLOW.md`.
-- Not evidence: claims in `log.md`, in commit messages, or in the pull request. Read `log.md` only to learn which tool and model implemented the task.
+- Not evidence: claims in `log.md`, in commit messages, or in the pull request. Read `log.md` only to collect the `- Implemented by: <tool> / <model>` pairs from implementation and defect-loop entries, never as evidence.
 
 ## Independence
 
 - Prefer a session that did not implement the task, and ideally another tool or model provider.
 - Record `verify_tool` / `verify_model` in `task.yaml` (`unknown` or `unspecified` when not available).
-- If this session also implemented the task, or uses the same tool or model as Implement, say so on the `Session:` line of `verify.md`.
+- Compare this verifier with every collected implementing pair. If this session also implemented the task, or shares a session, tool, or model with any of them, say so on the `Session:` line of `verify.md`.
 
 ## Steps
 
@@ -30,7 +30,7 @@ description: "Run the Verify phase of the RPI workflow: independently check each
    - For file-review criteria, cite `path:line`.
    - Record the actual output or a concise reference to it.
    - `FAIL` means the criterion was checked and is not met. Data that cannot be obtained is not a `FAIL`; see `## Blocked`.
-6. Set `phase: "verify"` (status stays `approved`), record the verifier attribution, and write `docs/tasks/<id>/verify.md` from the template: the verifier, the `Session:` disclosure, the synced revision as an informative reference only, one `AC ID | Method | Evidence | Result` row per defined AC ID, and `Overall verdict:` (`PASS` only if every Result is `PASS`).
+6. Set `phase: "verify"` (status stays `approved`), record the verifier attribution, and write `docs/tasks/<id>/verify.md` from the template: the verifier, the `Session:` disclosure, the synced revision as an informative reference only, one `Implemented by:` line listing every distinct implementing pair from the collected `log.md` markers in first-appearance order separated by `; ` (for older entries without the marker, use the tool and model that entry names, or `unknown` when missing), one `AC ID | Method | Evidence | Result` row per defined AC ID, and `Overall verdict:` (`PASS` only if every Result is `PASS`).
 7. Close out by result:
    - **All `PASS`:** set `status: "verified"`, run `sh scripts/check.sh`, commit, and push. Only after the push, put the evidence table in the pull request description and mark the pull request ready. Verify is the only phase that makes the pull request ready.
    - **Any `FAIL`:** run the check, then commit and push the failing report at `verify` / `approved`, preserving the failing evidence in git history for this attempt. The pull request stays a draft. Never fix code or edit the plan body. Before removing `verify.md`, preserve the failing report's verifier, session, informative revision, evidence table, overall verdict, and route/reason in `docs/tasks/<id>/log.md`. Then follow the "Backward transitions and defect loop" section of the workflow in a second commit: remove `verify.md`, clear `verify_tool`, `verify_model`, and `verify_skipped_reason`, and choose the route:

@@ -6,6 +6,8 @@ Synced revision: `33b881934a752aa0fefb2d3c0425dddf766100d4`. The current `main` 
 
 Evaluated the approved plan with its 2026-12-20 amendment applied. The plan content at the tested revision matches the last draft amendment commit `19cd269` byte for byte.
 
+Implemented by: copilot-cli / gemini-helium; antigravity / unspecified; claude-code / unspecified; codex / gpt-6
+
 | AC ID | Method | Evidence | Result |
 | --- | --- | --- | --- |
 | AC-1 | Inspect the root seed and workflow | `AGENTS.md:1` is 11 lines and has the exact first instruction at line 3. `.agents/rpi/WORKFLOW.md:5` lists the four phases and artifact paths and gives one short pointer to the full Verify procedure at line 16. | PASS |

@@ -189,9 +189,24 @@ fileno == 1 {
 fileno == 2 {
 	line = clean($0)
 	if (state == 0) {
+		if (line ~ /^Implemented by:/) {
+			implc++
+			if (implc == 1) implfirst = FNR
+			if (implc > 1) err(vrel, FNR, "duplicate \"Implemented by:\" line (first on line " implfirst ")")
+			rest = line
+			sub(/^Implemented by:[ \t]*/, "", rest)
+			if (trim(rest) == "") err(vrel, FNR, "blank \"Implemented by:\" value")
+			next
+		}
 		if (line ~ /^[ \t]*\|/ && cells(line) == 4 && cell[1] == "AC ID" && cell[2] == "Method" && cell[3] == "Evidence" && cell[4] == "Result") {
+			if (implc == 0) err(vrel, FNR, "missing \"Implemented by:\" line before the table")
 			state = 1; hline = FNR
 		}
+		next
+	}
+	if (state >= 1 && line ~ /^Implemented by:/) {
+		if (implc == 0) err(vrel, FNR, "missing \"Implemented by:\" line before the table")
+		else err(vrel, FNR, "duplicate \"Implemented by:\" line (first on line " implfirst ")")
 		next
 	}
 	if (state == 1) {
@@ -219,7 +234,10 @@ fileno == 2 {
 END {
 	printf "N\t%d\n", nac
 	if (!hasverify) exit
-	if (!hline) err(vrel, 1, "missing table with header | AC ID | Method | Evidence | Result |")
+	if (!hline) {
+		if (hasverify && implc == 0) err(vrel, 1, "missing \"Implemented by:\" line before the table")
+		err(vrel, 1, "missing table with header | AC ID | Method | Evidence | Result |")
+	}
 	else {
 		if (!verdict) err(vrel, hline, "missing \"Overall verdict:\" line after the table")
 		for (i = 1; i <= nac; i++) if (!(order[i] in row)) err(vrel, hline, "missing row for " order[i])

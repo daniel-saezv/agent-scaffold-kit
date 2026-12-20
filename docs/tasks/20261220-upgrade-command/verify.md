@@ -3,6 +3,8 @@
 Verifier: antigravity / unknown. Session: separate verification session (different tool and provider); implementation used claude-code / claude-sonnet-5-5.
 Synced revision: cb565ec65e4e1d35a25979e34f28c7a618bf7e9c (informative reference only).
 
+Implemented by: claude-code / claude-sonnet-5-5
+
 | AC ID | Method | Evidence | Result |
 |---|---|---|---|
 | AC-1 | File inspection and fresh install probe | `.agents/rpi/VERSION` is 1 line (`0.1.0`, 6 bytes) and `.agents/rpi/task-schemas.txt` is 1 line (`1`, 2 bytes); fresh `sh scripts/install.sh` into a temp dir matched both files byte-for-byte via `cmp -s`. | PASS |
