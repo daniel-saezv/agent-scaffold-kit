@@ -1,0 +1,10 @@
+# Verify: <task title>
+
+Verifier: <tool> / <model>. Session: <separate session, or disclose a shared session or model>.
+Synced revision: <commit>.
+
+| AC ID | Method | Evidence | Result |
+|---|---|---|---|
+| AC-1 | <how it was checked> | <actual output or a concise reference> | PASS |
+
+Overall verdict: <PASS or FAIL>

@@ -1,0 +1,547 @@
+#!/bin/sh
+# rpi-check.sh: offline structural checks for the RPI workflow.
+# Framework-owned; see .agents/rpi/WORKFLOW.md. POSIX sh and utilities only.
+#
+# Usage: sh scripts/rpi-check.sh [ROOT]
+#   ROOT defaults to the parent of this script's directory.
+#
+# Exit 0 when every check passes, 1 otherwise. Diagnostics go to stderr as
+# "FAIL: <path>[:<line>]: <message>"; every check runs before exiting.
+
+set -eu
+
+LC_ALL=C
+export LC_ALL
+
+if [ "$#" -gt 1 ]; then
+	printf 'usage: sh scripts/rpi-check.sh [ROOT]\n' >&2
+	exit 2
+fi
+if [ "$#" -eq 1 ]; then
+	ROOT=$(CDPATH= cd -- "$1" && pwd)
+else
+	ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+fi
+
+FAIL=0
+TAB=$(printf '\t')
+
+fail() {
+	printf 'FAIL: %s\n' "$1" >&2
+	FAIL=1
+}
+
+# ---------------------------------------------------------------------------
+# Flat parser.
+# Mode "task": the whole file is a flat map. Mode "skill": the map sits
+# between a leading "---" line and a closing "---" line.
+# Prints "K<TAB>key<TAB>line<TAB>value" per mapping and
+# "E<TAB>line<TAB>message" per syntax error.
+# ---------------------------------------------------------------------------
+FLAT_AWK='
+function out(s) { if (mode == "skill") buf[++nbuf] = s; else print s }
+function err(n, msg) { out(sprintf("E\t%d\t%s", n, msg)) }
+BEGIN {
+	bom = sprintf("%c%c%c", 239, 187, 191)
+	ctl = "["
+	for (i = 1; i < 32; i++) ctl = ctl sprintf("%c", i)
+	ctl = ctl sprintf("%c", 127) "]"
+}
+{
+	line = $0
+	if (NR == 1 && substr(line, 1, 3) == bom) line = substr(line, 4)
+	sub(/\r$/, "", line)
+	if (mode == "skill") {
+		if (NR == 1) {
+			if (line != "---") { err(1, "missing frontmatter: first line must be ---"); stop = 1; exit }
+			next
+		}
+		if (line == "---") { closed = 1; exit }
+	}
+	if (line ~ ctl) { err(NR, "control character (tab or other) is not allowed"); next }
+	if (line ~ /^[ ]*$/) next
+	if (line ~ /^#/) next
+	if (line ~ /^ /) { err(NR, "indented line: nesting is not supported"); next }
+	if (line == "---" || line == "...") { err(NR, "document markers are not supported"); next }
+	if (line ~ /^-( |$)/) { err(NR, "block lists are not supported"); next }
+	if (line ~ /^\[/) { err(NR, "flow lists are not supported"); next }
+	if (line ~ /^\{/) { err(NR, "inline maps are not supported"); next }
+	if (line ~ /^[&*]/) { err(NR, "anchors and aliases are not supported"); next }
+	if (!match(line, /^[^:]*:/)) { err(NR, "expected key: \"value\""); next }
+	key = substr(line, 1, RLENGTH - 1)
+	rest = substr(line, RLENGTH + 1)
+	if (key !~ /^[a-z][a-z0-9_]*$/) {
+		err(NR, "invalid key \"" key "\" (lowercase letter, then lowercase letters, digits, or underscores)")
+		next
+	}
+	if (rest == "") { err(NR, "missing value for \"" key "\" (nested mappings are not supported)"); next }
+	if (substr(rest, 1, 1) != " " || substr(rest, 2, 1) == " ") {
+		err(NR, "expected exactly one space after the colon of \"" key "\"")
+		next
+	}
+	v = substr(rest, 2)
+	c = substr(v, 1, 1)
+	if (c != "\"") {
+		if (c == "\047") err(NR, "single-quoted value for \"" key "\": use double quotes")
+		else if (c == "&") err(NR, "anchors are not supported")
+		else if (c == "*") err(NR, "aliases are not supported")
+		else if (c == "|" || c == ">") err(NR, "block scalars are not supported")
+		else if (c == "[") err(NR, "flow lists are not supported")
+		else if (c == "{") err(NR, "inline maps are not supported")
+		else err(NR, "value for \"" key "\" must be double-quoted")
+		next
+	}
+	body = substr(v, 2)
+	if (index(body, "\\")) { err(NR, "escape sequences are not supported in \"" key "\""); next }
+	q = index(body, "\"")
+	if (!q) { err(NR, "unclosed double quote in \"" key "\" (multiline values are not supported)"); next }
+	val = substr(body, 1, q - 1)
+	after = substr(body, q + 1)
+	if (after ~ /^ +#/) { err(NR, "inline comments are not supported"); next }
+	if (after != "") { err(NR, "unexpected content after the closing quote of \"" key "\""); next }
+	if (key in seen) { err(NR, "duplicate key \"" key "\" (first on line " seen[key] ")"); next }
+	seen[key] = NR
+	out(sprintf("K\t%s\t%d\t%s", key, NR, val))
+}
+END {
+	if (mode != "skill") exit
+	if (stop) { print buf[1]; exit }
+	if (!closed) {
+		if (NR == 0) printf "E\t1\tmissing frontmatter: file is empty\n"
+		else printf "E\t1\tunclosed frontmatter: no closing ---\n"
+		exit
+	}
+	for (i = 1; i <= nbuf; i++) print buf[i]
+}
+'
+
+parse_flat() {
+	awk -v mode="$2" "$FLAT_AWK" "$1"
+}
+
+# Report "E" records from parser output ($1) against path $2. Returns 1 if any.
+report_errors() {
+	re_bad=0
+	while IFS="$TAB" read -r re_tag re_line re_msg; do
+		[ "$re_tag" = "E" ] || continue
+		fail "$2:$re_line: $re_msg"
+		re_bad=1
+	done <<EOF
+$1
+EOF
+	return "$re_bad"
+}
+
+valid_date() {
+	awk -v d="$1" 'BEGIN {
+		if (d !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) exit 1
+		y = substr(d, 1, 4) + 0; m = substr(d, 6, 2) + 0; dd = substr(d, 9, 2) + 0
+		if (y < 1 || m < 1 || m > 12 || dd < 1) exit 1
+		split("31 28 31 30 31 30 31 31 30 31 30 31", len, " ")
+		max = len[m]
+		if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) max = 29
+		exit (dd > max)
+	}'
+}
+
+has_frontmatter() {
+	awk 'NR == 1 {
+		line = $0
+		if (substr(line, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) line = substr(line, 4)
+		sub(/\r$/, "", line)
+		found = (line == "---")
+		exit
+	}
+	END { exit !found }' "$1"
+}
+
+# ---------------------------------------------------------------------------
+# Acceptance criteria (plan.md) and the Verify table (verify.md).
+# Prints "E<TAB>path<TAB>line<TAB>message", "N<TAB>count" (defined ACs),
+# and, when a report is given, "P<TAB>1|0" (1 = table valid and all PASS).
+# ---------------------------------------------------------------------------
+AC_AWK='
+function err(f, n, msg) { printf "E\t%s\t%d\t%s\n", f, n, msg; vbad = (f == vrel) ? 1 : vbad }
+function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+function clean(s) {
+	if (FNR == 1 && substr(s, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) s = substr(s, 4)
+	sub(/\r$/, "", s)
+	return s
+}
+function cells(s,    n) {
+	s = trim(s)
+	sub(/^\|/, "", s); sub(/\|$/, "", s)
+	n = split(s, cell, "|")
+	for (k = 1; k <= n; k++) cell[k] = trim(cell[k])
+	return n
+}
+FNR == 1 { fileno++ }
+fileno == 1 {
+	line = clean($0)
+	if (line ~ /^##?[ \t]/) { in_ac = (line ~ /^## Acceptance criteria[ \t]*$/); next }
+	if (!in_ac || line !~ /^- AC-/) next
+	if (line !~ /^- AC-[1-9][0-9]*: [^[:space:]]/) { err(prel, FNR, "malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"); next }
+	id = line; sub(/^- /, "", id); sub(/:.*/, "", id)
+	if (id in defined) { err(prel, FNR, "duplicate acceptance criterion " id " (first on line " defined[id] ")"); next }
+	defined[id] = FNR; order[++nac] = id
+	next
+}
+fileno == 2 {
+	line = clean($0)
+	if (state == 0) {
+		if (line ~ /^[ \t]*\|/ && cells(line) == 4 && cell[1] == "AC ID" && cell[2] == "Method" && cell[3] == "Evidence" && cell[4] == "Result") {
+			state = 1; hline = FNR
+		}
+		next
+	}
+	if (state == 1) {
+		if (line !~ /^[ \t]*\|[-:| \t]+$/ || line !~ /-/) { err(vrel, FNR, "expected the table separator row after the header"); state = 3; next }
+		state = 2; next
+	}
+	if (state == 2) {
+		if (line !~ /^[ \t]*\|/) { state = 3 }
+		else {
+			n = cells(line)
+			if (n != 4) { err(vrel, FNR, "row must have exactly 4 cells (encode literal pipes as &#124;)"); next }
+			id = cell[1]
+			if (id !~ /^AC-[1-9][0-9]*$/) { err(vrel, FNR, "invalid AC ID \"" id "\""); next }
+			if (cell[2] == "") err(vrel, FNR, "blank Method for " id)
+			if (cell[3] == "") err(vrel, FNR, "blank Evidence for " id)
+			if (cell[4] == "FAIL") anyfail = 1
+			else if (cell[4] != "PASS") err(vrel, FNR, "Result for " id " must be PASS or FAIL, found \"" cell[4] "\"")
+			if (id in row) err(vrel, FNR, "duplicate row for " id " (first on line " row[id] ")")
+			else { row[id] = FNR; rows++ }
+			next
+		}
+	}
+	if (state == 3 && line ~ /^Overall verdict:/) verdict = 1
+}
+END {
+	printf "N\t%d\n", nac
+	if (!hasverify) exit
+	if (!hline) err(vrel, 1, "missing table with header | AC ID | Method | Evidence | Result |")
+	else {
+		if (!verdict) err(vrel, hline, "missing \"Overall verdict:\" line after the table")
+		for (i = 1; i <= nac; i++) if (!(order[i] in row)) err(vrel, hline, "missing row for " order[i])
+		for (id in row) if (!(id in defined)) err(vrel, row[id], id " is not defined in the plan")
+	}
+	printf "P\t%d\n", (hline && !vbad && !anyfail) ? 1 : 0
+}
+'
+
+# ---------------------------------------------------------------------------
+# Task state.
+# ---------------------------------------------------------------------------
+TASK_KEYS="schema id type status phase research_tool research_model plan_tool plan_model implement_tool implement_model verify_tool verify_model research_skipped_reason verify_skipped_reason approved_by approved_at base_branch task_branch pull_request updated"
+
+is_task_key() {
+	case " $TASK_KEYS " in
+		*" $1 "*) return 0 ;;
+	esac
+	return 1
+}
+
+# Load parser output ($1) into t_<key> variables; reports unknown keys ($2 = path).
+load_task_keys() {
+	lt_bad=0
+	for lt_k in $TASK_KEYS; do
+		eval "t_$lt_k=''; has_$lt_k=0"
+	done
+	while IFS="$TAB" read -r lt_tag lt_key lt_line lt_val; do
+		[ "$lt_tag" = "K" ] || continue
+		if is_task_key "$lt_key"; then
+			eval "t_$lt_key=\$lt_val; has_$lt_key=1"
+		else
+			fail "$2:$lt_line: unknown key \"$lt_key\""
+			lt_bad=1
+		fi
+	done <<EOF
+$1
+EOF
+	for lt_k in $TASK_KEYS; do
+		eval "lt_has=\$has_$lt_k"
+		if [ "$lt_has" -eq 0 ]; then
+			fail "$2: missing required key \"$lt_k\""
+			lt_bad=1
+		fi
+	done
+	return "$lt_bad"
+}
+
+phase_index() {
+	case "$1" in
+		research) echo 0 ;;
+		plan) echo 1 ;;
+		implement) echo 2 ;;
+		verify) echo 3 ;;
+		*) echo -1 ;;
+	esac
+}
+
+check_md_frontmatter() {
+	for cm_f in "$1"/*.md; do
+		[ -f "$cm_f" ] || continue
+		if has_frontmatter "$cm_f"; then
+			fail "$2/${cm_f##*/}: task Markdown must not have frontmatter (state lives in task.yaml)"
+		fi
+	done
+}
+
+check_template() {
+	ct_rel=docs/tasks/_template
+	for ct_f in task.yaml research.md plan.md log.md verify.md; do
+		[ -f "$1/$ct_f" ] || fail "missing required file: $ct_rel/$ct_f"
+	done
+	check_md_frontmatter "$1" "$ct_rel"
+	[ -f "$1/task.yaml" ] || return 0
+	ct_out=$(parse_flat "$1/task.yaml" task)
+	report_errors "$ct_out" "$ct_rel/task.yaml" || return 0
+	load_task_keys "$ct_out" "$ct_rel/task.yaml" || return 0
+	[ "$t_schema" = "1" ] || fail "$ct_rel/task.yaml: unsupported schema \"$t_schema\" (expected \"1\")"
+}
+
+check_task() {
+	ck_dir=$1
+	ck_name=${ck_dir##*/}
+	ck_rel=docs/tasks/$ck_name
+	ck_yaml=$ck_rel/task.yaml
+
+	check_md_frontmatter "$ck_dir" "$ck_rel"
+
+	if ! printf '%s\n' "$ck_name" | grep -Eq '^[0-9]{8}-[a-z0-9]+(-[a-z0-9]+)*$' ||
+		! valid_date "$(printf '%s\n' "$ck_name" | sed 's/^\(....\)\(..\)\(..\)-.*/\1-\2-\3/')"; then
+		fail "$ck_rel: task folder must be named YYYYMMDD-slug with a valid date and a lowercase hyphenated slug"
+	fi
+
+	if [ ! -f "$ck_dir/task.yaml" ]; then
+		fail "$ck_rel: missing task.yaml"
+		return 0
+	fi
+	ck_out=$(parse_flat "$ck_dir/task.yaml" task)
+	report_errors "$ck_out" "$ck_yaml" || return 0
+	load_task_keys "$ck_out" "$ck_yaml" || return 0
+
+	if [ "$t_schema" != "1" ]; then
+		fail "$ck_yaml: unsupported schema \"$t_schema\" (expected \"1\")"
+		return 0
+	fi
+
+	# Placeholders belong only in docs/tasks/_template/.
+	for ck_k in $TASK_KEYS; do
+		eval "ck_v=\$t_$ck_k"
+		case "$ck_v" in
+			*"<"*">"*) fail "$ck_yaml: \"$ck_k\" contains a placeholder (\"<...>\" segment) in \"$ck_v\"; placeholders are only allowed in docs/tasks/_template/" ;;
+		esac
+	done
+
+	[ "$t_id" = "$ck_name" ] || fail "$ck_yaml: id \"$t_id\" does not match folder \"$ck_name\""
+
+	case "$t_type" in
+		change|trivial|spike|epic) ;;
+		*) fail "$ck_yaml: invalid type \"$t_type\" (expected change, trivial, spike, or epic)" ;;
+	esac
+
+	ck_pair_ok=1
+	case "$t_status" in
+		draft|approved|verified) ;;
+		*) fail "$ck_yaml: invalid status \"$t_status\" (expected draft, approved, or verified)"; ck_pair_ok=0 ;;
+	esac
+	ck_cur=$(phase_index "$t_phase")
+	if [ "$ck_cur" -lt 0 ]; then
+		fail "$ck_yaml: invalid phase \"$t_phase\" (expected research, plan, implement, or verify)"
+		ck_pair_ok=0
+	fi
+	if [ "$ck_pair_ok" -eq 1 ]; then
+		case "$t_phase/$t_status" in
+			research/draft|plan/draft|implement/approved|verify/approved|verify/verified) ;;
+			*) fail "$ck_yaml: invalid phase/status pair \"$t_phase / $t_status\"" ;;
+		esac
+	fi
+
+	valid_date "$t_updated" || fail "$ck_yaml: updated \"$t_updated\" is not a valid YYYY-MM-DD date"
+	if [ -n "$t_approved_at" ] && ! valid_date "$t_approved_at"; then
+		fail "$ck_yaml: approved_at \"$t_approved_at\" is not a valid YYYY-MM-DD date"
+	fi
+
+	case "$t_status" in
+		approved|verified)
+			[ -n "$t_approved_by" ] || fail "$ck_yaml: approved_by is required once approved"
+			[ -n "$t_approved_at" ] || fail "$ck_yaml: approved_at is required once approved"
+			[ -n "$t_pull_request" ] || fail "$ck_yaml: pull_request is required once approved"
+			;;
+		draft)
+			if [ -n "$t_approved_by" ] || [ -n "$t_approved_at" ]; then
+				fail "$ck_yaml: approved_by and approved_at must be blank while draft"
+			fi
+			;;
+	esac
+
+	if [ -n "$t_approved_by" ] &&
+		! printf '%s\n' "$t_approved_by" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]* \([^()]*[^() ][^()]*\)$'; then
+		fail "$ck_yaml: approved_by \"$t_approved_by\" must be \"<user> (<where approved>)\", where <user> is the approver's code-host handle, e.g. \"jane.doe_2 (chat)\""
+	fi
+
+	[ -n "$t_base_branch" ] || fail "$ck_yaml: base_branch is required"
+	[ -n "$t_task_branch" ] || fail "$ck_yaml: task_branch is required"
+
+	# Skips: only the trivial profile may skip research or Verify.
+	ck_rskip=0
+	ck_vskip=0
+	if [ -n "$t_research_skipped_reason" ]; then
+		ck_rskip=1
+		[ "$t_type" = "trivial" ] || fail "$ck_yaml: research_skipped_reason is only allowed for type \"trivial\""
+		[ "$t_phase" != "research" ] || fail "$ck_yaml: research cannot be skipped during the research phase"
+	fi
+	if [ -n "$t_verify_skipped_reason" ]; then
+		ck_vskip=1
+		[ "$t_type" = "trivial" ] || fail "$ck_yaml: verify_skipped_reason is only allowed for type \"trivial\""
+	fi
+
+	# Phase attribution: required for finished phases, blank for later or skipped ones.
+	if [ "$ck_cur" -ge 0 ]; then
+		for ck_p in research plan implement verify; do
+			ck_i=$(phase_index "$ck_p")
+			eval "ck_tool=\$t_${ck_p}_tool; ck_model=\$t_${ck_p}_model"
+			ck_skip=0
+			{ [ "$ck_p" = research ] && [ "$ck_rskip" -eq 1 ]; } && ck_skip=1
+			{ [ "$ck_p" = verify ] && [ "$ck_vskip" -eq 1 ]; } && ck_skip=1
+			if [ "$ck_skip" -eq 1 ] || [ "$ck_i" -gt "$ck_cur" ]; then
+				if [ -n "$ck_tool" ] || [ -n "$ck_model" ]; then
+					fail "$ck_yaml: ${ck_p}_tool and ${ck_p}_model must be blank for a phase that has not run or was skipped"
+				fi
+			elif [ "$ck_i" -lt "$ck_cur" ] || [ "$t_status" = verified ]; then
+				if [ -z "$ck_tool" ] || [ -z "$ck_model" ]; then
+					fail "$ck_yaml: ${ck_p}_tool and ${ck_p}_model are required for a completed phase (use \"unknown\" or \"unspecified\" if needed)"
+				fi
+			fi
+		done
+	fi
+
+	# Required documents.
+	if [ "$ck_rskip" -eq 0 ] && [ ! -f "$ck_dir/research.md" ]; then
+		fail "$ck_rel: missing research.md"
+	fi
+	if [ "$ck_cur" -ge 1 ] && [ ! -f "$ck_dir/plan.md" ]; then
+		fail "$ck_rel: missing plan.md (required from the plan phase on)"
+	fi
+	if [ "$ck_cur" -ge 2 ] && [ ! -f "$ck_dir/log.md" ]; then
+		fail "$ck_rel: missing log.md (required from the implement phase on)"
+	fi
+	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ] && ! grep -Eq '^Research: skipped - [^[:space:]]' "$ck_dir/plan.md"; then
+		fail "$ck_rel/plan.md: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
+	fi
+
+	ck_report=""
+	if [ -f "$ck_dir/verify.md" ]; then
+		ck_report=$ck_dir/verify.md
+		[ "$ck_vskip" -eq 0 ] || fail "$ck_rel: verify_skipped_reason cannot coexist with an active verify.md"
+		[ "$t_phase" = verify ] || fail "$ck_rel: verify.md is only allowed in the verify phase"
+		if [ ! -f "$ck_dir/plan.md" ]; then
+			fail "$ck_rel: verify.md has no matching plan.md"
+			ck_report=""
+		fi
+	elif [ "$t_phase" = verify ] && [ "$ck_vskip" -eq 0 ]; then
+		fail "$ck_rel: missing verify.md (required in the verify phase unless validly skipped)"
+	fi
+
+	ck_acs=0
+	ck_pass=0
+	if [ -f "$ck_dir/plan.md" ]; then
+		ck_hasv=0
+		[ -z "$ck_report" ] || ck_hasv=1
+		ck_res=$(awk -v prel="$ck_rel/plan.md" -v hasverify="$ck_hasv" -v vrel="$ck_rel/verify.md" \
+			"$AC_AWK" "$ck_dir/plan.md" ${ck_report:+"$ck_report"})
+		while IFS="$TAB" read -r ck_tag ck_a ck_b ck_c; do
+			case "$ck_tag" in
+				E) fail "$ck_a:$ck_b: $ck_c" ;;
+				N) ck_acs=$ck_a ;;
+				P) ck_pass=$ck_a ;;
+			esac
+		done <<EOF
+$ck_res
+EOF
+		if [ "$t_status" != draft ] && [ "$ck_acs" -eq 0 ]; then
+			fail "$ck_rel/plan.md: an approved plan needs at least one \"- AC-N: ...\" line under \"## Acceptance criteria\""
+		fi
+	fi
+
+	if [ "$t_status" = verified ] && [ "$ck_vskip" -eq 0 ] && [ "$ck_pass" -ne 1 ]; then
+		fail "$ck_yaml: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# Skills.
+# ---------------------------------------------------------------------------
+check_skill() {
+	cs_dir=$1
+	cs_name=${cs_dir##*/}
+	cs_rel=.agents/skills/$cs_name/SKILL.md
+	if [ ! -f "$cs_dir/SKILL.md" ]; then
+		fail "missing required file: $cs_rel"
+		return 0
+	fi
+	cs_out=$(parse_flat "$cs_dir/SKILL.md" skill)
+	report_errors "$cs_out" "$cs_rel" || return 0
+	cs_has_name=0
+	cs_has_desc=0
+	while IFS="$TAB" read -r cs_tag cs_key cs_line cs_val; do
+		[ "$cs_tag" = "K" ] || continue
+		case "$cs_key" in
+			name)
+				cs_has_name=1
+				if [ "$cs_val" != "$cs_name" ]; then
+					fail "$cs_rel:$cs_line: name \"$cs_val\" does not match directory \"$cs_name\""
+				fi
+				;;
+			description)
+				cs_has_desc=1
+				[ -n "$cs_val" ] || fail "$cs_rel:$cs_line: description must not be empty"
+				;;
+		esac
+	done <<EOF
+$cs_out
+EOF
+	[ "$cs_has_name" -eq 1 ] || fail "$cs_rel: missing frontmatter key \"name\""
+	[ "$cs_has_desc" -eq 1 ] || fail "$cs_rel: missing frontmatter key \"description\""
+}
+
+# ---------------------------------------------------------------------------
+# Main.
+# ---------------------------------------------------------------------------
+for req in \
+	AGENTS.md \
+	README.md \
+	scripts/check.sh \
+	scripts/rpi-check.sh \
+	.agents/rpi/WORKFLOW.md
+do
+	[ -f "$ROOT/$req" ] || fail "missing required file: $req"
+done
+
+for sk in rpi-research rpi-plan rpi-implement rpi-verify; do
+	[ -f "$ROOT/.agents/skills/$sk/SKILL.md" ] || fail "missing required file: .agents/skills/$sk/SKILL.md"
+done
+for sk_dir in "$ROOT"/.agents/skills/*; do
+	[ -d "$sk_dir" ] || continue
+	[ -f "$sk_dir/SKILL.md" ] || continue
+	check_skill "$sk_dir"
+done
+
+if [ -d "$ROOT/docs/tasks/_template" ]; then
+	check_template "$ROOT/docs/tasks/_template"
+else
+	fail "missing directory: docs/tasks/_template"
+fi
+
+for task_dir in "$ROOT"/docs/tasks/*; do
+	[ -d "$task_dir" ] || continue
+	[ "${task_dir##*/}" = "_template" ] && continue
+	check_task "$task_dir"
+done
+
+if [ "$FAIL" -ne 0 ]; then
+	printf 'rpi-check: FAIL\n' >&2
+	exit 1
+fi
+printf 'rpi-check: OK\n'

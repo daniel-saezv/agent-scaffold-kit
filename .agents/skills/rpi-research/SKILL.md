@@ -1,30 +1,35 @@
 ---
-name: rpi-research
-description: Run the read-only research phase of the RPI workflow and record findings in docs/tasks/<NNNN-slug>/research.md. Use when starting a task or investigating existing code, docs, and open questions before planning.
+name: "rpi-research"
+description: "Run the read-only Research phase of the RPI workflow: create or resume docs/tasks/<id>/, record findings and overlapping work in research.md, then commit and push the task branch. Use when starting a task or investigating code, docs, and open questions before planning."
 ---
 
 # RPI Research
 
 ## Inputs
 
-- Task goal or question for `<NNNN-slug>`.
-- `AGENTS.md` and existing repository files and documentation.
+- The task goal or question from the human.
+- `.agents/rpi/WORKFLOW.md` (rules for IDs, `task.yaml`, lifecycle, preflight, and closeout) and `AGENTS.md`.
+- The repository, its base branch, and its open pull requests.
 
 ## Steps
 
-1. Explore the repository read-only; do not edit source code or configuration.
-2. Answer the task question and gather concrete evidence using file paths and line references where helpful.
-3. Write findings to `docs/tasks/<NNNN-slug>/research.md` with the required six-key frontmatter, starting at `status: draft`.
-4. List open questions, unknowns, and assumptions that must be resolved before implementation.
-5. Set `status: done` in `research.md` and run `sh scripts/check.sh`.
+1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`.
+2. For a new task, follow the "Starting a new task and IDs" section of the workflow: resolve the base branch from the remote, copy `docs/tasks/_template/` to `docs/tasks/<id>/`, create the task branch, and fill `task.yaml` with `phase: "research"`, `status: "draft"`, the base and task branches, and `research_tool` / `research_model`. For an existing task, check out its `task_branch` and confirm it matches its remote.
+3. Check ownership: if the question touches framework-owned paths (the "Framework changes and ownership" section of the workflow), confirm this is a dedicated workflow task. If it is not, record the framework change as a separate task in `## Open questions` instead of planning it here.
+4. Explore read-only. Write only inside `docs/tasks/<id>/`; do not edit source code, configuration, or framework files.
+5. Answer the question in `## Findings`, citing file paths (and lines where useful) for every factual finding.
+6. Check overlapping work: list open pull requests and other open task folders (on the base branch and on pushed task branches) that touch the paths this task is likely to change. Under `## Overlapping work`, list each overlap with its paths, or write `none` when the check ran and found nothing, or `unavailable` with the reason when it could not run (for example, no access to pull requests). Never write `none` for a check that did not run.
+7. List unknowns, assumptions, and decisions for the human under `## Open questions`.
+8. Close out as in the "Preflight and closeout" section of the workflow: run `sh scripts/check.sh`, commit only the task folder, push only the task branch, and report the commit hash, the push outcome, and the overlap result.
 
 ## Output
 
-- `docs/tasks/<NNNN-slug>/research.md` containing valid frontmatter (`status`, `task`, `phase: research`, `tool`, `model`, `updated`) and populated `Question`, `Findings`, and `Open questions` sections.
+- `docs/tasks/<id>/task.yaml` at `research` / `draft` with research attribution.
+- `docs/tasks/<id>/research.md` (prose only) with `## Question`, `## Findings`, `## Overlapping work`, and `## Open questions`.
 
 ## Exit criteria
 
-- Every factual finding cites relevant file paths.
-- Open questions are explicitly listed.
-- No code files were modified.
-- `research.md` has `status: done` and `sh scripts/check.sh` exits 0.
+- Every factual finding cites file paths.
+- `## Overlapping work` says `none`, `unavailable` with a reason, or lists each overlap.
+- No files outside `docs/tasks/<id>/` changed.
+- `sh scripts/check.sh` exits 0, and the commit is pushed to the task branch.
