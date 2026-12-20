@@ -21,6 +21,14 @@ Overall verdict: FAIL
 
 Route: implement / approved. Restore the omitted syntax/schema details and workflow safeguards without weakening the approved plan, and correct the checker reference's nonexistent section. Rerun Verify after the fixes.
 
+### 2026-12-20 — Defect-loop fix
+
+- Scope: work items 1 and 2, AC-1 and AC-3. The preceding verification reached `FAIL` on both criteria and returned this task to Implement.
+- Preflight and sync: clean worktree at the remote task head (`155e772`), with current `main` (`7890dd3`) already included and PR #12 in draft. The approved plan matched its original committed content.
+- Restored the flat syntax and schema and the full lifecycle, approval, defect-loop, closeout, non-interactive, and framework ownership rules from `main`. Kept the detailed checker specification on demand and corrected the checker header to refer to its actual path.
+- Check results: `sh scripts/check.sh` passed. A comparison with `main` confirmed that the detailed checker section is the only section replaced and that checker execution differs only by the required scaffold path. The workflow is 144 lines and the longest RPI skill is 70 lines. Fresh install and upgrade suites passed 14 and 18 cases.
+- Implemented by: Codex / unspecified
+
 ### 2026-12-20 — Implementation approval
 
 - Approval: "I Approve docs/tasks/20261220-checker-context-budget/plan.md"

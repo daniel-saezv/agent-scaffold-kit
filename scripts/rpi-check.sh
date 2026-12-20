@@ -6,9 +6,9 @@
 #   ROOT defaults to the parent of this script's directory.
 #
 # Exit 0 when every check passes, 1 otherwise. Diagnostics go to stderr as
-# "FAIL: [<rule ID>] <diagnostic>", where the rule ID is listed in CHECKER.md
-# section 3 and the diagnostic is usually "<path>[:<line>]: <message>" (a few
-# scaffold diagnostics name the path last); every check runs before exiting.
+# "FAIL: [<rule ID>] <diagnostic>". See .agents/rpi/CHECKER.md for rule IDs.
+# The diagnostic is usually "<path>[:<line>]: <message>" (a few scaffold
+# diagnostics name the path last). Every check runs before exiting.
 
 set -eu
 
