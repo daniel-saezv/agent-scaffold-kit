@@ -124,6 +124,13 @@
   - Research impact: `no research impact`.
   - Changes: removed retired `AC-15` and added `AC-19` in `## Acceptance criteria`; recorded the retirement/reason for `AC-15`, addition of `AC-19`, and removal of `resurrected 0001-bootstrap or 0002-review-frontmatter` from the `ID and legacy` matrix row (covered by generic sequential IDs) under `## Amendments`; redid `#### Self-review` with a full pairwise consistency check across all 17 active ACs. Remains at `plan` / `draft`; no code or framework files changed.
   - Self-review counts: 8 work items, 27 distinct repository files, 17 active ACs (19 IDs assigned; `AC-3` and `AC-15` retired, `AC-17`, `AC-18`, and `AC-19` added).
+- Plan round — extend pending draft amendment for amendment precedence across WORKFLOW.md, rpi-plan, and rpi-verify (2026-12-20, `antigravity` / `unspecified`):
+  - Trigger: extend the pending `AC-18` framework change so `.agents/rpi/WORKFLOW.md`, `.agents/skills/rpi-plan/SKILL.md`, and `.agents/skills/rpi-verify/SKILL.md` also state that where `## Amendments` changes any other part of the approved body (for example a test matrix or a work item), the amendment takes precedence and Implement and Verify read the plan with its amendments applied.
+  - Preflight, overlap, and ownership: clean working tree on `task/0003-workflow-rules` at `f9933fd`; overlapping work `none`; no new paths added (all 3 target framework docs are already planned in this dedicated workflow task).
+  - Research impact: `no research impact`.
+  - Changes: updated draft `AC-18` in `## Acceptance criteria` and revised the pending `2026-12-20` subsection under `## Amendments` (including `.agents/skills/rpi-verify/SKILL.md` in the framework procedure delta and affected files) and redid `#### Self-review`. Remains at `plan` / `draft`; no code or framework files changed.
+  - Self-review counts: 8 work items, 27 distinct repository files, 17 active ACs (19 IDs assigned; `AC-3` and `AC-15` retired, `AC-17`, `AC-18`, and `AC-19` added).
+
 
 
 
