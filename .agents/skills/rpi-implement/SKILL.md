@@ -13,17 +13,17 @@ description: "Run the Implement phase of the RPI workflow from an explicitly app
 
 ## Steps
 
-1. Run the preflight in `.agents/rpi/WORKFLOW.md` section 8, check out the task branch, and confirm it matches its remote.
-2. Check the approval gate (section 6 of the workflow):
+1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and confirm it matches its remote.
+2. Check the approval gate (the "Approval gate" section of the workflow):
    - If `task.yaml` is at `plan` / `draft` and the human approved `docs/tasks/<id>/plan.md` by name in this session, set `phase: "implement"`, `status: "approved"`, `approved_by`, and `approved_at`, and quote the approval message in `log.md`.
    - If `task.yaml` is already at `implement` / `approved`, confirm that `plan.md` has no content edits since the approval (check its git history). An edit means returning to the plan through the scope-change procedure in `.agents/skills/rpi-plan/SKILL.md`.
    - Otherwise, stop without changing files.
 3. Sync with the base branch: fetch `base_branch` from the remote. If it moved past the task branch, list the files it changed since the merge base. If any of them is planned in `plan.md`, stop and apply the scope-change procedure in `.agents/skills/rpi-plan/SKILL.md`. Otherwise, merge the base branch into the task branch (never rebase or force-push it) and run the check.
-4. Check ownership: change only the files the plan names for the work items in scope, and framework-owned paths (section 10 of the workflow) only when the plan is a dedicated workflow task. If an unplanned file must change, or the plan is wrong or incomplete, stop and apply the scope-change procedure.
+4. Check ownership: change only the files the plan names for the work items in scope, and framework-owned paths (the "Framework changes and ownership" section of the workflow) only when the plan is a dedicated workflow task. If an unplanned file must change, or the plan is wrong or incomplete, stop and apply the scope-change procedure.
 5. Implement the work items in scope in dependency order. If the plan or the human limits the session (for example, one work item per session), implement only that.
 6. Record `implement_tool` / `implement_model` for this session (`unknown` or `unspecified` when not available).
 7. Add a `log.md` entry for each work item: the work item and its AC IDs, the tool and model, the preflight and sync results, the actions, every deviation with its reason, and the check results. If a defect is found in earlier work of this phase while the plan is still correct, fix it, and log it as a defect loop entry.
-8. Close out as in section 8 of the workflow: run `sh scripts/check.sh`, commit only the changes owned by this work item, and push the task branch to the existing draft pull request. Do not open another pull request and do not mark it ready.
+8. Close out as in the "Preflight and closeout" section of the workflow: run `sh scripts/check.sh`, commit only the changes owned by this work item, and push the task branch to the existing draft pull request. Do not open another pull request and do not mark it ready.
 9. Report the commit hash and push outcome. Stay at `implement` / `approved`. When every work item is done, report that the task is ready for Verify, preferably in another session.
 
 ## Output

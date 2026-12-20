@@ -13,7 +13,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
 
 ## Steps
 
-1. Run the preflight in `.agents/rpi/WORKFLOW.md` section 8, check out the task branch, and confirm it matches its remote.
+1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and confirm it matches its remote.
 2. Check the research gate. Use `research.md` as the basis of the plan. If research was skipped (`trivial` only), put the line `Research: skipped - <reason>` in `plan.md`.
 3. Set `task.yaml` to `phase: "plan"` and `status: "draft"`, and record `plan_tool` / `plan_model`. Target a branch other than the resolved base only if the human named it in the chat, and record it in `plan.md`.
 4. Write `plan.md` from the template:
@@ -22,7 +22,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
    - `## Work items`: in dependency order, each with its files and the AC IDs it satisfies.
    - `## Acceptance criteria`: one `- AC-N: <criterion>` line per objectively checkable criterion.
    - `## Risks and out of scope`.
-5. Check ownership: if a planned path is framework-owned (section 10 of the workflow), confirm this is a dedicated workflow task. If it is not, take the path out of the plan and propose a separate task.
+5. Check ownership: if a planned path is framework-owned (the "Framework changes and ownership" section of the workflow), confirm this is a dedicated workflow task. If it is not, take the path out of the plan and propose a separate task.
 6. Self-review the plan (see `## Self-review` below) and record the result under `## Self-review` in `plan.md`.
 7. Log the round: add an entry to `log.md` (copy it from the template if it does not exist yet) naming the round, what changed, and the self-review counts.
 8. Publish and wait:
@@ -48,7 +48,7 @@ Use this procedure when findings change, the plan turns out wrong or incomplete,
 2. Research impact: if the findings change, append a dated `## Addendum (YYYY-MM-DD): <topic>` section to `research.md` without rewriting earlier findings. Otherwise, write `no research impact` in this round's log entry.
 3. Edit the plan:
    - **Before approval** (`plan` / `draft`, never approved): rewrite the affected work items, criteria, and sections in place.
-   - **After approval:** first do the steps that come before any backward transition in section 7 of the workflow (pull request back to draft, verification state invalidated). Then set `task.yaml` to `plan` / `draft` and clear `approved_by`, `approved_at`, and the implement and verify attribution. Leave the approved body unchanged and record only the delta in a dated subsection under `## Amendments`: what changes, which work items and files are affected, and which criteria are added or retired. New criteria take new AC IDs; never reuse an ID.
+   - **After approval:** first do the steps that come before any backward transition in the "Backward transitions and defect loop" section of the workflow (pull request back to draft, verification state invalidated). Then set `task.yaml` to `plan` / `draft` and clear `approved_by`, `approved_at`, and the implement and verify attribution. Leave the approved body unchanged and record only the delta in a dated subsection under `## Amendments`: what changes, which work items and files are affected, and which criteria are added or retired. New criteria take new AC IDs; never reuse an ID.
 4. Redo the self-review, covering the amendment.
 5. Log the round in `log.md`: the trigger, the research impact (or `no research impact`), and what changed.
 6. Publish as in step 8: check, commit, push to the same draft pull request, report, then wait for fresh named approval.

@@ -13,14 +13,14 @@ description: "Run the read-only Research phase of the RPI workflow: create or re
 
 ## Steps
 
-1. Run the preflight in `.agents/rpi/WORKFLOW.md` section 8.
-2. For a new task, follow section 2 of the workflow: resolve the base branch from the remote, copy `docs/tasks/_template/` to `docs/tasks/<id>/`, create the task branch, and fill `task.yaml` with `phase: "research"`, `status: "draft"`, the base and task branches, and `research_tool` / `research_model`. For an existing task, check out its `task_branch` and confirm it matches its remote.
-3. Check ownership: if the question touches framework-owned paths (section 10 of the workflow), confirm this is a dedicated workflow task. If it is not, record the framework change as a separate task in `## Open questions` instead of planning it here.
+1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`.
+2. For a new task, follow the "Starting a new task and IDs" section of the workflow: resolve the base branch from the remote, copy `docs/tasks/_template/` to `docs/tasks/<id>/`, create the task branch, and fill `task.yaml` with `phase: "research"`, `status: "draft"`, the base and task branches, and `research_tool` / `research_model`. For an existing task, check out its `task_branch` and confirm it matches its remote.
+3. Check ownership: if the question touches framework-owned paths (the "Framework changes and ownership" section of the workflow), confirm this is a dedicated workflow task. If it is not, record the framework change as a separate task in `## Open questions` instead of planning it here.
 4. Explore read-only. Write only inside `docs/tasks/<id>/`; do not edit source code, configuration, or framework files.
 5. Answer the question in `## Findings`, citing file paths (and lines where useful) for every factual finding.
 6. Check overlapping work: list open pull requests and other open task folders (on the base branch and on pushed task branches) that touch the paths this task is likely to change. Under `## Overlapping work`, list each overlap with its paths, or write `none` when the check ran and found nothing, or `unavailable` with the reason when it could not run (for example, no access to pull requests). Never write `none` for a check that did not run.
 7. List unknowns, assumptions, and decisions for the human under `## Open questions`.
-8. Close out as in section 8 of the workflow: run `sh scripts/check.sh`, commit only the task folder, push only the task branch, and report the commit hash, the push outcome, and the overlap result.
+8. Close out as in the "Preflight and closeout" section of the workflow: run `sh scripts/check.sh`, commit only the task folder, push only the task branch, and report the commit hash, the push outcome, and the overlap result.
 
 ## Output
 
