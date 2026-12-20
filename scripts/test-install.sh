@@ -18,6 +18,15 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Isolate git from the caller's configuration: fixtures must not read or write
+# the real global or system git config, whatever the environment sets.
+unset GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
+mkdir -p "$suite/isolated-home"
+HOME=$suite/isolated-home
+XDG_CONFIG_HOME=$suite/isolated-home/xdg
+GIT_CONFIG_NOSYSTEM=1
+export HOME XDG_CONFIG_HOME GIT_CONFIG_NOSYSTEM
+
 failures=0
 cases=0
 

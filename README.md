@@ -50,7 +50,7 @@ The skill lives only in the kit and is not installed into adopting repositories.
 Check out the rpi-kit version you want to pin, then run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh /path/to/your-repo 0.2.0
+sh scripts/upgrade.sh /path/to/your-repo 0.3.0
 ```
 
 The version argument must equal the checkout's `.agents/rpi/VERSION`. The upgrade replaces only the framework-owned paths in `.agents/rpi/export-paths.txt` (files the new version no longer ships inside those paths are removed) and records the installed version in `.agents/rpi/VERSION`. `AGENTS.md`, `README.md`, `scripts/check.sh`, real `docs/tasks/<id>/` folders, seeds, and git config are never touched.
