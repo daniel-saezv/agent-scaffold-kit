@@ -181,4 +181,52 @@ What is the current behaviour of each requested adjustment (sections A–E, item
 8. **Impact on `0003-workflow-rules/` itself**:
    - Once the new format is approved and implemented, `0003-workflow-rules/` itself will be migrated to `task.yaml` + frontmatter-free `.md` files as part of implementing the plan.
 
+## Addendum (2026-12-20): Verify phase (Research → Plan → Implement → Verify)
+
+### Impact on existing work items
+
+1. **Workflow phases & `AGENTS.md`**:
+   - The workflow becomes four phases: **Research → Plan → Implement → Verify**.
+   - `AGENTS.md` gets one concise line describing the Verify phase (independent check of every AC with evidence, never fixing code) and pointing to `.agents/skills/rpi-verify/SKILL.md`, keeping `AGENTS.md <= 80` lines.
+
+2. **`task.yaml` schema `"1"` (18 → 21 keys)**:
+   - Add `"verify"` to the allowed `phase` values: `{"research", "plan", "implement", "verify"}`.
+   - Add three double-quoted keys: `verify_tool`, `verify_model`, `verify_skipped_reason` (`""` unless skipped).
+   - Skipping verify is allowed only when `type` is `"trivial"` and `verify_skipped_reason` is non-empty.
+
+3. **New skill `.agents/skills/rpi-verify/SKILL.md`**:
+   - No verify skill currently exists under `.agents/skills/`.
+   - Full procedure lives in `.agents/skills/rpi-verify/SKILL.md` with flat-subset double-quoted frontmatter (`name: "rpi-verify"`, `description: "..."`) and `Inputs`, `Steps`, `Output`, `Exit criteria` sections:
+     - Inputs: approved `plan.md`, `task.yaml`, and task branch diff/changes (`log.md` is explicitly *not* evidence).
+     - Independence: preferably a different session, ideally a different tool or model provider; record `verify_tool`/`verify_model` in `task.yaml`. If the same session or model implemented the task, state that explicitly in `verify.md`.
+     - Output: `docs/tasks/<NNNN-slug>/verify.md` (prose-only, no frontmatter) with one table row per AC (`AC ID | Method | Evidence | Result` where Result is `PASS` or `FAIL`) plus an overall verdict.
+     - Never fixes code: any `FAIL` triggers the defect loop (code doesn't meet plan → back to implement; plan wrong/incomplete → plan back to `draft` + `## Amendments` + stop for approval).
+     - Adds the AC table to the PR description and marks the PR ready for review only when every AC passes.
+
+4. **Templates (`docs/tasks/_template/`)**:
+   - Add `docs/tasks/_template/verify.md` (no frontmatter) containing the AC verification table skeleton and verdict section.
+   - Add `verify_tool`, `verify_model`, and `verify_skipped_reason` placeholders to `docs/tasks/_template/task.yaml`.
+
+5. **Delivery / PR flow & status mapping**:
+   - When `implement` finishes and `check.sh` passes, push `task/<NNNN-slug>` and open the PR as a **draft** (not ready for review; if the platform lacks draft PRs, mark it clearly in the title), record `pull_request` in `task.yaml`, and set `phase: "verify"` (keeping `status: "approved"`).
+   - Once `verify.md` records `PASS` for every AC (or `type: "trivial"` with `verify_skipped_reason`), Verify adds the AC table to the PR description, marks the PR ready for review, and sets `status: "in_review"`.
+   - `status: "done"` is allowed only when verify has passed (or was validly skipped for `trivial`) and the PR is merged after review/QA (final commit right before merge).
+
+6. **`scripts/check.sh` checks for Verify**:
+   - Required files list adds `.agents/skills/rpi-verify/SKILL.md` and `docs/tasks/_template/verify.md`.
+   - Flat-subset parser and `task.yaml` schema check add `verify_tool`, `verify_model`, `verify_skipped_reason`, and allow `phase: "verify"`.
+   - New coherence rules (outside `_template/`):
+     - Once a task is past `implement` (`phase: "verify"`, or `status: "in_review"` / `"done"`), `verify.md` must exist unless `type: "trivial"` and `verify_skipped_reason` is non-empty (exempt pre-0003 migrated tasks).
+     - If `verify_skipped_reason` is non-empty and `type` is not `"trivial"`, fail.
+     - If `verify.md` exists, `plan.md` must also exist (a `verify.md` with no matching `plan.md` fails).
+     - Every AC ID defined in `plan.md` (e.g. `AC-1`, `AC-2`, …) must appear in `verify.md`.
+     - Any `FAIL` result row in `verify.md` blocks `status: "done"` (and `status: "in_review"`).
+   - Task `.md` frontmatter rejection covers `verify.md` as well.
+
+7. **Migration of `0001-bootstrap` and `0002-review-frontmatter`**:
+   - Neither task has a `verify.md` or recorded verification run. Do NOT fabricate `verify.md` files or invent verification results.
+   - Populate `verify_tool: ""`, `verify_model: ""`, `verify_skipped_reason: ""` in both `task.yaml` files.
+   - Keep `phase: "implement"` (or note pre-0003 tasks predate the verify phase) and scope the pre-0003 migrated-task exception strictly to `approved_by: "unrecorded (pre-0003)"` so missing `verify.md` does not fail for `0001` or `0002`. Any new task must have `verify.md` (or valid `trivial` skip).
+
+
 
