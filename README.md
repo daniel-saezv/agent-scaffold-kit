@@ -12,7 +12,7 @@ Copy `docs/tasks/_template/` to `docs/tasks/NNNN-slug/` using the next 4-digit n
 
 > Read AGENTS.md and run the research phase for task NNNN-slug.
 
-Review the resulting `plan.md` and set `status: approved` before running the implement phase.
+After research, run the plan phase. Review the resulting `plan.md` and set `status: approved` before running the implement phase.
 
 ## Verify
 

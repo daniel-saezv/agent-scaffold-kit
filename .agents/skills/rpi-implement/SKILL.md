@@ -1,6 +1,6 @@
 ---
 name: rpi-implement
-description: Run the implementation phase of the RPI workflow from an approved docs/tasks/<NNNN-slug>/plan.md, logging actions and deviations in log.md and verifying with scripts/check.sh. Use only after a human sets plan.md to status: approved.
+description: "Run the implementation phase of the RPI workflow from an approved docs/tasks/<NNNN-slug>/plan.md, logging actions and deviations in log.md and verifying with scripts/check.sh. Use only after a human sets plan.md to status: approved."
 ---
 
 # RPI Implement
