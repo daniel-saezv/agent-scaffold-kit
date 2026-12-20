@@ -51,7 +51,7 @@ Unknown schema versions and unknown keys are rejected. A task with an unsupporte
 
 The checker enforces exactly the rules in this section, offline. It does not check branch names, PR readiness, merges, or the truth of evidence.
 
-Each enforced rule has a stable ID: `RPI-` followed by uppercase letters and digits in hyphen-separated words. Every bullet below that starts with an ID is one rule, and every diagnostic names the rule it enforces: `FAIL: [<ID>] <path>[:<line>]: <message>`. An ID is never renamed or reused. When a rule is removed, its ID moves to the retired list below and stays there. `scripts/test-rpi-check.sh` fails unless every ID in `scripts/rpi-check.sh` is listed here, every ID listed here is used by the checker, and every rule has at least one failing case and one passing case. Notes (bullets without an ID) explain the rules but are not checked on their own.
+Each enforced rule has a stable ID: `RPI-` followed by uppercase letters and digits in hyphen-separated words. Every bullet below that starts with an ID is one rule, and every diagnostic names the rule it enforces: `FAIL: [<ID>] <diagnostic>`. The diagnostic is usually `<path>[:<line>]: <message>`; a few scaffold diagnostics name the path last, such as `missing required file: <path>`. An ID is never renamed or reused. When a rule is removed, its ID moves to the retired list below and stays there. `scripts/test-rpi-check.sh` fails unless every ID in `scripts/rpi-check.sh` is listed here, every ID listed here is used by the checker, and every rule has at least one failing case and one passing case. Notes (bullets without an ID) explain the rules but are not checked on their own.
 
 Retired rule IDs: none.
 

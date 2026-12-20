@@ -107,3 +107,22 @@ Overall verdict: FAIL
   - added a dated amendment overriding the Goal's diagnostic-format bullet and work items 1 and 2.
 - Self-review (amendment): Amendment PASS; Coverage PASS; Consistency PASS (21 pairs of 7 current ACs, no conflicts); Size 4 work items / 4 files / 7 ACs, PASS.
 - Check results: `sh scripts/check.sh` exits 0.
+
+### 2026-12-20 (approval of amendment)
+
+- Approval: the human replied "Approve amended plan.md" in chat, answering the question "Do you approve the amended `docs/tasks/20261220-rule-ids-test-coverage/plan.md`, or would you rather reword the five messages?". Recorded as `approved_by: "daniel-saezv (chat)"`, `approved_at: "2026-12-20"`.
+- Sync: `origin/main` is still `9c7dceb`; no merge needed. `plan.md` is unchanged since the amendment commit `f788ec4`.
+
+### 2026-12-20 (work items 1 and 2, amended)
+
+- Work item: 1 (AC-8), 2 (AC-9), per the 2026-12-20 amendment
+- Implemented by: claude-code / claude-opus-5-5
+- Preflight: working tree clean; the branch matches its remote.
+- Actions:
+  - `.agents/rpi/WORKFLOW.md` section 3 now states the format as `FAIL: [<ID>] <diagnostic>`. The diagnostic is usually `<path>[:<line>]: <message>`, and a few scaffold diagnostics name the path last.
+  - The `scripts/rpi-check.sh` header comment says the same, without a literal ID.
+  - No diagnostic text changed.
+- Deviations: none.
+- Check results: `sh` and `dash` runs of `scripts/check.sh`, `scripts/test-rpi-check.sh` (202 cases, 40 rules covered, 14 hook runs), `scripts/test-install.sh`, and `scripts/test-upgrade.sh` all exit 0.
+
+Task is ready for Verify, preferably in another session.

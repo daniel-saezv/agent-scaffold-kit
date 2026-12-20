@@ -6,8 +6,9 @@
 #   ROOT defaults to the parent of this script's directory.
 #
 # Exit 0 when every check passes, 1 otherwise. Diagnostics go to stderr as
-# "FAIL: [<rule ID>] <path>[:<line>]: <message>", where the rule ID is listed
-# in WORKFLOW.md section 3; every check runs before exiting.
+# "FAIL: [<rule ID>] <diagnostic>", where the rule ID is listed in WORKFLOW.md
+# section 3 and the diagnostic is usually "<path>[:<line>]: <message>" (a few
+# scaffold diagnostics name the path last); every check runs before exiting.
 
 set -eu
 
