@@ -193,5 +193,5 @@ When running non-interactively without an approved plan, write `docs/tasks/<id>/
 Modify framework-owned files only in a dedicated workflow task, never incidentally inside feature work.
 
 - **Framework-owned (replaced on upgrade):** `.agents/rpi/`, `.agents/skills/rpi-*`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
-- **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
-- `README.md` is an export seed for fresh installs, not an upgrade replacement target.
+- **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `README.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
+- **Fresh-install seeds:** generic templates for `AGENTS.md`, `README.md`, and `scripts/check.sh` live under `.agents/rpi/seeds/` (framework-owned). They are copied into adopting repositories only when absent, never overwritten on install or upgrade.

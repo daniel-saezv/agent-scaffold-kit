@@ -1,40 +1,46 @@
-# Project
+# rpi-kit
 
-This repository uses the vendor-neutral **Research → Plan → Implement → Verify** (RPI) workflow. Read `AGENTS.md` and `.agents/rpi/WORKFLOW.md` before starting work.
+A vendor-neutral **Research → Plan → Implement → Verify** (RPI) workflow scaffold for repositories where humans and coding agents collaborate through plain files in git.
 
-## Workflow and phase delivery
+Everything works by reading and writing files inside the repository—no vendor-specific configs, databases, or external dependencies.
 
-All task state lives under `docs/tasks/<id>/`, with `task.yaml` as the only structured state file and prose-only Markdown (`research.md`, `plan.md`, `log.md`, `verify.md`) without frontmatter.
+## Install
 
-1. **Research (`research` / `draft`)** — Explore the codebase, record findings and overlapping open tasks or PRs, commit, and push.
-2. **Plan (`plan` / `draft`)** — Write or revise `plan.md`, open or reuse a draft pull request, record its reference, push, report, and wait for explicit named human approval.
-3. **Implement (`implement` / `approved`)** — Record the approval, sync with the base branch, implement only planned files, log each work item, check, commit, and push to the same draft pull request.
-4. **Verify (`verify` / `approved` → `verify` / `verified`)** — Independently verify each acceptance criterion against the synced branch, record the evidence table and verdict in `verify.md`, and mark the pull request ready only after every criterion passes (or a valid `trivial` skip is recorded).
-
-`verified` is the final task-branch status; merging to the base branch completes the task with no follow-up bookkeeping pull request.
-
-The workflow supports merge commits, squash merges, and rebase merges. State and evidence needed after merge live in files under `docs/tasks/<id>/`, while commit hashes are informative references only.
-
-## Task IDs
-
-Start a task by copying `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks; there is no task registry.
-
-## Ownership
-
-Framework upgrades replace only framework-owned paths and never overwrite project files:
-
-- **Framework-owned (replaced on upgrade):** `.agents/rpi/`, `.agents/skills/rpi-research/`, `.agents/skills/rpi-plan/`, `.agents/skills/rpi-implement/`, `.agents/skills/rpi-verify/`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
-- **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
-- **Exported seeds (not upgrade targets):** `AGENTS.md`, `README.md`, and `scripts/check.sh` are provided on fresh export only. `.agents/rpi/export-paths.txt` is an export allowlist, not permission to overwrite existing project files.
-
-## Checks and git hooks
-
-Run `sh scripts/check.sh` before finishing any phase or opening a pull request. It runs the framework workflow check (`scripts/rpi-check.sh`) and then any project-specific checks added under its `Project checks` section. Add project-specific test, lint, typecheck, and build commands inside `scripts/check.sh`.
-
-Enable the framework-owned `pre-push` hook locally so direct pushes (including deletions) to the resolved remote base branch are blocked and `scripts/check.sh` runs on other pushes:
+Run the dependency-free POSIX `sh` installer against a new or existing directory:
 
 ```sh
-git config core.hooksPath .agents/rpi/hooks
+sh scripts/install.sh /path/to/your-repo
 ```
 
-Host enforcement such as branch protection or required CI is optional and never assumed. If your host supports them, you may optionally run `sh scripts/check.sh` in CI on pull requests as an additional check.
+The installer:
+
+1. Copies every framework-owned path listed in `.agents/rpi/export-paths.txt` into the target directory.
+2. Copies the generic project seeds from `.agents/rpi/seeds/` (`AGENTS.md`, `README.md`, and executable `scripts/check.sh`).
+3. **Never overwrites existing files.** Pre-existing files at either seed or framework paths are skipped and reported.
+4. When the target is a git repository, sets `core.hooksPath` to `.agents/rpi/hooks` if it is unset (or already set to `.agents/rpi/hooks`). If another `core.hooksPath` is already configured, or the target is not a git repository, it prints a warning and leaves git config unchanged.
+
+Upgrades are out of scope for `scripts/install.sh`.
+
+## What gets installed
+
+- **Framework-owned:** `.agents/rpi/` (including `WORKFLOW.md`, `hooks/pre-push`, `export-paths.txt`, and `seeds/`), `.agents/skills/rpi-research/`, `.agents/skills/rpi-plan/`, `.agents/skills/rpi-implement/`, `.agents/skills/rpi-verify/`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
+- **Seeds copied when absent (project-owned thereafter):** `AGENTS.md`, `README.md`, and `scripts/check.sh`.
+
+## Workflow at a glance
+
+Task state lives under `docs/tasks/<id>/`, with `task.yaml` as the only structured state file and prose-only Markdown (`research.md`, `plan.md`, `log.md`, `verify.md`):
+
+1. **Research (`research` / `draft`)** — explore read-only, record findings and overlapping work.
+2. **Plan (`plan` / `draft`)** — write `plan.md`, open a draft pull request, wait for explicit named approval.
+3. **Implement (`implement` / `approved`)** — record approval, sync with base, implement planned files, push to the draft PR.
+4. **Verify (`verify` / `approved` → `verified`)** — independently verify each acceptance criterion and mark the PR ready only when every criterion passes.
+
+Run `sh scripts/check.sh` before finishing any phase or opening a pull request.
+
+## Git hooks and host enforcement
+
+The framework-owned `pre-push` hook at `.agents/rpi/hooks/pre-push` blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/check.sh` on all other pushes. Client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
+
+## Contributing
+
+Contributor notes and verification commands for developing rpi-kit itself live in `docs/DEVELOPMENT.md`.
