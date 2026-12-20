@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 task: 20261220-workflow-rules
 phase: plan
 tool: copilot-cli
