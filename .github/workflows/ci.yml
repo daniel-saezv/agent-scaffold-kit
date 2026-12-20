@@ -1,0 +1,26 @@
+# Optional, informational CI workflow for rpi-kit's own repository only.
+# Intentionally NOT exported (omitted from .agents/rpi/export-paths.txt).
+# Host enforcement such as branch protection or required CI is optional and
+# never assumed by the RPI workflow.
+
+name: CI (optional, informational)
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Workflow checks (sh and dash)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run checks under sh and dash
+        run: |
+          sh scripts/check.sh
+          dash scripts/check.sh
+          sh scripts/test-rpi-check.sh
+          dash scripts/test-rpi-check.sh

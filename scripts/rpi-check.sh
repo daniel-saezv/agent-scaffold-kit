@@ -514,10 +514,14 @@ for req in \
 	README.md \
 	scripts/check.sh \
 	scripts/rpi-check.sh \
-	.agents/rpi/WORKFLOW.md
+	.agents/rpi/WORKFLOW.md \
+	.agents/rpi/hooks/pre-push
 do
 	[ -f "$ROOT/$req" ] || fail "missing required file: $req"
 done
+if [ -f "$ROOT/.agents/rpi/hooks/pre-push" ] && [ ! -x "$ROOT/.agents/rpi/hooks/pre-push" ]; then
+	fail "not executable: .agents/rpi/hooks/pre-push"
+fi
 
 for sk in rpi-research rpi-plan rpi-implement rpi-verify; do
 	[ -f "$ROOT/.agents/skills/$sk/SKILL.md" ] || fail "missing required file: .agents/skills/$sk/SKILL.md"

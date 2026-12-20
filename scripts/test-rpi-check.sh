@@ -27,10 +27,11 @@ plan_rel=$task_rel/plan.md
 verify_rel=$task_rel/verify.md
 skill_rel=.agents/skills/rpi-research/SKILL.md
 
-mkdir -p "$baseline/$task_rel" "$baseline/$template_rel" "$baseline/.agents/rpi" "$baseline/scripts"
+mkdir -p "$baseline/$task_rel" "$baseline/$template_rel" "$baseline/.agents/rpi/hooks" "$baseline/scripts"
 # These scaffold files are presence checks. Only the framework checker is run.
 touch "$baseline/AGENTS.md" "$baseline/README.md" "$baseline/.agents/rpi/WORKFLOW.md" \
-	"$baseline/scripts/check.sh" "$baseline/scripts/rpi-check.sh"
+	"$baseline/.agents/rpi/hooks/pre-push" "$baseline/scripts/check.sh" "$baseline/scripts/rpi-check.sh"
+chmod +x "$baseline/.agents/rpi/hooks/pre-push"
 
 for skill in rpi-research rpi-plan rpi-implement rpi-verify; do
 	skill_dir=$baseline/.agents/skills/$skill
@@ -600,11 +601,14 @@ edit_line "$report" 8 'Overall verdict: FAIL'
 run_case 0
 
 # Required scaffold files, skill metadata, and failure accumulation.
-for scaffold_file in AGENTS.md README.md scripts/check.sh scripts/rpi-check.sh .agents/rpi/WORKFLOW.md; do
+for scaffold_file in AGENTS.md README.md scripts/check.sh scripts/rpi-check.sh .agents/rpi/WORKFLOW.md .agents/rpi/hooks/pre-push; do
 	start_case "missing-scaffold-${scaffold_file##*/}"
 	rm "$fixture/$scaffold_file"
 	run_case 1 "missing required file: $scaffold_file"
 done
+start_case non-executable-pre-push
+chmod -x "$fixture/.agents/rpi/hooks/pre-push"
+run_case 1 "not executable: .agents/rpi/hooks/pre-push"
 start_case missing-template-directory
 rm -r "$fixture/$template_rel"
 run_case 1 "missing directory: $template_rel"
@@ -667,8 +671,100 @@ edit_line "$skill_file" 3 'description: Fixture skill'
 run_case 1 "$skill_rel:3: value for \"description\" must be double-quoted" \
 	"$yaml_rel:3: value for \"type\" must be double-quoted"
 
-if [ "$failures" -ne 0 ]; then
-	printf 'test-rpi-check: %s of %s case/shell runs failed\n' "$failures" "$((cases * 2))" >&2
+# ---------------------------------------------------------------------------
+# Framework-owned pre-push hook tests in isolated temporary git repositories.
+# ---------------------------------------------------------------------------
+hook_cases=0
+hook_failures=0
+
+run_hook_case() {
+	hc_name=$1
+	hc_shell=$2
+	hc_repo=$3
+	hc_expected=$4
+	hc_stdin=$5
+	hc_pattern=$6
+	hook_cases=$((hook_cases + 1))
+	hc_out=$suite/hook-out
+	hc_status=0
+	(cd "$hc_repo" && printf '%s\n' "$hc_stdin" | "$hc_shell" "$repo/.agents/rpi/hooks/pre-push") >"$hc_out" 2>&1 || hc_status=$?
+	if [ "$hc_status" -ne "$hc_expected" ]; then
+		printf 'FAIL [%s/%s]: expected exit %s, got %s\n' "$hc_shell" "$hc_name" "$hc_expected" "$hc_status" >&2
+		cat "$hc_out" >&2
+		hook_failures=$((hook_failures + 1))
+		return 0
+	fi
+	if [ -n "$hc_pattern" ] && ! grep -Fq -- "$hc_pattern" "$hc_out"; then
+		printf 'FAIL [%s/%s]: output missing "%s"\n' "$hc_shell" "$hc_name" "$hc_pattern" >&2
+		cat "$hc_out" >&2
+		hook_failures=$((hook_failures + 1))
+	fi
+}
+
+make_hook_repo() {
+	mh_dir=$1
+	mh_base=$2
+	mh_check_exit=$3
+	mkdir -p "$mh_dir/scripts"
+	git init -q "$mh_dir"
+	if [ -n "$mh_base" ]; then
+		git -C "$mh_dir" remote add origin "https://example.invalid/repo.git"
+		init_oid=$(GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
+			GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid \
+			git -C "$mh_dir" commit-tree -m init "$(git -C "$mh_dir" mktree </dev/null)")
+		git -C "$mh_dir" update-ref "refs/remotes/origin/$mh_base" "$init_oid"
+		git -C "$mh_dir" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$mh_base"
+	fi
+	cat > "$mh_dir/scripts/check.sh" <<EOF
+#!/bin/sh
+echo "stub-check exit=$mh_check_exit"
+exit $mh_check_exit
+EOF
+	chmod +x "$mh_dir/scripts/check.sh"
+}
+
+zero_oid=0000000000000000000000000000000000000000
+fake_oid=1111111111111111111111111111111111111111
+
+for hc_sh in sh dash; do
+	hr_pass=$suite/hook-pass-$hc_sh
+	make_hook_repo "$hr_pass" main 0
+	run_hook_case block-base-push "$hc_sh" "$hr_pass" 1 \
+		"refs/heads/main $fake_oid refs/heads/main $fake_oid" \
+		'direct pushes to base branch "main" are blocked'
+	run_hook_case block-base-delete "$hc_sh" "$hr_pass" 1 \
+		"(delete) $zero_oid refs/heads/main $fake_oid" \
+		'direct pushes to base branch "main" are blocked'
+	run_hook_case allow-task-push "$hc_sh" "$hr_pass" 0 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'stub-check exit=0'
+
+	hr_fail=$suite/hook-fail-$hc_sh
+	make_hook_repo "$hr_fail" main 1
+	run_hook_case block-failing-check "$hc_sh" "$hr_fail" 1 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'stub-check exit=1'
+
+	hr_trunk=$suite/hook-trunk-$hc_sh
+	make_hook_repo "$hr_trunk" trunk 0
+	run_hook_case block-non-main-base "$hc_sh" "$hr_trunk" 1 \
+		"refs/heads/trunk $fake_oid refs/heads/trunk $fake_oid" \
+		'direct pushes to base branch "trunk" are blocked'
+	run_hook_case allow-main-when-base-is-trunk "$hc_sh" "$hr_trunk" 0 \
+		"refs/heads/main $fake_oid refs/heads/main $zero_oid" \
+		'stub-check exit=0'
+
+	hr_nobase=$suite/hook-nobase-$hc_sh
+	make_hook_repo "$hr_nobase" '' 0
+	run_hook_case fail-closed-no-base "$hc_sh" "$hr_nobase" 1 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'could not resolve remote base branch'
+done
+
+if [ "$failures" -ne 0 ] || [ "$hook_failures" -ne 0 ]; then
+	printf 'test-rpi-check: %s of %s case/shell runs failed; %s of %s hook runs failed\n' \
+		"$failures" "$((cases * 2))" "$hook_failures" "$hook_cases" >&2
 	exit 1
 fi
-printf 'test-rpi-check: %s cases passed under sh and dash (%s runs)\n' "$cases" "$((cases * 2))"
+printf 'test-rpi-check: %s cases passed under sh and dash (%s runs); %s hook runs passed\n' \
+	"$cases" "$((cases * 2))" "$hook_cases"

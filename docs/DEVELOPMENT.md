@@ -31,6 +31,8 @@ sh scripts/test-rpi-check.sh
 dash scripts/test-rpi-check.sh
 ```
 
+Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository also includes an optional, informational GitHub Actions workflow at `.github/workflows/ci.yml` that runs the four commands above on `pull_request` and `push`. It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). Host enforcement such as branch protection or required CI is optional and never assumed.
+
 `scripts/test-rpi-check.sh` creates isolated temporary fixtures outside the repository and cleans them up on exit. Do not commit test fixtures to the repository.
 
 ## Clean export
