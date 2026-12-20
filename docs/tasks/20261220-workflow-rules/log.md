@@ -38,3 +38,10 @@ updated: 2026-12-20
   - Preflight: clean working tree on `task/0003-workflow-rules...origin/task/0003-workflow-rules`.
   - Defect: `.agents/rpi/WORKFLOW.md` omitted explicit rules for creating `task/<id>` from the up-to-date base branch, never committing directly to the base branch, allowing a different target branch only when explicitly named by the human in chat and recorded in `plan.md`, and reporting the exact blocker and stopping when PR operations are unavailable. `AGENTS.md` also included a redundant `## Ownership` section.
   - Fix: added all four missing rules to `.agents/rpi/WORKFLOW.md`, removed `## Ownership` from `AGENTS.md`, and recorded the work-item 1–2 approval transition note above.
+- Work item 2 (`AC-3`, `antigravity` / `unspecified`):
+  - Preflight: clean working tree on `task/0003-workflow-rules`, synced with `origin/task/0003-workflow-rules`. Verified remote `main` is still `e58ce90fa5324ddbfbbe1f5c4302c3213d248a6d` (`git ls-remote --symref origin HEAD`).
+  - Confirmed via `gh pr view 2` that merged PR #2 (`e58ce90fa5324ddbfbbe1f5c4302c3213d248a6d`, merged `2026-12-20T09:45:23Z`) includes all five historical files: `docs/tasks/0001-bootstrap/{plan,log}.md` and `docs/tasks/0002-review-frontmatter/{research,plan,log}.md`.
+  - Deleted all five files with `git rm` (removing both empty directories). Retained no local copies, created no `task.yaml` for them, and added no compatibility exceptions.
+  - Deviations: none. Note that checker enforcement against legacy IDs/markers is scheduled for work item 3 (`scripts/rpi-check.sh`) as planned.
+  - Verification: `sh scripts/check.sh` -> `OK` (exit 0); `dash scripts/check.sh` -> `OK` (exit 0).
+
