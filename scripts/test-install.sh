@@ -71,6 +71,8 @@ for shell in sh dash; do
 	assert_contains "fresh-non-git ($shell)" "$err_text" "not a git repository"
 	[ -x "$target/.agents/rpi/hooks/pre-push" ] || fail_case "fresh-non-git ($shell)" "pre-push not executable"
 	[ -x "$target/scripts/check.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/check.sh not executable"
+	[ -f "$target/.agents/rpi/CHECKER.md" ] || fail_case "fresh-non-git ($shell)" "missing .agents/rpi/CHECKER.md"
+	cmp -s "$repo/.agents/rpi/CHECKER.md" "$target/.agents/rpi/CHECKER.md" || fail_case "fresh-non-git ($shell)" "CHECKER.md does not match source"
 	[ -f "$target/.agents/rpi/seeds/README.md" ] || fail_case "fresh-non-git ($shell)" "missing seeds/README.md"
 	[ ! -e "$target/scripts/install.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/install.sh should not be exported"
 	[ ! -e "$target/scripts/test-install.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/test-install.sh should not be exported"

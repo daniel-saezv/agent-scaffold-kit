@@ -44,13 +44,13 @@ Enable the framework-owned `pre-push` hook locally with `git config core.hooksPa
 
 ### Checker rule IDs
 
-Every rule that `scripts/rpi-check.sh` enforces has a stable ID (`RPI-...`). The ID is printed in each of the rule's diagnostics as `FAIL: [<ID>] ...` and documented at the start of the rule's bullet in `.agents/rpi/WORKFLOW.md` section 3. Adding a rule to `scripts/rpi-check.sh` requires all of the following:
+Every rule that `scripts/rpi-check.sh` enforces has a stable ID (`RPI-...`). The ID is printed in each rule's diagnostics as `FAIL: [<ID>] ...` and documented at the start of the rule's bullet in `.agents/rpi/CHECKER.md`. Add or change detailed rules only in that reference; keep routine state syntax and lifecycle instructions in `.agents/rpi/WORKFLOW.md`. Adding a rule to `scripts/rpi-check.sh` requires all of the following:
 
 - a new ID passed to `fail` (or to the awk `err` helpers), never a renamed or reused one;
-- a bullet for it in `.agents/rpi/WORKFLOW.md` section 3 starting with the ID in backticks;
+- a bullet for it in `.agents/rpi/CHECKER.md` starting with the ID in backticks;
 - in `scripts/test-rpi-check.sh`, at least one failing case (a `run_case 1` whose expected diagnostic starts with `[<ID>] `) and at least one passing case (a `run_case 0` tagged with the ID).
 
-`scripts/test-rpi-check.sh` fails, naming the ID, if any of these is missing, or if `WORKFLOW.md` documents an ID that the checker does not use. Any `RPI-...` token in `scripts/rpi-check.sh` counts as a rule, so do not write literal IDs in its comments. To retire a rule, remove it from the checker, its bullet, and its test cases, and add its ID to the `Retired rule IDs:` line.
+`scripts/test-rpi-check.sh` fails, naming the ID, if any of these is missing, or if `CHECKER.md` documents an ID that the checker does not use. It extracts IDs from the reference, so the reference and checker remain the coverage contract. Any `RPI-...` token in `scripts/rpi-check.sh` counts as a rule, so do not write literal IDs in its comments. To retire a rule, remove it from the checker, its bullet, and its test cases, and add its ID to the retired list.
 
 ## Installing into a project
 
