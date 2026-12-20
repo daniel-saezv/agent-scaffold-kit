@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 task: 0001-bootstrap
 phase: plan
 tool: copilot-cli
