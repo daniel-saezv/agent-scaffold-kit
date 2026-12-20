@@ -116,3 +116,69 @@ What is the current behaviour of each requested adjustment (sections A–E, item
 - **Item 13 (`tool`/`model` values)**: Proposed policy is to allow `unknown` and `unspecified` for `tool`/`model` and reject only literal template placeholders (`<tool>`, `<model>`, `NNNN-slug`, `YYYY-MM-DD`). Confirm during plan review.
 - **Item 4 (`done` timing)**: Proposed mapping sets `plan.md` and `log.md` to `status: done` in the final commit on the PR branch *after* review and QA pass and right before merge (so nothing is ever committed directly to `main`). Confirm during plan review.
 
+## Addendum (2026-12-20): structured `task.yaml` state and scope-change procedure
+
+### Impact on existing findings and work items
+
+1. **Markdown frontmatter → `docs/tasks/<NNNN-slug>/task.yaml` (new flat YAML subset)**:
+   - Previously, `AGENTS.md:43-60`, all three templates (`docs/tasks/_template/{research,plan,log}.md`), and `scripts/check.sh:121-152` stored structured state in YAML frontmatter inside each `.md` file.
+   - Under the scope change, `research.md`, `plan.md`, and `log.md` contain only prose (no frontmatter). All structured task state lives in one file per task: `docs/tasks/<NNNN-slug>/task.yaml`.
+   - Flat YAML subset rules (no external dependencies):
+     - One `key: "value"` per line (`^[a-z][a-z0-9_]*: "[^"\\]*"$`).
+     - Every value is double-quoted with no escape sequences (`\` rejected inside quotes), no nesting, no lists, no anchors/aliases, no multi-line values, no trailing inline comments after a value.
+     - Comment lines (`# ...`, optionally indented) and blank lines are allowed on their own lines.
+     - UTF-8 BOM on line 1 is stripped before parsing.
+     - Duplicate keys, missing space after colon, unquoted values, single-quoted values, block scalars (`>`, `|`), and trailing garbage are all rejected with clear error messages.
+   - Minimum `task.yaml` fields (18 keys):
+     - `schema` (`"1"`), `id`, `type`, `status`, `phase`
+     - `research_tool`, `research_model`, `plan_tool`, `plan_model`, `implement_tool`, `implement_model`
+     - `research_skipped_reason` (empty `""` unless research was skipped)
+     - `approved_by`, `approved_at`
+     - `base_branch`, `task_branch`, `pull_request`
+     - `updated`
+
+2. **Impact on `SKILL.md` files (Agent Skills standard)**:
+   - All three skills keep YAML frontmatter (`name`, `description`) as required by the Agent Skills standard.
+   - Currently `.agents/skills/rpi-research/SKILL.md:2-3` and `.agents/skills/rpi-plan/SKILL.md:2-3` have unquoted values; `.agents/skills/rpi-implement/SKILL.md:2` has unquoted `name` (line `3` `description` is already double-quoted).
+   - Quoting all values in all three `SKILL.md` files lets `scripts/check.sh` share a single flat-subset parser between `task.yaml` and `SKILL.md` frontmatter — eliminating the previous quoted/single-quoted/inline-comment scalar parser (`scripts/check.sh:39-119`) entirely.
+
+3. **Impact on `scripts/check.sh` (section D reworked)**:
+   - Replaces `frontmatter_value()`'s escape/quote/comment logic (`scripts/check.sh:39-119`) with one strict `parse_flat_yaml()` validator shared by `task.yaml` and `SKILL.md` frontmatter.
+   - `extract_frontmatter()` (`scripts/check.sh:19-37`) strips an optional leading UTF-8 BOM and is used only for `SKILL.md` (and to reject stray frontmatter in task `.md` files).
+   - Task `.md` files (`research.md`, `plan.md`, `log.md`) must NOT start with `---` frontmatter.
+   - `schema` must be present and equal to `"1"`; missing or unknown values fail.
+   - Outside `_template/`:
+     - `id` matches the task folder name (`<NNNN-slug>`).
+     - `phase` ∈ `{research, plan, implement}`.
+     - `status` ∈ `{draft, approved, in_review, done}`.
+     - `updated` matches ISO date `YYYY-MM-DD` (and `approved_at` matches `YYYY-MM-DD` when non-empty).
+     - No template placeholders remain (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `NNNN-slug`, `YYYY-MM-DD`, etc.). Non-placeholder values like `unknown` and `unspecified` remain allowed.
+     - Required `.md` files exist for the current phase/status (e.g., `research.md` unless `research_skipped_reason` is non-empty; `plan.md` when `phase` is `plan` or `implement`; `log.md` when `phase` is `implement`).
+     - Approval fields: when `status` is `approved`, `in_review`, or `done`, `approved_by` must be non-empty, and `approved_at` must be a valid ISO date — except for migrated pre-0003 tasks where `approved_by` is `"unrecorded (pre-0003)"` and `approved_at` may be `""`.
+     - If `research_skipped_reason` is empty and `phase` is `plan` or `implement` (or `status` is `approved`/`in_review`/`done`), `research.md` must exist.
+     - `pull_request` must be non-empty when `status` is `in_review` or `done` (except migrated tasks with `approved_by: "unrecorded (pre-0003)"` where no PR could be verified).
+
+4. **Impact on templates (`docs/tasks/_template/`)**:
+   - Add `docs/tasks/_template/task.yaml` with `schema: "1"` and double-quoted placeholder values.
+   - Remove YAML frontmatter from `docs/tasks/_template/{research,plan,log}.md`.
+   - `docs/tasks/_template/plan.md` gains `## Amendments` and uses stable acceptance-criteria IDs (`AC-1`, `AC-2`, …).
+
+5. **Verifiable metadata for migrating `0001-bootstrap` and `0002-review-frontmatter`**:
+   - From `gh pr list --state all --limit 10` and `git log --all --oneline -n 20`:
+     - **`0001-bootstrap`**: PR `#1` (`rpi-kit-bootstrap-plan`, merged `2026-12-20T00:05:45Z`) and PR `#2` (`rpi-kit-bootstrap-implement`, merged `2026-12-20T08:42:53Z` into `main` at `e58ce90`). Verifiable values: `base_branch: "main"`, `task_branch: "rpi-kit-bootstrap-implement"`, `pull_request: "#2"`. No `research.md` exists (`research_tool: ""`, `research_model: ""`). `plan_tool: "copilot-cli"`, `plan_model: "claude-sonnet-5.5"`; `implement_tool: "copilot-cli"`, `implement_model: "gemini-helium"`; `updated: "2026-12-20"`; `approved_by: "unrecorded (pre-0003)"`; `approved_at: ""`.
+     - **`0002-review-frontmatter`**: No branch or PR exists in git log or `gh pr list`. Verifiable values: `base_branch: ""`, `task_branch: ""`, `pull_request: ""`. `research_tool`/`research_model`, `plan_tool`/`plan_model`, and `implement_tool`/`implement_model` are `"copilot-coding-agent"` / `"unspecified"` (copied verbatim from its existing frontmatter). `updated: "2026-12-20"`; `approved_by: "unrecorded (pre-0003)"`; `approved_at: ""`.
+
+6. **Impact on item 9 (template hygiene)**:
+   - The earlier recommendation (delete `0001`/`0002` inside task `0003`) conflicts with the new instruction to migrate `0001` and `0002` in place during task `0003`.
+   - Revised options for item 9:
+     - **Option A (Recommended)**: Migrate `0001` and `0002` in `docs/tasks/` in task `0003` so the migration and checker exception are verified on real artifacts; then remove `0001`–`0003` in a separate post-0003 cleanup PR before publishing template releases (and document `rm -rf docs/tasks/[0-9][0-9][0-9][0-9]-*` in `README.md` for immediate clones).
+     - **Option B**: After migrating `0001` and `0002`, move them out of `docs/tasks/` into a separate directory (e.g. `meta/tasks/`). Trade-off: downstream template users still inherit that folder.
+
+7. **Scope-change procedure (new item)**:
+   - Not previously documented in `AGENTS.md` or `.agents/skills/rpi-plan/SKILL.md`.
+   - Putting the full procedure in `rpi-plan/SKILL.md` with a single-line pointer in `AGENTS.md` keeps `AGENTS.md <= 80` lines and avoids duplication.
+
+8. **Impact on `0003-workflow-rules/` itself**:
+   - Once the new format is approved and implemented, `0003-workflow-rules/` itself will be migrated to `task.yaml` + frontmatter-free `.md` files as part of implementing the plan.
+
+

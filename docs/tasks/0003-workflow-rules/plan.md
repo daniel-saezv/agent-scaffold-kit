@@ -7,7 +7,7 @@ model: gemini-helium
 updated: 2026-12-20
 ---
 
-# Plan: workflow rules, template hygiene, and checker hardening
+# Plan: structured `task.yaml`, workflow rules, scope-change procedure, and checker hardening
 
 ## Branch and target
 
@@ -16,152 +16,205 @@ updated: 2026-12-20
 
 ## Goal
 
-Update `AGENTS.md`, the three RPI skills, `README.md`, `docs/tasks/_template/plan.md`, and `scripts/check.sh` to enforce the new approval gate, defect loop, PR-based delivery, template hygiene, minimal YAML parsing, stricter metadata validation, and cross-file coherence checks while keeping everything vendor-neutral, `AGENTS.md <= 80` lines, and `scripts/check.sh` strict POSIX `sh`/`dash`.
+Move all structured task state out of Markdown frontmatter into a strict, flat-subset `docs/tasks/<NNNN-slug>/task.yaml` (`schema: "1"`), add the scope-change procedure, apply the workflow/approval/defect-loop/PR-delivery rules, migrate tasks `0001`–`0003`, update templates/skills/`README.md`, and replace `scripts/check.sh`'s YAML decoder with a single POSIX `sh`/`dash` flat-subset validator shared by `task.yaml` and `SKILL.md` frontmatter.
 
 ## Decisions
 
-- **Item 9 (template hygiene) — Option 1**: Remove `docs/tasks/0001-bootstrap/` and `docs/tasks/0002-review-frontmatter/` from `docs/tasks/` (preserved in git history and merged PRs) so projects created via **Use this template** inherit only `docs/tasks/_template/`. Document in `AGENTS.md` and `README.md` that `rpi-kit` itself keeps `docs/tasks/` free of finished meta-tasks on the default branch (`0003-workflow-rules/` stays on the PR branch for review and is cleaned up before or right after merge as a repo-hygiene rule).
-- **Item 10 (parallel task-number collisions) — Option 1**: When starting a task, pick the next sequential 4-digit number from the up-to-date base branch. If two parallel PRs pick the same number, the first merged PR keeps it; the second rebases onto the updated base branch and renames its task folder and `task:` frontmatter field to the next free 4-digit number before merging.
-- **Item 13 (`tool`/`model` values)**: Allow non-placeholder values such as `unknown` or `unspecified` when an agent cannot determine its exact tool or model ID; reject only explicit template placeholders (`<tool>`, `<model>`, `NNNN-slug`, `YYYY-MM-DD`).
-- **Item 4 (`status` mapping)**: Keep `{draft, approved, done}`:
-  - `research.md`: `draft` while exploring → `done` once findings/open questions are written and checks pass.
-  - `plan.md`: `draft` while writing or amending → `approved` after explicit human approval in the current session (remains `approved` through implementation, PR review, and QA) → `done` only when PR review and QA pass, in the final commit right before merge.
-  - `log.md`: `draft` during implementation, review, and QA fixes → `done` alongside `plan.md` right before merge.
+### `task.yaml` schema `"1"` (18 keys)
+
+Every line in `task.yaml` (and in `SKILL.md` frontmatter) uses the flat YAML subset:
+- One `key: "value"` per line (`^[a-z][a-z0-9_]*: "[^"\\]*"$`).
+- Every value is double-quoted, including dates, schema version, and numbers. No escape sequences (`\` rejected inside quotes), no nesting, no lists, no anchors (`&`), no aliases (`*`), no multi-line values, no trailing inline comments after values.
+- Blank lines and standalone comment lines (`^[ \t]*#`) are allowed.
+- An optional leading UTF-8 BOM (`\xef\xbb\xbf`) on line 1 is stripped.
+
+Keys for `task.yaml`:
+- Identity & lifecycle: `schema` (`"1"`), `id` (`<NNNN-slug>`), `type` (e.g. `"feat"`, `"fix"`, `"docs"`, `"chore"`, `"refactor"`), `status` (`"draft"` | `"approved"` | `"in_review"` | `"done"`), `phase` (`"research"` | `"plan"` | `"implement"`).
+- Attribution per phase: `research_tool`, `research_model`, `plan_tool`, `plan_model`, `implement_tool`, `implement_model` (`""` before that phase runs; `"unknown"` / `"unspecified"` allowed).
+- Research skip: `research_skipped_reason` (`""` unless research was skipped for a trivial task).
+- Approval: `approved_by` (e.g. `"<name> (chat)"`, or `"unrecorded (pre-0003)"` only for migrated pre-0003 tasks), `approved_at` (`"YYYY-MM-DD"`, or `""` only when `approved_by` is `"unrecorded (pre-0003)"`).
+- Delivery: `base_branch`, `task_branch`, `pull_request` (e.g. `"#2"` or `""` until opened / unverifiable on pre-0003 migrated tasks).
+- Timestamp: `updated` (`"YYYY-MM-DD"`).
+
+### Status lifecycle (adds `in_review`)
+
+Recommended enum: `"draft" | "approved" | "in_review" | "done"`.
+- `"draft"`: exploring (`phase: "research"`), writing the plan (`phase: "plan"`), or amending the plan after a scope change or wrong-plan defect.
+- `"approved"`: explicit human approval recorded (`approved_by`, `approved_at`); implementation in progress (`phase: "implement"`). Remains `"approved"` when running `check.sh` just before opening the PR (avoids a chicken-and-egg with `pull_request`).
+- `"in_review"`: PR opened (`pull_request` non-empty) and awaiting review/QA, or addressing review/QA fixes on the same branch/PR.
+- `"done"`: review and QA passed; set in the final commit right before merging the PR into the base branch (never committed directly to the base branch).
+
+*Note for review*: Adding `"in_review"` distinguishes "implementing" from "PR open awaiting review/QA" in `task.yaml`. Confirm during plan review if you prefer keeping only three values (`draft` | `approved` | `done`).
+
+### Item 9 (template hygiene) — Revised Option A
+
+Because task `0003` migrates `0001-bootstrap` and `0002-review-frontmatter` in place so both pass the new checker as live artifacts:
+- Keep `0001-bootstrap` and `0002-review-frontmatter` migrated in `docs/tasks/` for this PR.
+- Document in `README.md` and `AGENTS.md` that downstream projects created from `rpi-kit` start with only `docs/tasks/_template/` (with cleanup command `rm -rf docs/tasks/[0-9][0-9][0-9][0-9]-*`), and that `rpi-kit` removes completed `000*` folders in a dedicated cleanup PR after `0003` merges (keeping history in git/PRs).
+
+*Note for review*: Confirm this split (migrate in `0003`, clean up `0001`–`0003` in a follow-up template-hygiene PR) vs. moving them to `meta/tasks/`.
+
+### Item 10 (task-number collisions) — Option 1
+
+When starting a task, pick the next sequential 4-digit number from the up-to-date base branch. If two parallel PRs pick the same number, the first merged PR keeps it; the second rebases onto the updated base branch and renames its folder and `id` in `task.yaml` to the next free 4-digit number before merging.
+
+### Item 13 (`tool`/`model` values)
+
+Non-placeholder values like `"unknown"` and `"unspecified"` are allowed for `*_tool` and `*_model`; explicit template placeholders (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `NNNN-slug`, `YYYY-MM-DD`) are rejected outside `_template/`.
 
 ## Work items (in dependency order)
 
-### 1. Update `docs/tasks/_template/plan.md` (item 8)
-- **Files**: `docs/tasks/_template/plan.md`
-- **Changes**:
-  - Add commented/optional guidance or blank? Keep template valid under `scripts/check.sh`: add `## Amendments` section after `## Out of scope`, and document `approved_by`/`approved_at` in frontmatter? Wait: `check.sh` rule 14 requires `approved_by`/`approved_at` *only* when `status` is `approved` or `done`, and rule 13 rejects placeholders outside `_template/`. In `_template/plan.md`, include `approved_by:` / `approved_at:` as YAML comments (so the template stays `status: draft` with non-empty required keys only, and shows the exact field names) OR omit until approval. Prefer commented lines:
-    ```yaml
-    # approved_by: <name> (chat)   # required when status is approved or done
-    # approved_at: YYYY-MM-DD      # required when status is approved or done
-    ```
-    plus `## Amendments` section in the body.
-- **Acceptance criteria**:
-  - `docs/tasks/_template/plan.md` contains `## Amendments` and documents `approved_by` and `approved_at`.
-  - `sh scripts/check.sh` and `dash scripts/check.sh` pass with `_template/plan.md` at `status: draft`.
-
-### 2. Rewrite `AGENTS.md` (items 1–7, 9–10, 13, 16–20)
+### 1. Define rules, schema, and lifecycle in `AGENTS.md`
 - **Files**: `AGENTS.md`
-- **Changes**: Keep `AGENTS.md` concise (`<= 80` lines) as the single source of truth for workflow rules:
-  - **Verification & done definition**: `scripts/check.sh` must pass before finishing any phase; fix files rather than loosening it. A task is `done` only when its PR is merged after review and QA (status mapping defined once here).
-  - **Phases, state, and skills**: `research.md`, `plan.md`, `code + log.md` under `docs/tasks/<NNNN-slug>/`; read `.agents/skills/rpi-<phase>/SKILL.md`. Keep plan-mode rule once here (remove from `rpi-plan`).
-  - **Approval gate**: Always stop after writing `plan.md`. Set `status: approved` only after explicit human approval in the current session naming that plan (never in non-interactive mode). Record `approved_by` (e.g. `<name> (chat)`) and `approved_at` (`YYYY-MM-DD`), and quote the approval message in `log.md`. Any content edit to an approved plan (other than status/approval fields) resets it to `draft`.
-  - **Defect loop**:
-    - Plan right, code wrong → same task, branch, and PR; log entry; no re-approval.
-    - Plan wrong/incomplete → same task and branch; set `plan.md` to `draft`; add delta under `## Amendments`; stop for approval.
-    - PR merged or out of scope → new task, branch, and PR.
-  - **Delivery**: Every task uses a PR from `task/<NNNN-slug>` branched off the remote default branch (read from remote, never hard-coded; different target only if explicitly named in chat and recorded in `plan.md`). Never commit directly to the base branch. Open the PR after implement passes `check.sh` (linking task folder, summarizing acceptance criteria and check results). If push/PR is unavailable, stop and report what is missing.
-  - **Artifacts, starting a task, hygiene, collisions**: Six required frontmatter keys + `approved_by`/`approved_at` when `approved`/`done`; `unknown`/`unspecified` allowed for `tool`/`model`; copy `_template/` using next sequential 4-digit number from up-to-date base branch; on collision, first merged PR keeps the number and the second rebases and renumbers. In `rpi-kit` itself, keep `docs/tasks/` clean of finished `000*` task folders on the default branch.
-- **Acceptance criteria**:
-  - `wc -l AGENTS.md` is `<= 80`.
-  - Vendor-neutral (no tool-specific names/paths).
-  - All rules 1–7, 9–10, 13, and 16–20 are explicitly stated without duplication.
+- **Changes**: Rewrite `AGENTS.md` (`<= 80` lines) as the single source of truth covering:
+  - `task.yaml` flat-subset format (`key: "value"`, `schema: "1"`) and prose-only `research.md`, `plan.md`, `log.md`.
+  - Status lifecycle (`draft` | `approved` | `in_review` | `done`), with `done` only when the PR is merged after review and QA.
+  - Verification (`scripts/check.sh` must pass before finishing any phase; fix files rather than loosening it).
+  - Plan-mode rule (kept once here, removed from `rpi-plan`).
+  - Approval gate: always stop after writing `plan.md`; set `approved` only after explicit human approval in the current session naming that plan (never non-interactively); record `approved_by` and `approved_at` in `task.yaml` and quote the approval message in `log.md`; any content edit to an approved plan resets `status` to `draft`.
+  - One-line pointer to the scope-change procedure in `.agents/skills/rpi-plan/SKILL.md`.
+  - Defect loop (plan right/code wrong → same task/branch/PR, no re-approval; plan wrong/incomplete → `draft` + `## Amendments`, stop for approval; merged/out-of-scope → new task/branch/PR).
+  - PR delivery: branch `task/<NNNN-slug>` from remote default branch (never hard-coded; never commit directly to base branch; different target only if explicitly named in chat and recorded in `plan.md`); open PR after implement passes `check.sh`; if push/PR is unavailable, stop and report what is missing.
+  - Starting a task, collision rule (item 10), template hygiene (item 9), and `unknown`/`unspecified` allowance.
+- **Acceptance criteria**: `AC-1`, `AC-2`.
 
-### 3. Update the three RPI skills (items 1–7, 16–20)
+### 2. Migrate tasks `0001-bootstrap`, `0002-review-frontmatter`, and `0003-workflow-rules`
+- **Files**:
+  - `docs/tasks/0001-bootstrap/task.yaml` (new) + strip frontmatter from `plan.md`, `log.md` (no other content edits)
+  - `docs/tasks/0002-review-frontmatter/task.yaml` (new) + strip frontmatter from `research.md`, `plan.md`, `log.md` (no other content edits)
+  - `docs/tasks/0003-workflow-rules/task.yaml` (new) + strip frontmatter from `research.md`, `plan.md`, `log.md` (preserve `## Addendum`, `## Amendments`, and `approved_by`/`approved_at` in `task.yaml`)
+- **Exact migration values**:
+  - `0001-bootstrap/task.yaml`: `schema: "1"`, `id: "0001-bootstrap"`, `type: "chore"`, `status: "done"`, `phase: "implement"`, `research_tool: ""`, `research_model: ""`, `plan_tool: "copilot-cli"`, `plan_model: "claude-sonnet-5.5"`, `implement_tool: "copilot-cli"`, `implement_model: "gemini-helium"`, `research_skipped_reason: ""` (Wait: `0001` has no `research.md`! Either set `research_skipped_reason: "pre-0003 task (no research.md recorded)"` or exempt migrated pre-0003 tasks from the `research.md` check — prefer exempting pre-0003 migrated tasks cleanly in `check.sh` rather than inventing a reason, keeping `research_skipped_reason: ""`!), `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`, `base_branch: "main"`, `task_branch: "rpi-kit-bootstrap-implement"`, `pull_request: "#2"`, `updated: "2026-12-20"`.
+  - `0002-review-frontmatter/task.yaml`: `schema: "1"`, `id: "0002-review-frontmatter"`, `type: "fix"`, `status: "done"`, `phase: "implement"`, `research_tool: "copilot-coding-agent"`, `research_model: "unspecified"`, `plan_tool: "copilot-coding-agent"`, `plan_model: "unspecified"`, `implement_tool: "copilot-coding-agent"`, `implement_model: "unspecified"`, `research_skipped_reason: ""`, `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`, `base_branch: ""`, `task_branch: ""`, `pull_request: ""`, `updated: "2026-12-20"`.
+  - Record the migration in `docs/tasks/0003-workflow-rules/log.md` only (do NOT edit `0001` or `0002` log bodies).
+- **Acceptance criteria**: `AC-3`, `AC-4`.
+
+### 3. Update `docs/tasks/_template/`
+- **Files**:
+  - `docs/tasks/_template/task.yaml` (new)
+  - `docs/tasks/_template/research.md` (remove frontmatter)
+  - `docs/tasks/_template/plan.md` (remove frontmatter; add `## Amendments` and `AC-1`/`AC-2` acceptance-criteria skeleton)
+  - `docs/tasks/_template/log.md` (remove frontmatter; reference `AC-1`/`AC-2`)
+- **Acceptance criteria**: `AC-5`.
+
+### 4. Update `.agents/skills/*/SKILL.md` (quote frontmatter + scope-change procedure + deduplicate)
 - **Files**:
   - `.agents/skills/rpi-research/SKILL.md`
   - `.agents/skills/rpi-plan/SKILL.md`
   - `.agents/skills/rpi-implement/SKILL.md`
 - **Changes**:
-  - Remove rules duplicated from `AGENTS.md` (plan-mode instruction, full frontmatter spec listing, fixing-checker phrasing); reference `AGENTS.md` instead.
-  - `rpi-research`: note creating/working on the task branch from the resolved default branch; keep read-only exploration and `status: done` on `research.md`.
-  - `rpi-plan`: remove "when applicable"; state research may be skipped only for trivial tasks, requiring `"Research: skipped"` with a reason in `plan.md`. Include `## Amendments`, resolved base branch, and task branch in `plan.md`. Always stop after writing `status: draft` awaiting explicit human approval.
-  - `rpi-implement`: require `approved_by`/`approved_at` on `plan.md` and quoting the human approval message in `log.md`. If implementation shows the plan is wrong or changes scope, stop, revert `plan.md` to `draft`, and add a delta under `## Amendments` (do not continue past a scope-changing deviation). Keep `plan.md` as `approved` and `log.md` as `draft` when opening the PR; set both to `done` only when PR review and QA pass right before merge. Reference the defect loop in `AGENTS.md`.
-- **Acceptance criteria**:
-  - Each `SKILL.md` retains valid `name`/`description` frontmatter matching its folder and `Inputs`, `Steps`, `Output`, `Exit criteria` sections.
-  - No plan-mode sentence in `rpi-plan/SKILL.md`; no "when applicable" wording in `rpi-plan/SKILL.md`.
-  - `rpi-implement/SKILL.md` requires stopping on scope-changing deviations and does not mark `plan.md`/`log.md` `done` when `check.sh` first passes.
+  - Double-quote both `name` and `description` in all three `SKILL.md` frontmatters so they use the exact same flat YAML subset as `task.yaml`.
+  - Remove rules duplicated from `AGENTS.md` (plan-mode sentence, full frontmatter spec list, fixing-checker phrasing); point to `AGENTS.md`.
+  - `rpi-research`: branch from resolved default branch; update `task.yaml` (`research_tool`, `research_model`, `updated`); prose-only `research.md`.
+  - `rpi-plan`: remove "when applicable"; research may be skipped only for trivial tasks (`research_skipped_reason` in `task.yaml` and `"Research: skipped"` with reason in `plan.md`). Require stable `AC-1`, `AC-2`… IDs in `plan.md`, `## Amendments`, resolved base/task branch. Add the **full scope-change procedure**:
+    - If a scope change invalidates/extends findings, append a dated `## Addendum` to `research.md`; otherwise note in `log.md` that research is unaffected.
+    - Before approval: rewrite affected work items in `plan.md` in place, re-checking dependency order and acceptance criteria (do not just append).
+    - After approval: reset `task.yaml` `status` to `"draft"` and describe the delta under `## Amendments`.
+    - In both cases, stop for approval.
+  - `rpi-implement`: verify `task.yaml` has `status: "approved"`, `approved_by`, and `approved_at`, and quote the approval message in `log.md`. Reference `AC-*` IDs in `log.md` and the PR. If implementation reveals the plan is wrong or changes scope, stop, set `status` back to `"draft"`, and add an amendment (do not continue past a scope-changing deviation). Open PR while `status` is `"approved"`, then set `"in_review"` with `pull_request`; set `"done"` only after review and QA pass, right before merge.
+- **Acceptance criteria**: `AC-6`, `AC-7`.
 
-### 4. Update `README.md` (items 9, 10, 16–19)
+### 5. Update `README.md`
 - **Files**: `README.md`
-- **Changes**:
-  - Explain creating a project (Use this template / clone without `.git`), starting a task on `task/NNNN-slug` branched from the remote default branch, collision handling (rebase and renumber), RPI flow with explicit approval gate, PR delivery, and `rpi-kit`'s template hygiene (keeping `docs/tasks/` free of finished meta-tasks on the default branch).
-  - Keep concise and vendor-neutral.
-- **Acceptance criteria**:
-  - `README.md` is consistent with `AGENTS.md` and `scripts/check.sh` on items 9, 10, and PR delivery.
-  - No tool-specific references.
+- **Changes**: Document creating a project (Use this template / clone without `.git`), template hygiene (removing `docs/tasks/[0-9][0-9][0-9][0-9]-*` when cloning before post-0003 cleanup), starting a task with `task.yaml`, collision rule (rebase/renumber), RPI flow + approval gate + PR delivery, and `sh scripts/check.sh`. Keep concise and vendor-neutral.
+- **Acceptance criteria**: `AC-8`.
 
-### 5. Harden `scripts/check.sh` (items 11–15)
+### 6. Rework `scripts/check.sh` around the flat YAML subset parser
 - **Files**: `scripts/check.sh`
 - **Changes**:
-  - **Strip UTF-8 BOM** (`\xef\xbb\xbf`) on line 1 in `extract_frontmatter()` before checking `---`.
-  - **Minimal YAML scalar parser** replacing lines `41-103`:
-    - Require at least one space/tab after `key:` when a value is present (accept empty `key:` or `key:   `; reject `key:<non-space>` with clear error message).
-    - Detect and reject duplicate keys within the same frontmatter block with a clear error message.
-    - Reject block scalars starting with `>` or `|` (including `>-`, `|+`, etc.) with a clear error message.
-    - Plain scalars: trim leading/trailing whitespace and strip trailing `# ...` comments (preceded by start-of-value or whitespace).
-    - Single-quoted `'...'` and double-quoted `"..."` scalars: no escape sequences (reject `\` inside `"..."` and reject `''` or trailing non-comment text after the closing quote; reject unclosed quotes) with clear error messages.
-    - Continue accepting `status: "draft"`, `status: 'draft'`, and `status: draft # comment`.
-  - **Outside `_template/` artifact checks**:
-    - `phase` ∈ `{research, plan, implement}` and matches filename (`research.md`→`research`, `plan.md`→`plan`, `log.md`→`implement`).
-    - `updated` matches strict ISO date `^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`.
-    - `task` equals the containing folder name.
-    - Reject template placeholders: `<tool>`, `<model>`, `NNNN-slug`, `YYYY-MM-DD` (allow `unknown`, `unspecified`).
-  - **Cross-file coherence per task folder (outside `_template/`)**:
-    - `plan.md` with `status: approved` or `done` must have valid non-empty `approved_by` (no placeholder) and valid ISO-date `approved_at` (no placeholder).
-    - `log.md` with `status: done` requires `plan.md` to exist and have `status: done`.
-    - `plan.md` with `status: approved` or `done` fails if `research.md` exists and is not `status: done`, unless `plan.md` body contains `Research: skipped`.
-  - Preserve strict POSIX `sh` / `dash`, `set -eu`, zero external dependencies beyond POSIX utilities, and full failure accumulation before exiting.
-- **Acceptance criteria**:
-  - `sh scripts/check.sh` and `dash scripts/check.sh` pass on the repo.
-  - Every row in the negative-test matrix below fails/passes as expected in a temporary copy (not committed to the repo).
+  - Keep `#!/bin/sh`, `set -eu`, POSIX-only utilities, `sh` and `dash` compatibility, and full failure accumulation before exit.
+  - Strip optional leading UTF-8 BOM (`\xef\xbb\xbf`) on line 1 for both `task.yaml` and `SKILL.md`.
+  - Implement a single `check_flat_yaml()` / `flat_yaml_get()` parser shared by `task.yaml` and `SKILL.md` frontmatter:
+    - Accept only blank lines, standalone comment lines (`^[ \t]*#`), and `key: "value"` (`^[a-z][a-z0-9_]*: "[^"\\]*"$`).
+    - Reject with clear error messages: missing space after colon, unquoted values, single-quoted values, escape sequences (`\` inside quotes), unclosed quotes, trailing inline comments/garbage after closing quote, nesting/indented keys, lists (`- `), anchors (`&`), aliases (`*`), block scalars (`>`, `|`), multi-line values, and duplicate keys.
+  - Required files list adds `docs/tasks/_template/task.yaml`.
+  - Reject any `*.md` file inside `docs/tasks/<task>/` that starts with `---` frontmatter (after optional BOM strip).
+  - Validate every `docs/tasks/<task>/task.yaml` (including `_template`):
+    - All 18 required keys present; `schema` must be `"1"` (missing or unknown fails).
+    - `status` ∈ `{draft, approved, in_review, done}`; `phase` ∈ `{research, plan, implement}`.
+  - Additional checks outside `_template/`:
+    - `id` equals containing folder name.
+    - `updated` matches ISO date `^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`.
+    - `approved_at`, if non-empty, matches ISO date.
+    - No template placeholders remain (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `NNNN-slug`, `YYYY-MM-DD`, `<reason>`). Non-placeholders `unknown` and `unspecified` are allowed.
+    - Expected `.md` files exist for current phase:
+      - `research.md` required when `phase` is `research`, OR when `phase` is `plan`/`implement` and `research_skipped_reason` is empty (exempt pre-0003 migrated tasks where `approved_by` is `"unrecorded (pre-0003)"`).
+      - `plan.md` required when `phase` is `plan` or `implement`.
+      - `log.md` required when `phase` is `implement`.
+    - Approval coherence: when `status` is `approved`, `in_review`, or `done`, `approved_by` must be non-empty, and `approved_at` must be a valid ISO date — except when `approved_by` is `"unrecorded (pre-0003)"` (migrated pre-0003 tasks).
+    - Review/PR coherence: when `status` is `in_review` or `done`, `pull_request` must be non-empty — except when `approved_by` is `"unrecorded (pre-0003)"`.
+  - Validate `.agents/skills/*/SKILL.md` frontmatter with the same flat-subset parser; `name` and `description` non-empty and `name` matches folder name.
+- **Acceptance criteria**: `AC-9`, `AC-10`.
 
-### 6. Remove `docs/tasks/0001-bootstrap/` and `docs/tasks/0002-review-frontmatter/` (item 9)
-- **Files**: delete `docs/tasks/0001-bootstrap/*` and `docs/tasks/0002-review-frontmatter/*`
-- **Rationale**: Per item 9 Option 1, downstream projects created from the template must not inherit `rpi-kit`'s task history. Removing `0001` and `0002` also avoids fabricating legacy `approved_by`/`approved_at` metadata. Their full history remains in git/PRs. `0003-workflow-rules/` stays on the task branch for review.
-- **Acceptance criteria**:
-  - `docs/tasks/` contains only `_template/` and `0003-workflow-rules/` on this PR branch.
-  - `sh scripts/check.sh` and `dash scripts/check.sh` pass.
-
-### 7. Verify negative-test matrix, finalize PR (items 15, 19)
+### 7. Verify negative-test matrix and open PR
 - **Files**: `docs/tasks/0003-workflow-rules/log.md` (and PR description)
 - **Changes**:
-  - Run the full negative-test matrix in a temporary copy (`mktemp -d`) under both `sh` and `dash`, recording exact results in `log.md`. Delete the temporary directory afterward.
+  - Run the full negative-test matrix in a temporary copy (`mktemp -d`) under both `sh` and `dash`, record results in `log.md`, and remove the temp dir.
   - Run `sh scripts/check.sh`, `dash scripts/check.sh`, `wc -l AGENTS.md`, and vendor-neutral grep check.
-  - Push `task/0003-workflow-rules` and open a PR against `main` linking `docs/tasks/0003-workflow-rules/`, summarizing acceptance criteria and check results.
-  - Leave `plan.md` at `status: approved` and `log.md` at `status: draft` until review and QA pass (per item 4).
-- **Acceptance criteria**:
-  - PR opened against `main`; all matrix rows verified; no temp fixtures left in repo; working tree clean.
+  - Commit each work item separately to `task/0003-workflow-rules` with `log.md` entries referencing `AC-*` IDs.
+  - Push `task/0003-workflow-rules` and open PR against `main` linking `docs/tasks/0003-workflow-rules/` and summarizing acceptance criteria (`AC-1`–`AC-11`) and check results. Update `task.yaml` `pull_request` and set `status: "in_review"`.
+- **Acceptance criteria**: `AC-11`.
+
+## Acceptance criteria
+
+- `AC-1`: `wc -l AGENTS.md` is `<= 80`, vendor-neutral (no tool-specific names/paths), and defines all workflow rules (flat `task.yaml`, status lifecycle with `done` after PR merge, plan mode once, approval gate, scope-change pointer, defect loop, PR delivery, collision rule, template hygiene).
+- `AC-2`: No duplication of the plan-mode rule, full `task.yaml` field list, or full scope-change procedure between `AGENTS.md` and `.agents/skills/*/SKILL.md`.
+- `AC-3`: `docs/tasks/0001-bootstrap/task.yaml` and `docs/tasks/0002-review-frontmatter/task.yaml` exist with `schema: "1"`, accurate verifiable metadata (`0001`: `main`/`rpi-kit-bootstrap-implement`/`#2`; `0002`: `""` for branch/PR; both `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`), and all `.md` files in `0001`/`0002` have zero frontmatter and unchanged body prose.
+- `AC-4`: `docs/tasks/0003-workflow-rules/task.yaml` exists with `schema: "1"`, and its `.md` files have zero frontmatter; migration is recorded in `0003`'s `log.md` only.
+- `AC-5`: `docs/tasks/_template/task.yaml` exists with `schema: "1"` and double-quoted placeholders; `_template/{research,plan,log}.md` have no frontmatter; `_template/plan.md` has `## Amendments` and `AC-1`/`AC-2` style criteria.
+- `AC-6`: All three `SKILL.md` files have double-quoted `name` and `description` frontmatter passing the shared flat-subset parser, and retain `Inputs`, `Steps`, `Output`, `Exit criteria`.
+- `AC-7`: `rpi-plan/SKILL.md` removes "when applicable", removes the plan-mode sentence, and contains the full scope-change procedure; `rpi-implement/SKILL.md` stops on scope-changing deviations and does not mark `done` when `check.sh` first passes.
+- `AC-8`: `README.md` matches `AGENTS.md` and `scripts/check.sh` on `task.yaml`, PR delivery, collision handling, and template hygiene.
+- `AC-9`: `sh scripts/check.sh` and `dash scripts/check.sh` exit `0` on the finished repo with zero external dependencies beyond POSIX utilities.
+- `AC-10`: Every row in the negative-test matrix below fails/passes as specified in a temporary copy under both `sh` and `dash`, with no fixtures left in the repo.
+- `AC-11`: `task/0003-workflow-rules` is pushed and a PR is opened against `main` linking `docs/tasks/0003-workflow-rules/`, with `task.yaml` recording `pull_request` and `status: "in_review"`.
 
 ## Negative-test matrix for `scripts/check.sh`
 
-Each row runs in an isolated temporary copy under both `sh` and `dash` (fixtures never committed):
+Each row runs in an isolated temporary copy (`mktemp -d`) under both `sh` and `dash` (fixtures never committed):
 
 | # | Rule | Failing fixture | Expected | Passing fixture | Expected |
 |---|------|-----------------|----------|-----------------|----------|
-| 1 | Quoted & commented scalars (item 11) | `status: "draft" extra` | FAIL | `status: "draft"`, `status: 'draft'`, `status: draft # comment` | OK |
-| 2 | No escape sequences in quotes (item 11) | `tool: "foo\nbar"` and `tool: 'it''s'` | FAIL | `tool: "copilot-cli"` and `tool: 'copilot-cli'` | OK |
-| 3 | Unclosed quote (item 11) | `status: "draft` | FAIL | `status: "draft"` | OK |
-| 4 | Missing space after colon (item 12) | `status:draft` | FAIL | `status: draft` | OK |
-| 5 | Duplicate key (item 12) | two `status:` lines in same frontmatter | FAIL | single `status:` line | OK |
-| 6 | Block scalar (item 12) | `model: |` and `model: >` | FAIL | `model: gemini-helium` | OK |
-| 7 | UTF-8 BOM tolerance (item 12) | N/A (accepted) | — | `\xef\xbb\xbf---` on line 1 | OK |
-| 8 | `phase` enum & filename match (item 13) | `phase: review` and `phase: plan` in `research.md` | FAIL | `research.md`=`research`, `plan.md`=`plan`, `log.md`=`implement` | OK |
-| 9 | `updated` ISO date (item 13) | `updated: 2026-13-01` and `updated: 20-12-2026` | FAIL | `updated: 2026-12-20` | OK |
-| 10 | `task` matches folder name (item 13) | `task: 9999-other` in `0003-workflow-rules/` | FAIL | `task: 0003-workflow-rules` | OK |
-| 11 | No placeholders outside `_template/` (item 13) | `tool: <tool>`, `model: <model>`, `task: NNNN-slug`, `updated: YYYY-MM-DD` | FAIL | `tool: unknown`, `model: unspecified` | OK |
-| 12 | Approval fields required (item 14) | `plan.md` `status: approved` or `done` without `approved_by` or `approved_at` | FAIL | `plan.md` `status: approved` with `approved_by` and ISO `approved_at` | OK |
-| 13 | `log.md` done requires `plan.md` done (item 14) | `log.md` `status: done` with `plan.md` `status: approved` | FAIL | both `status: done` (with approval fields) | OK |
-| 14 | `plan.md` requires `research.md` done unless skipped (item 14) | `plan.md` `status: approved` while `research.md` is `status: draft` (no skip line) | FAIL | `research.md` `status: done`, OR `plan.md` contains `Research: skipped` | OK |
-| 15 | Failure accumulation (item 15) | multiple invalid keys/files in same run | FAIL listing all errors | valid repo | OK |
+| 1 | Unquoted value | `status: draft` in `task.yaml` | FAIL | `status: "draft"` | OK |
+| 2 | Single-quoted value | `status: 'draft'` in `task.yaml` | FAIL | `status: "draft"` | OK |
+| 3 | Escape sequence in double quotes | `implement_tool: "foo\nbar"` | FAIL | `implement_tool: "copilot-cli"` | OK |
+| 4 | Unclosed quote | `status: "draft` | FAIL | `status: "draft"` | OK |
+| 5 | Trailing inline comment | `status: "draft" # note` | FAIL | `# note` on its own line | OK |
+| 6 | Missing space after colon | `status:"draft"` | FAIL | `status: "draft"` | OK |
+| 7 | Duplicate key | two `status:` lines in `task.yaml` | FAIL | single `status:` line | OK |
+| 8 | Nesting / indented key | `  child: "val"` | FAIL | top-level `key: "val"` | OK |
+| 9 | List item | `- "item"` | FAIL | flat `key: "val"` | OK |
+| 10 | Anchor / alias | `id: &a "0003-workflow-rules"` or `type: *a` | FAIL | `type: "chore"` | OK |
+| 11 | Block scalar / multi-line | `research_skipped_reason: \|` or `>` | FAIL | `research_skipped_reason: ""` | OK |
+| 12 | UTF-8 BOM tolerance | N/A (accepted) | — | `\xef\xbb\xbfschema: "1"` in `task.yaml` and `\xef\xbb\xbf---` in `SKILL.md` | OK |
+| 13 | Missing / unknown `schema` | omit `schema` or `schema: "2"` | FAIL | `schema: "1"` | OK |
+| 14 | Stray frontmatter in task `.md` | `---\nstatus: draft\n---` at top of `research.md` | FAIL | prose starting with `# Research:` | OK |
+| 15 | `SKILL.md` uses same flat subset | unquoted `name: rpi-plan` or single-quoted `description: '...'` | FAIL | double-quoted `name` and `description` | OK |
+| 16 | `id` matches folder name | `id: "9999-other"` in `0003-workflow-rules/task.yaml` | FAIL | `id: "0003-workflow-rules"` | OK |
+| 17 | `status` and `phase` enums | `status: "foo"` or `phase: "review"` | FAIL | `status: "in_review"`, `phase: "implement"` | OK |
+| 18 | ISO date checks | `updated: "2026-13-01"` or `approved_at: "20-12-2026"` | FAIL | `updated: "2026-12-20"`, `approved_at: "2026-12-20"` | OK |
+| 19 | Placeholders outside `_template/` | `plan_tool: "<tool>"` or `updated: "YYYY-MM-DD"` | FAIL | `plan_tool: "unknown"`, `plan_model: "unspecified"` | OK |
+| 20 | Required `.md` files for phase | `phase: "plan"` with `plan.md` deleted; or `phase: "plan"` with `research.md` deleted and `research_skipped_reason: ""` | FAIL | `phase: "plan"` with `plan.md` and `research_skipped_reason: "trivial"` | OK |
+| 21 | Approval coherence | `status: "approved"` with `approved_by: ""` or `approved_at: ""` | FAIL | `status: "approved"` with `approved_by: "alice (chat)"`, `approved_at: "2026-12-20"` | OK |
+| 22 | Migrated pre-0003 task exception | `status: "done"` with `approved_by: "unrecorded (pre-0003)"` AND invalid `approved_at: "not-a-date"` | FAIL | `0001-bootstrap` & `0002-review-frontmatter` with `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""` | OK |
+| 23 | `in_review`/`done` require `pull_request` | new task `status: "in_review"` with `pull_request: ""` | FAIL | `status: "in_review"` with `pull_request: "#3"` | OK |
+| 24 | Failure accumulation | multiple invalid keys/files in same run | FAIL listing all errors | valid repo | OK |
 
 ## Risks
 
-- **POSIX `awk` differences (`mawk` vs `gawk` vs busybox)**: Keep regexes POSIX ERE (`[0-9]`, no `\d`), avoid `match()` 3-argument form, and verify under both `sh` and `dash`.
-- **Single-quote handling in `awk`**: Pass quote char via `sprintf("%c", 39)` and avoid fragile shell escaping.
-- **Line budget on `AGENTS.md`**: Tight edits required to stay `<= 80` lines while covering all rules clearly; measure with `wc -l AGENTS.md`.
-- **Removing `0001`/`0002` from `docs/tasks/`**: Acceptable because git history and PRs retain them; confirm with human during plan approval.
-- **Circular approval timing**: Because `plan.md` itself is edited under the new rules, `plan.md` stays `status: approved` and `log.md` stays `status: draft` when the PR is opened; they move to `status: done` only after review and QA pass, right before merge.
+- **Tight `AGENTS.md` line budget (`<= 80` lines)**: Keep wording crisp and push procedural detail (scope-change procedure, step-by-step phase guides) into `.agents/skills/*/SKILL.md`.
+- **Template hygiene split (item 9)**: Keeping migrated `0001`/`0002` in `docs/tasks/` on this PR means downstream users clicking **Use this template** before a follow-up cleanup PR would still see them; documented cleanup command in `README.md` mitigates this until the cleanup PR runs.
+- **POSIX `awk` regexes**: Avoid `\d` and 3-arg `match()`; test every fixture under both `sh` and `dash`.
+- **Pre-0003 exception scoping**: Only `approved_by: "unrecorded (pre-0003)"` enables the migrated-task exception for empty `approved_at`, `pull_request`, and missing `research.md`; new tasks must still satisfy all coherence checks.
+- **No external `yaml` dependency**: `task.yaml` is intentionally a flat subset (`key: "value"`), which is valid YAML 1.2 for standard parsers as well.
 
 ## Out of scope
 
 - GitHub Actions / CI workflows.
-- Adding a permanent test-fixture directory to the repository.
+- Permanent test-fixture directory in the repository.
 - Tool-specific configuration files or integrations.
-- Automated `git` / PR enforcement scripts inside `scripts/check.sh`.
+- Deleting `0001-bootstrap` / `0002-review-frontmatter` in this task (deferred to a post-`0003` template-hygiene cleanup PR).
 
 ## Amendments
+
 
