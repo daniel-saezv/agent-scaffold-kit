@@ -51,3 +51,12 @@
 - Actions: Updated `scripts/install.sh` hook-chaining hint from `sh scripts/check.sh` to `sh scripts/rpi-check.sh` and updated its reconcile recommendation (preserving `reconcile these files`) to make install the first commit of the adoption task on the same branch and draft PR; updated `skills/install-rpi-kit/SKILL.md` so step 8 gates only on `sh scripts/rpi-check.sh`, step 9 commits install as the first commit of the adoption task, step 10 opens a draft PR, and step 11 starts the adoption task reusing that branch and draft PR until Verify passes every check in `sh scripts/check.sh`; added assertions for the hook-chaining hint and `install-rpi-kit` step 8/step 10 in `scripts/test-install.sh`.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` exited 0 (`rpi-check: OK`, `OK`); `sh scripts/test-install.sh` exited 0 (72 cases).
+
+### 2026-12-20 (WI-5)
+
+- Work item: WI-5 (AC-10, AC-11)
+- Implemented by: copilot / gemini-helium
+- Preflight: clean working tree after WI-4 push (`6e6a593`); synced with `origin/main`.
+- Actions: Bumped release version to `0.3.1` in `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md` (`Pinned version:`), and `README.md` (`scripts/upgrade.sh` example); updated `README.md` and `docs/DEVELOPMENT.md` for the `0.3.1` adoption flow and `pre-push` running `scripts/rpi-check.sh`.
+- Deviations: none.
+- Check results: all 8 commands in `docs/DEVELOPMENT.md` exited 0 (`sh`/`dash` `check.sh`: `rpi-check: OK`, `OK`; `sh`/`dash` `test-rpi-check.sh`: 242 cases, 48 rules, 18 hook runs; `sh`/`dash` `test-install.sh`: 72 cases; `sh`/`dash` `test-upgrade.sh`: 22 cases).
