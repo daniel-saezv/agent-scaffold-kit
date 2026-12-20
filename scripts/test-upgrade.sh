@@ -89,7 +89,7 @@ for shell in sh dash; do
 	cases=$((cases + 1))
 	fresh="$suite/fresh-$shell"
 	"$shell" "$installer" "$fresh" > /dev/null 2>&1
-	assert_eq "version file ($shell)" "$(cat "$fresh/.agents/rpi/VERSION")" "0.2.0"
+	assert_eq "version file ($shell)" "$(cat "$fresh/.agents/rpi/VERSION")" "$version"
 	assert_eq "schemas file ($shell)" "$(cat "$fresh/.agents/rpi/task-schemas.txt")" "1
 2"
 

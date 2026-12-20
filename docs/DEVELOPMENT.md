@@ -68,9 +68,22 @@ sh scripts/install.sh /path/to/target-repo
 
 `skills/install-rpi-kit/SKILL.md` is a kit-only skill in Agent Skills format that tells any agent how to install rpi-kit into its current repository (fetch a pinned version, dry-run, wait for approval, install, check, deliver on a new branch with a pull request). It is intentionally **not** exported (not in `.agents/rpi/export-paths.txt`) and does not live under `.agents/skills/`, so it is neither framework-owned nor picked up as a skill of the kit's own repository. `scripts/test-install.sh` checks its frontmatter (`name` equal to the folder name, lowercase letters, digits, and single hyphens of at most 64 characters; nonblank `description` of at most 1024 characters), that its `Pinned version:` line equals `.agents/rpi/VERSION`, that the manifest does not list `skills`, and that an install does not create `skills/`.
 
-When releasing a version: bump `.agents/rpi/VERSION`, set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` to the same value, and push the tag `v<version>` on the release commit. The skill fetches that tag by default.
+The skill fetches the tag `v<version>` by default; see [Releasing](#releasing) for the steps.
 
 `scripts/install.sh` copies each manifest entry and each seed from `.agents/rpi/seeds/` without overwriting any existing file, and sets `core.hooksPath` to `.agents/rpi/hooks` when the target is a git repository with no conflicting `core.hooksPath`. `scripts/install.sh` never upgrades.
+
+## Releasing
+
+A release is a version bump merged to the base branch, followed by a tag. Do the release as a dedicated workflow task, because `.agents/rpi/VERSION` is framework-owned.
+
+1. Write the new `MAJOR.MINOR.PATCH` to `.agents/rpi/VERSION`.
+2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`; the tests do not hardcode the version.
+3. Run the eight commands listed under "Framework development"; all must exit 0.
+4. Merge the pull request to the base branch.
+5. After the merge, the human creates and pushes the annotated tag on the merge result: `git tag -a v<version> -m "rpi-kit <version>" <commit>` and `git push origin v<version>`. Agents never create the tag.
+6. Check the tag: `git clone --depth 1 --branch v<version> <repository-url> <empty-dir>` and confirm that `<empty-dir>/.agents/rpi/VERSION` equals `<version>`.
+
+Until the tag exists, the install skill reports a missing tag and asks for a commit hash. `scripts/test-install.sh` ignores the caller's global and system git configuration (it unsets `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, and related variables and uses an empty `HOME`), so it passes regardless of the environment.
 
 ## Upgrading a project
 
