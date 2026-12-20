@@ -138,6 +138,264 @@ for shell in sh dash; do
 	assert_contains "custom-hooks warning ($shell)" "$err_text" ".custom-hooks"
 done
 
+# ---------------------------------------------------------------------------
+# Existing agent setups: dry-run, consent, marked blocks, conflicts, hooks.
+# ---------------------------------------------------------------------------
+RF_BEGIN='<!-- rpi-kit:begin read-first -->'
+RF_END='<!-- rpi-kit:end read-first -->'
+
+# snapshot DIR: names, link targets, and checksums of everything under DIR.
+snapshot() {
+	(
+		cd -- "$1"
+		find . -path ./.git -prune -o -print | LC_ALL=C sort
+		find . -path ./.git -prune -o -type l -exec sh -c 'for l; do printf "%s -> %s\n" "$l" "$(readlink "$l")"; done' sh {} +
+		find . -path ./.git -prune -o -type f -exec cksum {} + | LC_ALL=C sort
+	)
+}
+
+count_of() {
+	grep -c -F -- "$2" "$1" || :
+}
+
+# remove_block FILE: the documented removal recipe, written to stdout.
+remove_block() {
+	sed '/rpi-kit:begin read-first/,/rpi-kit:end read-first/d' "$1"
+}
+
+# new_setup NAME: a git repo with several instruction files and a check.sh.
+new_setup() {
+	ns_dir="$suite/$1"
+	mkdir -p "$ns_dir/.github" "$ns_dir/scripts"
+	git -C "$ns_dir" init -q
+	printf '# Agents\nproject rules\n' > "$ns_dir/AGENTS.md"
+	ln -s AGENTS.md "$ns_dir/CLAUDE.md"
+	printf 'gemini rules' > "$ns_dir/GEMINI.md"
+	printf 'cursor rule\r\nsecond\r\n' > "$ns_dir/.cursorrules"
+	printf 'copilot rules\n' > "$ns_dir/.github/copilot-instructions.md"
+	printf '#!/bin/sh\necho project check\nexit 0\n' > "$ns_dir/scripts/check.sh"
+}
+
+for shell in sh dash; do
+	# AC-1, AC-13: dry-run changes nothing, reports the plan, lists instruction files.
+	cases=$((cases + 1))
+	new_setup "dry-$shell"
+	target="$suite/dry-$shell"
+	before=$(snapshot "$target")
+	"$shell" "$installer" --dry-run "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "dry-run ($shell)" "expected exit 0"
+	assert_eq "dry-run unchanged ($shell)" "$(snapshot "$target")" "$before"
+	out_text=$(cat "$suite/out")
+	assert_contains "dry-run plan ($shell)" "$out_text" "Planned edits to existing files (5)"
+	assert_contains "dry-run check.sh ($shell)" "$out_text" "scripts/check.sh: add run-check block"
+	assert_contains "dry-run instruction list ($shell)" "$out_text" "Agent instruction files found"
+	assert_contains "dry-run reconcile ($shell)" "$out_text" "reconcile these files"
+	[ -z "$(git -C "$target" config --local --get core.hooksPath || :)" ] || fail_case "dry-run ($shell)" "core.hooksPath was changed"
+	rc=0
+	"$shell" "$installer" --dry-run "$suite/dry-new-$shell" > /dev/null 2>&1 < /dev/null || rc=$?
+	assert_eq "dry-run new target rc ($shell)" "$rc" "0"
+	[ ! -e "$suite/dry-new-$shell" ] || fail_case "dry-run ($shell)" "dry-run created the target directory"
+
+	# AC-2: same-named skills refuse, changing nothing; identical copies do not.
+	cases=$((cases + 1))
+	new_setup "skill-$shell"
+	target="$suite/skill-$shell"
+	mkdir -p "$target/.claude/skills/rpi-verify"
+	printf 'someone else\n' > "$target/.claude/skills/rpi-verify/SKILL.md"
+	before=$(snapshot "$target")
+	for flags in "" "--yes"; do
+		rc=0
+		# shellcheck disable=SC2086
+		"$shell" "$installer" $flags "$target" > "$suite/out" 2> "$suite/err" < /dev/null || rc=$?
+		[ "$rc" -ne 0 ] || fail_case "skill-conflict ($shell $flags)" "expected non-zero exit"
+		assert_eq "skill-conflict unchanged ($shell $flags)" "$(snapshot "$target")" "$before"
+		assert_contains "skill-conflict message ($shell $flags)" "$(cat "$suite/err")" 'skill "rpi-verify" already exists at .claude/skills/rpi-verify'
+	done
+	rm -rf "$target/.claude"
+	mkdir -p "$target/.agents/skills"
+	cp -R "$repo/.agents/skills/rpi-plan" "$target/.agents/skills/rpi-plan"
+	"$shell" "$installer" "$target" > /dev/null 2>&1 < /dev/null || fail_case "skill-identical ($shell)" "identical skill copy must not refuse"
+	mkdir -p "$suite/skill-agents-$shell/.agents/skills/rpi-plan"
+	printf 'other\n' > "$suite/skill-agents-$shell/.agents/skills/rpi-plan/SKILL.md"
+	rc=0
+	"$shell" "$installer" "$suite/skill-agents-$shell" > /dev/null 2>&1 < /dev/null || rc=$?
+	[ "$rc" -ne 0 ] || fail_case "skill-conflict agents ($shell)" "expected non-zero exit"
+
+	# AC-6: no terminal and no --yes edits nothing existing but installs new files.
+	cases=$((cases + 1))
+	new_setup "noconsent-$shell"
+	target="$suite/noconsent-$shell"
+	cp -R "$target" "$suite/orig-$shell"
+	"$shell" "$installer" "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "no-consent ($shell)" "expected exit 0"
+	for f in AGENTS.md GEMINI.md .cursorrules .github/copilot-instructions.md scripts/check.sh; do
+		cmp -s "$suite/orig-$shell/$f" "$target/$f" || fail_case "no-consent ($shell)" "$f was edited without consent"
+	done
+	[ -f "$target/.agents/rpi/WORKFLOW.md" ] || fail_case "no-consent ($shell)" "new files were not installed"
+	assert_contains "no-consent pending ($shell)" "$(cat "$suite/out")" "sh scripts/install.sh --yes"
+
+	# AC-3, AC-4, AC-7, AC-8, AC-9, AC-11, AC-13: consent with --yes.
+	cases=$((cases + 1))
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "yes ($shell)" "expected exit 0"
+	out_text=$(cat "$suite/out")
+	summary_line=$(grep -n 'Planned edits to existing files' "$suite/out" | head -n 1 | cut -d: -f1)
+	edit_line=$(grep -n '^edit: ' "$suite/out" | head -n 1 | cut -d: -f1)
+	[ -n "$summary_line" ] && [ -n "$edit_line" ] && [ "$summary_line" -lt "$edit_line" ] || fail_case "yes summary first ($shell)" "summary must precede the first edit"
+	for f in AGENTS.md GEMINI.md .cursorrules .github/copilot-instructions.md; do
+		assert_eq "yes block count $f ($shell)" "$(count_of "$target/$f" "$RF_BEGIN")" "1"
+		grep -q -F '.agents/rpi/WORKFLOW.md' "$target/$f" || fail_case "yes pointer $f ($shell)" "block does not name WORKFLOW.md"
+	done
+	[ -L "$target/CLAUDE.md" ] || fail_case "yes symlink ($shell)" "CLAUDE.md is no longer a symlink"
+	assert_contains "yes linked note ($shell)" "$out_text" "linked: CLAUDE.md is the same file as AGENTS.md"
+	for f in .windsurfrules .clinerules CONVENTIONS.md .cursor; do
+		[ ! -e "$target/$f" ] || fail_case "yes no new tool files ($shell)" "$f must not be created"
+	done
+	grep -q "$(printf '\r')" "$target/.cursorrules" && [ "$(grep -c -v "$(printf '\r')\$" "$target/.cursorrules" || :)" -eq 0 ] || fail_case "yes CRLF ($shell)" "CRLF file got non-CRLF lines"
+	assert_contains "yes check.sh ($shell)" "$(cat "$target/scripts/check.sh")" "rpi-kit:begin run-check"
+	sh "$target/scripts/check.sh" > /dev/null 2>&1 || fail_case "yes check.sh runs ($shell)" "edited check.sh failed"
+	# Idempotent rerun.
+	after_first=$(snapshot "$target")
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "rerun ($shell)" "expected exit 0"
+	assert_eq "rerun unchanged ($shell)" "$(snapshot "$target")" "$after_first"
+	assert_contains "rerun present ($shell)" "$(cat "$suite/out")" "present: read-first block in AGENTS.md"
+	# Removal by markers restores the original bytes.
+	for f in AGENTS.md .cursorrules .github/copilot-instructions.md; do
+		remove_block "$target/$f" > "$suite/removed"
+		cmp -s "$suite/removed" "$suite/orig-$shell/$f" || fail_case "remove block $f ($shell)" "removal did not restore the original bytes"
+	done
+	# AC-18: a file without a final newline is restored plus exactly that one newline.
+	remove_block "$target/GEMINI.md" > "$suite/removed"
+	{ cat "$suite/orig-$shell/GEMINI.md"; printf '\n'; } > "$suite/expected"
+	cmp -s "$suite/removed" "$suite/expected" || fail_case "remove block GEMINI.md ($shell)" "removal did not restore the original plus one final newline"
+	sed '/rpi-kit:begin run-check/,/rpi-kit:end run-check/d' "$target/scripts/check.sh" > "$suite/removed"
+	cmp -s "$suite/removed" "$suite/orig-$shell/scripts/check.sh" || fail_case "remove run-check ($shell)" "removal did not restore check.sh"
+
+	# AC-5: check.sh variants.
+	cases=$((cases + 1))
+	target="$suite/chk-$shell"
+	mkdir -p "$target/scripts"
+	printf '#!/bin/sh\necho no exit' > "$target/scripts/check.sh"
+	"$shell" "$installer" --yes "$target" > /dev/null 2>&1 < /dev/null || fail_case "check.sh append ($shell)" "expected exit 0"
+	sh "$target/scripts/check.sh" > /dev/null 2>&1 || fail_case "check.sh append ($shell)" "edited check.sh failed"
+	rm -f "$target/.agents/rpi/WORKFLOW.md"
+	rc=0
+	sh "$target/scripts/check.sh" > /dev/null 2>&1 || rc=$?
+	[ "$rc" -ne 0 ] || fail_case "check.sh fails with workflow ($shell)" "failing rpi-check.sh must fail check.sh"
+	target="$suite/chk-py-$shell"
+	mkdir -p "$target/scripts"
+	printf '#!/usr/bin/env python3\nprint(1)\n' > "$target/scripts/check.sh"
+	cp "$target/scripts/check.sh" "$suite/py-before"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "check.sh python ($shell)" "expected exit 0"
+	cmp -s "$suite/py-before" "$target/scripts/check.sh" || fail_case "check.sh python ($shell)" "non-shell check.sh was edited"
+	assert_contains "check.sh python note ($shell)" "$(cat "$suite/out")" "manual: scripts/check.sh is not a shell script"
+	target="$suite/chk-wired-$shell"
+	mkdir -p "$target/scripts"
+	printf '#!/bin/sh\nsh scripts/rpi-check.sh\n' > "$target/scripts/check.sh"
+	cp "$target/scripts/check.sh" "$suite/wired-before"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "check.sh wired ($shell)" "expected exit 0"
+	cmp -s "$suite/wired-before" "$target/scripts/check.sh" || fail_case "check.sh wired ($shell)" "already wired check.sh was edited"
+
+	# AC-17: a file that already names WORKFLOW.md outside the markers gets no block.
+	cases=$((cases + 1))
+	target="$suite/points-$shell"
+	mkdir -p "$target"
+	printf 'See .agents/rpi/WORKFLOW.md\n' > "$target/AGENTS.md"
+	printf 'plain\n' > "$target/CLAUDE.md"
+	cp "$target/AGENTS.md" "$suite/points-before"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "points ($shell)" "expected exit 0"
+	cmp -s "$suite/points-before" "$target/AGENTS.md" || fail_case "points ($shell)" "file that already names WORKFLOW.md was edited"
+	assert_contains "points note ($shell)" "$(cat "$suite/out")" "points: AGENTS.md already references"
+	assert_eq "points other file edited ($shell)" "$(count_of "$target/CLAUDE.md" "$RF_BEGIN")" "1"
+
+	# AC-21: a CRLF shell check.sh is reported for manual wiring and not edited.
+	cases=$((cases + 1))
+	target="$suite/crlf-chk-$shell"
+	mkdir -p "$target/scripts"
+	printf '#!/bin/sh\r\necho hi\r\n' > "$target/scripts/check.sh"
+	cp "$target/scripts/check.sh" "$suite/crlf-before"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "crlf check.sh ($shell)" "expected exit 0"
+	cmp -s "$suite/crlf-before" "$target/scripts/check.sh" || fail_case "crlf check.sh ($shell)" "CRLF check.sh was edited"
+	assert_contains "crlf check.sh note ($shell)" "$(cat "$suite/out")" "manual: scripts/check.sh has CRLF line endings"
+
+	# AC-19: the pending rerun command quotes a target path with spaces.
+	cases=$((cases + 1))
+	target="$suite/sp ace's-$shell"
+	mkdir -p "$target"
+	printf 'rules\n' > "$target/AGENTS.md"
+	"$shell" "$installer" "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "pending quote ($shell)" "expected exit 0"
+	rerun=$(sed -n "s/^  sh scripts\/install.sh --yes //p" "$suite/out")
+	[ -n "$rerun" ] || fail_case "pending quote ($shell)" "no rerun command printed"
+	eval "set -- $rerun"
+	assert_eq "pending quote arg count ($shell)" "$#" "1"
+	assert_eq "pending quote arg value ($shell)" "$1" "$target"
+
+	# AC-20: core.hooksPath from the global git config counts as another hook manager.
+	cases=$((cases + 1))
+	target="$suite/globalhook-$shell"
+	mkdir -p "$target" "$suite/home-$shell"
+	git -C "$target" init -q
+	printf '[core]\n\thooksPath = /somewhere/else\n' > "$suite/home-$shell/.gitconfig"
+	HOME="$suite/home-$shell" XDG_CONFIG_HOME="$suite/home-$shell/xdg" GIT_CONFIG_NOSYSTEM=1 "$shell" "$installer" "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "global hooksPath ($shell)" "expected exit 0"
+	[ -z "$(git -C "$target" config --local --get core.hooksPath || :)" ] || fail_case "global hooksPath ($shell)" "local core.hooksPath was set over a global one"
+	assert_contains "global hooksPath message ($shell)" "$(cat "$suite/err")" "framework hooks are NOT active"
+	printf '[core]\n\thooksPath = .agents/rpi/hooks\n' > "$suite/home-$shell/.gitconfig"
+	HOME="$suite/home-$shell" XDG_CONFIG_HOME="$suite/home-$shell/xdg" GIT_CONFIG_NOSYSTEM=1 "$shell" "$installer" "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "global hooksPath ours ($shell)" "expected exit 0"
+	assert_contains "global hooksPath ours ($shell)" "$(cat "$suite/out")" "already"
+
+	# AC-10: malformed markers are reported and not edited.
+	cases=$((cases + 1))
+	target="$suite/bad-$shell"
+	mkdir -p "$target"
+	printf 'x\n%s\nno end\n' "$RF_BEGIN" > "$target/CLAUDE.md"
+	printf 'dup\n%s\n%s\n%s\n%s\n' "$RF_BEGIN" "$RF_END" "$RF_BEGIN" "$RF_END" > "$target/GEMINI.md"
+	printf 'stray\n%s\n' "$RF_END" > "$target/CONVENTIONS.md"
+	printf 'fine\n' > "$target/.windsurfrules"
+	cp "$target/CLAUDE.md" "$suite/bad-claude"
+	"$shell" "$installer" --yes "$target" > "$suite/out" 2> /dev/null < /dev/null || fail_case "malformed ($shell)" "expected exit 0"
+	cmp -s "$suite/bad-claude" "$target/CLAUDE.md" || fail_case "malformed ($shell)" "malformed file was edited"
+	assert_eq "malformed count ($shell)" "$(grep -c '^ *malformed: ' "$suite/out" || :)" "3"
+	assert_eq "malformed other file edited ($shell)" "$(count_of "$target/.windsurfrules" "$RF_BEGIN")" "1"
+
+	# AC-12: other hook managers leave git config alone and report chaining.
+	for signal in husky lefthook precommit gitHook packagejson; do
+		cases=$((cases + 1))
+		target="$suite/hook-$signal-$shell"
+		mkdir -p "$target"
+		git -C "$target" init -q
+		case $signal in
+			husky) mkdir -p "$target/.husky" ;;
+			lefthook) printf 'pre-push:\n' > "$target/lefthook.yml" ;;
+			precommit) printf 'repos: []\n' > "$target/.pre-commit-config.yaml" ;;
+			gitHook) printf '#!/bin/sh\nexit 0\n' > "$target/.git/hooks/pre-push"; chmod +x "$target/.git/hooks/pre-push" ;;
+			packagejson) printf '{"devDependencies":{"husky":"9"}}\n' > "$target/package.json" ;;
+		esac
+		"$shell" "$installer" "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "hook-$signal ($shell)" "expected exit 0"
+		[ -z "$(git -C "$target" config --local --get core.hooksPath || :)" ] || fail_case "hook-$signal ($shell)" "core.hooksPath was changed"
+		err_text=$(cat "$suite/err")
+		assert_contains "hook-$signal inactive ($shell)" "$err_text" "framework hooks are NOT active"
+		assert_contains "hook-$signal chain ($shell)" "$err_text" "sh .agents/rpi/hooks/pre-push"
+	done
+done
+
+# AC-7: the interactive prompt, through a pseudo terminal when script(1) exists.
+for shell in sh dash; do
+	cases=$((cases + 1))
+	if ! command -v script > /dev/null 2>&1 || ! script -qec true /dev/null > /dev/null 2>&1; then
+		printf 'SKIP: prompt test (%s): script(1) with -c is not available\n' "$shell" >&2
+		continue
+	fi
+	for answer in n y; do
+		new_setup "tty-$answer-$shell"
+		target="$suite/tty-$answer-$shell"
+		before=$(cat "$target/AGENTS.md")
+		(sleep 1; if [ "$answer" = y ]; then printf 'y\n'; else printf '\n'; fi; sleep 1) | script -qec "$shell $installer $target" /dev/null > "$suite/out" 2> /dev/null || :
+		assert_contains "prompt shown ($shell $answer)" "$(cat "$suite/out")" "[y/N]"
+		if [ "$answer" = y ]; then
+			assert_eq "prompt yes ($shell)" "$(count_of "$target/AGENTS.md" "$RF_BEGIN")" "1"
+		else
+			assert_eq "prompt default no ($shell)" "$(cat "$target/AGENTS.md")" "$before"
+		fi
+	done
+done
+
 if [ "$failures" -ne 0 ]; then
 	printf 'test-install: FAIL (%d failure(s) in %d cases)\n' "$failures" "$cases" >&2
 	exit 1

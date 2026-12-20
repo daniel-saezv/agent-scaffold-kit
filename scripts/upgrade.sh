@@ -157,6 +157,43 @@ elif [ -d "$TARGET/docs/tasks" ]; then
 	done
 fi
 
+# Recognize install.sh's marked blocks. They are never rewritten; malformed
+# markers (unpaired or duplicate) refuse the upgrade before any change.
+block_state() {
+	awk -v b="$2" -v e="$3" '
+		index($0, b) { nb++; if (open) bad = 1; open = 1; next }
+		index($0, e) { ne++; if (!open) bad = 1; open = 0; next }
+		END {
+			if (nb == 0 && ne == 0 && !bad) print "none"
+			else if (nb == 1 && ne == 1 && !bad && !open) print "present"
+			else print "malformed"
+		}' "$1"
+}
+
+BLOCK_FILES=$(mktemp)
+{
+	for bf in AGENTS.md CLAUDE.md GEMINI.md .github/copilot-instructions.md .cursorrules .windsurfrules .clinerules CONVENTIONS.md; do
+		[ ! -f "$TARGET/$bf" ] || printf '%s\n' "$bf"
+	done
+	for bf in "$TARGET"/.cursor/rules/*.md "$TARGET"/.cursor/rules/*.mdc "$TARGET"/.github/instructions/*.instructions.md; do
+		[ ! -f "$bf" ] || printf '%s\n' "${bf#"$TARGET"/}"
+	done
+} > "$BLOCK_FILES"
+while IFS= read -r bf || [ -n "$bf" ]; do
+	[ -n "$bf" ] || continue
+	case $(block_state "$TARGET/$bf" '<!-- rpi-kit:begin read-first -->' '<!-- rpi-kit:end read-first -->') in
+		present) printf 'block present (kept as is): %s read-first\n' "$bf" ;;
+		malformed) problem "$bf: malformed rpi-kit read-first markers; fix or remove them by hand" ;;
+	esac
+done < "$BLOCK_FILES"
+rm -f -- "$BLOCK_FILES"
+if [ -f "$TARGET/scripts/check.sh" ]; then
+	case $(block_state "$TARGET/scripts/check.sh" '# rpi-kit:begin run-check' '# rpi-kit:end run-check') in
+		present) printf 'block present (kept as is): scripts/check.sh run-check\n' ;;
+		malformed) problem "scripts/check.sh: malformed rpi-kit run-check markers; fix or remove them by hand" ;;
+	esac
+fi
+
 [ "$PROBLEMS" -eq 0 ] || die "refusing to upgrade $TARGET; nothing was changed"
 
 # Stage every framework-owned path before touching the target.

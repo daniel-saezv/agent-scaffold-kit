@@ -145,5 +145,6 @@ Modify framework-owned files only in a dedicated workflow task, never incidental
 
 - **Framework-owned (replaced on upgrade):** `.agents/rpi/`, `.agents/skills/rpi-*`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
 - **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `README.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
+- **Marked blocks:** the only edits the installer makes to project-owned files are blocks between `rpi-kit:begin <name>` and `rpi-kit:end <name>` markers (`read-first` in agent instruction files, `run-check` in `scripts/check.sh`), made only with human consent. Upgrade recognizes them and never rewrites them. Delete the lines from the begin marker through the end marker to remove one.
 - **Upgrade:** `scripts/upgrade.sh <target-dir> <version>`, run from a kit checkout at that version, replaces only the framework-owned paths, records the version in `.agents/rpi/VERSION`, and refuses (changing nothing) on a downgrade, a version mismatch, or a real task whose `schema` is not listed in `.agents/rpi/task-schemas.txt`.
 - **Fresh-install seeds:** generic templates for `AGENTS.md`, `README.md`, and `scripts/check.sh` live under `.agents/rpi/seeds/` (framework-owned). They are copied into adopting repositories only when absent, never overwritten on install or upgrade.
