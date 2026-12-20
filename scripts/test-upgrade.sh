@@ -55,7 +55,7 @@ new_project() {
 	np_dir="$suite/$1"
 	mkdir -p "$np_dir"
 	git -C "$np_dir" init -q
-	sh "$installer" "$np_dir" > /dev/null 2>&1
+	sh "$installer" "$np_dir" > /dev/null 2>&1 < /dev/null
 	if [ -n "$2" ]; then
 		printf '%s\n' "$2" > "$np_dir/.agents/rpi/VERSION"
 	else
@@ -215,6 +215,23 @@ for shell in sh dash; do
 	mv "$suite/symlink-$shell/scripts/rpi-check.sh" "$suite/real-check-$shell"
 	ln -s "$suite/real-check-$shell" "$suite/symlink-$shell/scripts/rpi-check.sh"
 	expect_refusal "symlink ($shell)" "$shell" "$suite/symlink-$shell" "$version" "symlink"
+
+	# AC-14: marked blocks are recognized, kept byte-identical, and malformed markers refuse.
+	cases=$((cases + 1))
+	new_project "blocks-$shell" 0.0.1
+	target="$suite/blocks-$shell"
+	printf 'claude rules\n' > "$target/CLAUDE.md"
+	"$shell" "$installer" --yes "$target" > /dev/null 2>&1 < /dev/null || fail_case "blocks setup ($shell)" "install --yes failed"
+	printf '0.0.1\n' > "$target/.agents/rpi/VERSION"
+	grep -q 'rpi-kit:begin read-first' "$target/CLAUDE.md" || fail_case "blocks setup ($shell)" "fixture has no block"
+	claude_before=$(cksum < "$target/CLAUDE.md")
+	"$shell" "$upgrader" "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "blocks upgrade ($shell)" "upgrader exited non-zero: $(cat "$suite/err")"
+	assert_contains "blocks reported ($shell)" "$(cat "$suite/out")" "block present (kept as is): CLAUDE.md read-first"
+	assert_eq "blocks unchanged ($shell)" "$(cksum < "$target/CLAUDE.md")" "$claude_before"
+	new_project "badblocks-$shell" 0.0.1
+	target="$suite/badblocks-$shell"
+	printf 'x\n<!-- rpi-kit:begin read-first -->\n' > "$target/CLAUDE.md"
+	expect_refusal "malformed block ($shell)" "$shell" "$target" "$version" "malformed rpi-kit read-first markers"
 done
 
 if [ "$failures" -ne 0 ]; then

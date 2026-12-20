@@ -19,6 +19,22 @@ The installer:
 3. **Never overwrites existing files.** Pre-existing files at either seed or framework paths are skipped and reported.
 4. When the target is a git repository, sets `core.hooksPath` to `.agents/rpi/hooks` if it is unset (or already set to `.agents/rpi/hooks`). If another `core.hooksPath` is already configured, or the target is not a git repository, it prints a warning and leaves git config unchanged.
 
+### Repositories that already have an agent setup
+
+```sh
+sh scripts/install.sh --dry-run /path/to/your-repo   # report the plan, change nothing
+sh scripts/install.sh /path/to/your-repo              # asks once (default no) when run in a terminal
+sh scripts/install.sh --yes /path/to/your-repo        # consent to edits without a terminal
+```
+
+- **Instruction files.** Existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, `CONVENTIONS.md`, `.cursor/rules/*.md|*.mdc`, and `.github/instructions/*.instructions.md` each get a block between `<!-- rpi-kit:begin read-first -->` and `<!-- rpi-kit:end read-first -->` that points to `.agents/rpi/WORKFLOW.md`. Tool-specific files are never created. A symlinked file is edited once through its target. A file that already mentions `.agents/rpi/WORKFLOW.md` is left alone.
+- **`scripts/check.sh`.** An existing shell script gets a block between `# rpi-kit:begin run-check` and `# rpi-kit:end run-check` that runs `scripts/rpi-check.sh` (before a final `exit`, otherwise at the end). Scripts that are not shell scripts, or already mention `rpi-check.sh`, are reported and not edited.
+- **Consent.** The installer prints a summary of every planned edit to an existing file first. In a terminal it asks once (default no). Without a terminal it edits nothing existing unless `--yes` is passed, and reports the pending edits. New files never need consent.
+- **Conflicts.** If `rpi-research`, `rpi-plan`, `rpi-implement`, or `rpi-verify` already exists under `.agents/skills/` or `.claude/skills/` with different content, the installer refuses and changes nothing.
+- **Hooks.** If another hook manager is detected (`core.hooksPath` already set, an existing `.git/hooks/pre-push`, husky, lefthook, pre-commit, simple-git-hooks), git config is left unchanged. The installer reports that the framework hooks are not active; chain them by calling `sh .agents/rpi/hooks/pre-push "$@"` from your pre-push hook (stdin must reach it), or at least run `sh scripts/check.sh`.
+- **Idempotent and removable.** Rerunning changes nothing; upgrade reports the blocks and refuses on malformed markers. To remove a block, delete the lines from its begin marker through its end marker, for example `sed '/rpi-kit:begin read-first/,/rpi-kit:end read-first/d' FILE > FILE.new && mv FILE.new FILE` (use `run-check` for `scripts/check.sh`). For a file that had no trailing newline, strip the trailing newline afterwards.
+- **Next step.** The installer lists the instruction files it found and recommends reconciling them with the workflow as the first RPI task in the repository.
+
 `scripts/install.sh` never upgrades; use the upgrade command below.
 
 ## Upgrade

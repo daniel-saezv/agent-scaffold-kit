@@ -62,6 +62,8 @@ sh scripts/install.sh /path/to/target-repo
 
 `.agents/rpi/export-paths.txt` lists the framework-owned paths only (one literal repository-relative file or directory per line, with no globs). It omits root `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/install.sh`, `scripts/test-install.sh`, `docs/DEVELOPMENT.md`, and `.github/workflows/ci.yml`.
 
+`scripts/install.sh [--dry-run] [--yes] <target>` also handles repositories with an existing agent setup: it plans everything before writing, refuses on a differing same-named skill (`.agents/skills/` and `.claude/skills/`), and, with consent (one prompt in a terminal, otherwise `--yes`), appends marked `read-first` blocks to existing instruction files and a marked `run-check` block to an existing shell `scripts/check.sh`. It leaves git config alone when another hook manager is detected. `scripts/upgrade.sh` reports the blocks and refuses on malformed markers but never rewrites them. The block markers are `rpi-kit:begin <name>` / `rpi-kit:end <name>`; the candidate file list lives in both `scripts/install.sh` and `scripts/upgrade.sh` and must be kept in sync. `scripts/test-install.sh` exercises the prompt through `script(1)` and prints a SKIP notice where it is unavailable.
+
 `scripts/install.sh` copies each manifest entry and each seed from `.agents/rpi/seeds/` without overwriting any existing file, and sets `core.hooksPath` to `.agents/rpi/hooks` when the target is a git repository with no conflicting `core.hooksPath`. `scripts/install.sh` never upgrades.
 
 ## Upgrading a project
