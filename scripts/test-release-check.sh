@@ -35,6 +35,14 @@ if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
 fi
 ok "malformed version refused"
 
+for extra in '9.9.9' 'not a version' ''; do
+	printf '0.3.1\n%s\n' "$extra" > .agents/rpi/VERSION
+	if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
+		fail "version with an extra line accepted"
+	fi
+done
+ok "extra version lines refused"
+
 printf '0.3.2\n' > .agents/rpi/VERSION
 printf 'Pinned version: 9.9.9\n' > skills/install-rpi-kit/SKILL.md
 if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then

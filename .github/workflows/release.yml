@@ -2,6 +2,8 @@ name: Publish rpi-kit release
 
 on:
   push:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -9,7 +11,7 @@ permissions:
 jobs:
   publish:
     name: Check and publish version
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

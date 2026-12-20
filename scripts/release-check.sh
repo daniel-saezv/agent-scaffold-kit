@@ -5,7 +5,6 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 VERSION_FILE="$ROOT/.agents/rpi/VERSION"
 SKILL_FILE="$ROOT/skills/install-rpi-kit/SKILL.md"
-SEMVER='^[0-9]+\.[0-9]+\.[0-9]+$'
 
 die() {
 	printf 'release-check: %s\n' "$*" >&2
@@ -14,14 +13,17 @@ die() {
 
 read_version() {
 	[ -f "$1" ] || die "missing $1"
-	sed -n '1p' "$1"
+	awk '
+		NR == 1 && /^[0-9]+[.][0-9]+[.][0-9]+$/ { version = $0 }
+		END {
+			if (NR != 1 || version == "") exit 1
+			print version
+		}
+	' "$1" || die "expected a single MAJOR.MINOR.PATCH version in $1"
 }
 
 validate() {
-	[ -f "$VERSION_FILE" ] || die "missing $VERSION_FILE"
 	version=$(read_version "$VERSION_FILE") || exit 1
-	printf '%s\n' "$version" | grep -Eq "$SEMVER" ||
-		die "invalid MAJOR.MINOR.PATCH version: $version"
 	[ -f "$SKILL_FILE" ] || die "missing $SKILL_FILE"
 	pin=$(sed -n 's/^Pinned version: //p' "$SKILL_FILE")
 	[ -n "$pin" ] || die "missing Pinned version in $SKILL_FILE"

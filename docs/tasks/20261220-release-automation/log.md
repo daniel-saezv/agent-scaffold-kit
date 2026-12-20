@@ -96,3 +96,10 @@
     | AC-14 | Publication source review and mock API assertions | `scripts/release-check.sh:125-155` only creates resources. `scripts/test-release-check.sh:168-201` checked that the annotated tag ref resolves to simulated `GITHUB_SHA` and that reruns and conflicts do not move it. | PASS |
     | AC-15 | Both-shell fixtures, task-branch guard, and real push CI | `scripts/test-release-check.sh:26-229` passed under `sh` and `dash`, including the extracted default-branch publication step with no API calls for an unchanged version. The branch guard passed against `origin/main`, and both hosted jobs succeeded on [attempt 3 of the real task-branch push](https://github.com/daniel-saezv/agent-scaffold-kit/actions/runs/50670110960/attempts/3). | PASS |
     | AC-16 | Documentation and behavior comparison | `docs/DEVELOPMENT.md:81-86` matches the bump guard, same-version skips, immutable annotated tags, matching-tag reruns, and missing-Release recovery. | PASS |
+
+- 2026-12-20: Defect-loop fix for amended work items 1 and 3 (AC-1, AC-7, AC-9, AC-15).
+  - Implemented by: copilot-cli / gpt-6.2-sol
+  - Preflight and sync: clean worktree on `task/20261220-release-automation` at `e522ce4`, matching its remote and containing the fetched `origin/main`. PR #19 is draft; the approved plan is unchanged.
+  - Require exactly one valid line in `VERSION`. Regression fixtures reject a second version, a malformed second line, and a blank second line.
+  - Filter release triggers to pushes to `main`, the resolved default branch, and require the event's full default-branch ref before running the publish job. This excludes task-branch pushes and tag pushes, including a tag named `main`. No deviations.
+  - Checks: the new regression reproduced under both shells before the fix. All ten PR CI commands passed locally afterward; the parsed workflow trigger and full-ref guard matched the repository default branch.
