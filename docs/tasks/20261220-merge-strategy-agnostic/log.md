@@ -9,3 +9,18 @@
 - Tool / model: `copilot-cli` / `gemini-helium`.
 - Changes: drafted `plan.md` with 3 work items across 7 distinct files and 9 acceptance criteria to make the framework work with merge commit, squash, or rebase strategies, keeping post-merge evidence in files and treating commit hashes as informative references only.
 - Self-review counts: 3 work items, 7 distinct repository files, 9 acceptance criteria (all checks PASS).
+
+### 2026-12-20 — Approval and implementation start
+
+- Approval: `I Approve docs/tasks/20261220-merge-strategy-agnostic/plan.md`
+- Tool / model: `copilot-cli` / `unknown`.
+- Preflight: working tree clean on `task/20261220-merge-strategy-agnostic`; base resolved as `main`; existing draft PR #5 remains open.
+
+### 2026-12-20 — Work item 1
+
+- Work item / AC IDs: 1 / AC-1, AC-2, AC-3.
+- Tool / model: `copilot-cli` / `unknown`.
+- Preflight and sync: working tree clean; fetched and confirmed `main`; task branch is synchronized with `origin/main` (`Already up to date`); no upstream file overlap changed a planned file.
+- Actions: updated `.agents/rpi/WORKFLOW.md` lifecycle, backward-transition evidence preservation, and closeout hash guidance.
+- Deviations: none.
+- Check: `sh scripts/check.sh` passed before the work item commit.

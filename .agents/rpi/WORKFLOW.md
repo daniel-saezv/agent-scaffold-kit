@@ -120,6 +120,8 @@ The checker enforces exactly the rules in this section, offline. It does not che
 
 `verified` is the final task-branch status. A `verified` task merged to the base branch is complete by definition after review/QA and merge; there is no `done` status and no post-merge bookkeeping PR.
 
+The RPI workflow works with merge commits, squash merges, and rebase merges. Anything needed after merge must live in files under `docs/tasks/<id>/` rather than only in git history. Commit hashes are informative references only.
+
 ## 5. Plan mode
 
 If your tool provides a plan mode, save its output to `docs/tasks/<id>/plan.md`.
@@ -136,7 +138,7 @@ Before either backward transition below:
 
 1. Restore the PR to draft status if it was previously marked ready.
 2. Invalidate the current verification state, verifier attribution (`verify_tool`, `verify_model`), and skip reason.
-3. Preserve the preceding evidence in git history rather than as an active `verify.md`.
+3. Before removing `verify.md`, preserve the preceding failing verification evidence in `docs/tasks/<id>/log.md`: verifier, session, informative revision, evidence table, overall verdict, and the route/reason.
 
 Choose the route based on what is wrong:
 
@@ -178,7 +180,7 @@ At the end of each phase and plan round:
 1. Run `sh scripts/check.sh`.
 2. Commit only the changes owned by the current phase or work item on the task branch. Never commit or push directly to the base branch.
 3. Push only the task branch (allowed even in non-interactive mode). Never push directly to the base branch.
-4. Report the commit hash and push outcome.
+4. Report the commit hash and push outcome. Commit hashes are informative references only.
 
 **Stop** means commit, push, report, then wait. On push failure, retain the local commit, report the exact error, and stop. If pull request operations are unavailable, report the exact blocker and stop.
 
