@@ -26,7 +26,7 @@ description: "Run the Verify phase of the RPI workflow: independently check each
 4. Trivial skip: if `type` is `trivial` and `verify_skipped_reason` is nonblank, write no report. Set `phase: "verify"` and `status: "verified"`, leave the verify attribution blank, close out, then publish the skip reason in the pull request and mark it ready. No other type can skip Verify.
 5. Check every `- AC-N` line in `plan.md` independently, before changing any file:
    - Choose a method from the criterion, the plan, and the diff. For a `spike`, check ACs against `docs/tasks/<id>/report.md` and inspect the branch diff to confirm no production files changed outside `docs/tasks/<id>/` (only `docs/tasks/<id>/prototype/` when declared disposable). For an `epic`, confirm every listed child is non-`epic` and `verified` with a non-skipped `verify.md` on its own branch and PR, and verify epic-level ACs against the completed children.
-   - Run every checkable command yourself, at least `sh scripts/check.sh`, and every command the plan names (for example `sh scripts/test-rpi-check.sh` and `dash scripts/test-rpi-check.sh` when the plan lists them for a criterion).
+   - Run every checkable command yourself, at least `sh scripts/check.sh` (every check must pass, including for the adoption task), and every command the plan names (for example `sh scripts/test-rpi-check.sh` and `dash scripts/test-rpi-check.sh` when the plan lists them for a criterion).
    - For file-review criteria, cite `path:line`.
    - Record the actual output or a concise reference to it.
    - `FAIL` means the criterion was checked and is not met. Data that cannot be obtained is not a `FAIL`; see `## Blocked`.

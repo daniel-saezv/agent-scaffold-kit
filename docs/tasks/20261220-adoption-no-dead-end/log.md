@@ -33,3 +33,12 @@
 - Actions: Updated `.agents/rpi/hooks/pre-push` to check for and execute `sh "$ROOT/scripts/rpi-check.sh" "$ROOT"` (and updated its header comment), keeping base-branch push/deletion blocking and fail-closed base resolution unchanged; updated `scripts/test-rpi-check.sh` `make_hook_repo` to stub `scripts/rpi-check.sh` and added `allow-task-push-when-project-check-fails` and `fail-closed-missing-rpi-check` cases under both `sh` and `dash`.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` exited 0 (`rpi-check: OK`, `OK`); `sh scripts/test-rpi-check.sh` exited 0 (242 cases under sh and dash, 48 rules covered, 18 hook runs passed).
+
+### 2026-12-20 (WI-3)
+
+- Work item: WI-3 (AC-5, AC-6, AC-11)
+- Implemented by: copilot / gemini-helium
+- Preflight: clean working tree after WI-2 push (`6ce4c22`); synced with `origin/main`.
+- Actions: Updated `.agents/rpi/WORKFLOW.md` (152 lines <= 160), `.agents/skills/rpi-research/SKILL.md` (35 <= 80), `.agents/skills/rpi-plan/SKILL.md` (71 <= 80), `.agents/skills/rpi-implement/SKILL.md` (40 <= 80), and `.agents/skills/rpi-verify/SKILL.md` (62 <= 80) to document `rpi-*`-only skill frontmatter validation, `pre-push` running only `scripts/rpi-check.sh`, install as the first commit of the adoption task on the same branch and draft PR, the adoption-task exception (Research/Plan/Implement only, `rpi-check.sh` always required, Verify requires every check in `scripts/check.sh`), and normal rules for all later tasks. Updated `.agents/rpi/seeds/AGENTS.md` and `.agents/rpi/seeds/README.md`.
+- Deviations: none.
+- Check results: `sh scripts/check.sh` exited 0 (`rpi-check: OK`, `OK`).

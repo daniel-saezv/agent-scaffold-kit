@@ -31,9 +31,9 @@ Framework upgrades replace only framework-owned paths and never overwrite projec
 
 ## Checks and git hooks
 
-Run `sh scripts/check.sh` before finishing any phase or opening a pull request. It runs the framework workflow check (`scripts/rpi-check.sh`) and then any project-specific checks added under its `Project checks` section. Add project-specific test, lint, typecheck, and build commands inside `scripts/check.sh`.
+Run `sh scripts/check.sh` before finishing any phase or opening a pull request (only the first adoption task may close Research, Plan, or Implement while project checks fail, with `sh scripts/rpi-check.sh` always passing and Verify requiring every check; see `.agents/rpi/WORKFLOW.md`). `scripts/check.sh` runs the framework workflow check (`scripts/rpi-check.sh`) and then any project-specific checks added under its `Project checks` section. Add project-specific test, lint, typecheck, and build commands inside `scripts/check.sh`.
 
-Enable the framework-owned `pre-push` hook locally so direct pushes (including deletions) to the resolved remote base branch are blocked and `scripts/check.sh` runs on other pushes:
+Enable the framework-owned `pre-push` hook locally so direct pushes (including deletions) to the resolved remote base branch are blocked and `scripts/rpi-check.sh` runs on other pushes:
 
 ```sh
 git config core.hooksPath .agents/rpi/hooks

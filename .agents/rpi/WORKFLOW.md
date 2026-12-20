@@ -20,7 +20,7 @@ For the full verification procedure, read `.agents/skills/rpi-verify/SKILL.md`.
 1. Resolve the remote base branch with `git ls-remote --symref origin HEAD`; do not assume `main`. A different target branch is allowed only if the human names it explicitly in the chat, and it must be recorded in `plan.md`.
 2. Copy `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens.
 3. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks. There is no task registry.
-4. Create the task branch `task/<id>` from the up-to-date base branch at task start.
+4. Create the task branch `task/<id>` from the up-to-date base branch at task start. On adoption, start the adoption task on the install branch (install is its first commit) and reuse its draft PR.
 5. Record `base_branch` and `task_branch` in `task.yaml`. `task_branch` is not validated against `id`.
 
 ## 3. State file (`task.yaml`) and Markdown format
@@ -34,7 +34,7 @@ For the full verification procedure, read `.agents/skills/rpi-verify/SKILL.md`.
 - Values are double-quoted on one line with no backslashes, no control characters (tabs included), nothing after the closing quote, and no inline comments. `""` is the blank value.
 - Empty or space-only lines and comment lines starting with `#` in column 1 are allowed; a leading UTF-8 BOM and CRLF line endings are tolerated.
 - Duplicate keys, indented lines, `---`/`...` document markers, anchors, aliases, block or flow lists, inline maps, block scalars, multiline values, and all other syntax are rejected with path and line diagnostics.
-- Skill frontmatter (`.agents/skills/<name>/SKILL.md`) starts on line 1 with `---`, ends at the next `---` line, and uses the same parser. It requires `name`, equal to the skill's folder name, and a nonblank `description`; other keys are allowed.
+- Skill frontmatter (`.agents/skills/rpi-*/SKILL.md`) starts on line 1 with `---`, ends at the next `---` line, and uses the same parser. It requires `name`, equal to the skill's folder name, and a nonblank `description`; other keys are allowed. Project-owned skills are not checked and keep any valid Agent Skills frontmatter.
 
 ### Schema `"2"` keys (23 required)
 
@@ -114,6 +114,8 @@ Before starting any phase or revision, inspect staged, unstaged, and untracked c
 
 Run `sh scripts/check.sh` before finishing any phase or plan round. If a check fails, fix the files rather than loosening the script.
 
+**Adoption task:** the first RPI task after install reconciles existing agent instructions with this workflow and makes all checks pass. It is the only task that may close Research, Plan, or Implement while project checks fail; `sh scripts/rpi-check.sh` must always pass, and its Verify requires every check in `sh scripts/check.sh` to pass. All later tasks follow the normal rules.
+
 ### Git hooks and host enforcement
 
 The framework ships an executable `pre-push` hook at `.agents/rpi/hooks/pre-push`. Enable it locally with:
@@ -122,13 +124,13 @@ The framework ships an executable `pre-push` hook at `.agents/rpi/hooks/pre-push
 git config core.hooksPath .agents/rpi/hooks
 ```
 
-The hook blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/check.sh` on all other pushes. Git does not activate tracked hooks automatically, and client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
+The hook blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/rpi-check.sh` on all other pushes. Git does not activate tracked hooks automatically, and client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
 
 ### Closeout
 
 At the end of each phase and plan round:
 
-1. Run `sh scripts/check.sh`.
+1. Run `sh scripts/check.sh` (or `sh scripts/rpi-check.sh` during Research, Plan, or Implement of the adoption task only, noting failing project checks).
 2. Commit only the changes owned by the current phase or work item on the task branch. Never commit or push directly to the base branch.
 3. Push only the task branch (allowed even in non-interactive mode). Never push directly to the base branch.
 4. Report the commit hash and push outcome. Commit hashes are informative references only.
