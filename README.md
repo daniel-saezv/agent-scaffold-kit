@@ -31,9 +31,9 @@ sh scripts/install.sh --yes /path/to/your-repo        # consent to edits without
 - **`scripts/check.sh`.** An existing shell script gets a block between `# rpi-kit:begin run-check` and `# rpi-kit:end run-check` that runs `scripts/rpi-check.sh` (before a final `exit`, otherwise at the end). Scripts that are not shell scripts, have CRLF line endings, or already mention `rpi-check.sh` are reported (with manual instructions) and not edited.
 - **Consent.** The installer prints a summary of every planned edit to an existing file first. In a terminal it asks once (default no). Without a terminal it edits nothing existing unless `--yes` is passed, and reports the pending edits. New files never need consent.
 - **Conflicts.** If `rpi-research`, `rpi-plan`, `rpi-implement`, or `rpi-verify` already exists under `.agents/skills/` or `.claude/skills/` with different content, the installer refuses and changes nothing.
-- **Hooks.** If another hook manager is detected (`core.hooksPath` already set in any git config scope, an existing `.git/hooks/pre-push`, husky, lefthook, pre-commit, simple-git-hooks), git config is left unchanged. The installer reports that the framework hooks are not active; chain them by calling `sh .agents/rpi/hooks/pre-push "$@"` from your pre-push hook (stdin must reach it), or at least run `sh scripts/check.sh`.
+- **Hooks.** If another hook manager is detected (`core.hooksPath` already set in any git config scope, an existing `.git/hooks/pre-push`, husky, lefthook, pre-commit, simple-git-hooks), git config is left unchanged. The installer reports that the framework hooks are not active; chain them by calling `sh .agents/rpi/hooks/pre-push "$@"` from your pre-push hook (stdin must reach it), or at least run `sh scripts/rpi-check.sh`.
 - **Idempotent and removable.** Rerunning changes nothing; upgrade reports the blocks and refuses on malformed markers. To remove a block, delete the lines from its begin marker through its end marker, for example `sed '/rpi-kit:begin read-first/,/rpi-kit:end read-first/d' FILE > FILE.new && mv FILE.new FILE` (use `run-check` for `scripts/check.sh`). A file that had no final newline gets its last line ended by the installer, so removal restores it plus that one final newline.
-- **Next step.** The installer lists the instruction files it found and recommends reconciling them with the workflow as the first RPI task in the repository.
+- **Next step.** The installer lists the instruction files it found and recommends making the install the first commit of the adoption task on the same branch and draft pull request to reconcile them with `.agents/rpi/WORKFLOW.md` and make all checks pass.
 
 `scripts/install.sh` never upgrades; use the upgrade command below.
 
@@ -41,7 +41,7 @@ sh scripts/install.sh --yes /path/to/your-repo        # consent to edits without
 
 `skills/install-rpi-kit/SKILL.md` is a self-contained skill in Agent Skills format that lets you ask any coding agent to install rpi-kit into the repository it is working in. Either copy the `skills/install-rpi-kit/` folder into your tool's user-level skills directory (for example `~/.claude/skills/` or `~/.agents/skills/`), or point the agent at the file in a kit checkout and ask it to follow it.
 
-The skill fetches the pinned kit version (`Pinned version:` in the skill, tag `v<version>`), refuses if the fetched `.agents/rpi/VERSION` differs, and stops on a dirty working tree or an existing install (use the upgrade command instead). It creates a new branch `rpi-kit/install-<version>` from the base branch, runs the installer dry-run, shows you the summary, and waits for your explicit approval before anything is installed or any existing file is edited. After approval it installs, runs `sh scripts/check.sh`, commits, pushes only the new branch, and opens a pull request to the base branch; it never commits or pushes to the base branch. If you decline, it installs nothing and deletes the branch. Reconciling the repository's existing agent instructions is out of scope; the skill recommends it as the first RPI task.
+The skill fetches the pinned kit version (`Pinned version:` in the skill, tag `v<version>`), refuses if the fetched `.agents/rpi/VERSION` differs, and stops on a dirty working tree or an existing install (use the upgrade command instead). It creates a new branch `rpi-kit/install-<version>` from the base branch, runs the installer dry-run, shows you the summary, and waits for your explicit approval before anything is installed or any existing file is edited. After approval it installs, runs `sh scripts/rpi-check.sh` (without gating on project checks), commits as the first commit of the adoption task, pushes only the new branch, and opens a draft pull request to the base branch; it never commits or pushes to the base branch. If you decline, it installs nothing and deletes the branch. Reconciling existing agent instructions and making all project checks pass belong to the adoption task on that same branch and draft pull request (it is the only task that may close Research, Plan, or Implement while project checks fail; `rpi-check.sh` must always pass, and its Verify requires every check in `sh scripts/check.sh` to pass).
 
 The skill lives only in the kit and is not installed into adopting repositories.
 
@@ -50,7 +50,7 @@ The skill lives only in the kit and is not installed into adopting repositories.
 Check out the rpi-kit version you want to pin, then run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh /path/to/your-repo 0.3.0
+sh scripts/upgrade.sh /path/to/your-repo 0.3.1
 ```
 
 The version argument must equal the checkout's `.agents/rpi/VERSION`. The upgrade replaces only the framework-owned paths in `.agents/rpi/export-paths.txt` (files the new version no longer ships inside those paths are removed) and records the installed version in `.agents/rpi/VERSION`. `AGENTS.md`, `README.md`, `scripts/check.sh`, real `docs/tasks/<id>/` folders, seeds, and git config are never touched.
@@ -75,7 +75,7 @@ Run `sh scripts/check.sh` before finishing any phase or opening a pull request.
 
 ## Git hooks and host enforcement
 
-The framework-owned `pre-push` hook at `.agents/rpi/hooks/pre-push` blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/check.sh` on all other pushes. Client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
+The framework-owned `pre-push` hook at `.agents/rpi/hooks/pre-push` blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/rpi-check.sh` on all other pushes. Client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
 
 ## Contributing
 

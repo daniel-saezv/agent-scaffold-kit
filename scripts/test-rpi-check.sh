@@ -973,15 +973,28 @@ run_case 1 "[RPI-SKILL-NAME] $skill_rel:2: name \"rpi-plan\" does not match dire
 start_case unquoted-skill-metadata
 edit_line "$skill_file" 3 'description: Fixture skill'
 run_case 1 "[RPI-FLAT-SYNTAX] $skill_rel:3: value for \"description\" must be double-quoted"
-extra_skill=.agents/skills/example-skill/SKILL.md
-start_case additional-skill
-mkdir -p "$fixture/${extra_skill%/*}"
-printf '%s\n' '---' 'name: "example-skill"' 'description: "Fixture skill"' 'extra: "allowed"' '---' > "$fixture/$extra_skill"
+project_skill=.agents/skills/example-skill/SKILL.md
+start_case project-owned-skill-exempt
+mkdir -p "$fixture/${project_skill%/*}"
+printf '%s\n' '---' 'name: example-skill' 'description: Project skill with YAML frontmatter' 'metadata:' '  owner: team' '---' > "$fixture/$project_skill"
 run_case 0 RPI-SKILL-FRONTMATTER RPI-SKILL-NAME RPI-SKILL-DESCRIPTION
-start_case malformed-additional-skill
-mkdir -p "$fixture/${extra_skill%/*}"
-printf '%s\n' '---' 'name: "example-skill"' 'description: Fixture skill' '---' > "$fixture/$extra_skill"
-run_case 1 "[RPI-FLAT-SYNTAX] $extra_skill:3: value for \"description\" must be double-quoted"
+extra_rpi_skill=.agents/skills/rpi-extra/SKILL.md
+start_case additional-rpi-skill
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-extra"' 'description: "Extra framework skill"' 'extra: "allowed"' '---' > "$fixture/$extra_rpi_skill"
+run_case 0 RPI-SKILL-FRONTMATTER RPI-SKILL-NAME RPI-SKILL-DESCRIPTION
+start_case malformed-additional-rpi-skill
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-extra"' 'description: Fixture skill' '---' > "$fixture/$extra_rpi_skill"
+run_case 1 "[RPI-FLAT-SYNTAX] $extra_rpi_skill:3: value for \"description\" must be double-quoted"
+start_case additional-rpi-skill-name-mismatch
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-other"' 'description: "Extra framework skill"' '---' > "$fixture/$extra_rpi_skill"
+run_case 1 "[RPI-SKILL-NAME] $extra_rpi_skill:2: name \"rpi-other\" does not match directory \"rpi-extra\""
+start_case additional-rpi-skill-blank-description
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-extra"' 'description: ""' '---' > "$fixture/$extra_rpi_skill"
+run_case 1 "[RPI-SKILL-DESCRIPTION] $extra_rpi_skill:3: description must not be empty"
 start_case accumulate-task-and-skill-errors
 edit_line "$yaml" 3 'type: change'
 edit_line "$skill_file" 3 'description: Fixture skill'
@@ -1067,12 +1080,12 @@ make_hook_repo() {
 		git -C "$mh_dir" update-ref "refs/remotes/origin/$mh_base" "$init_oid"
 		git -C "$mh_dir" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$mh_base"
 	fi
-	cat > "$mh_dir/scripts/check.sh" <<EOF
+	cat > "$mh_dir/scripts/rpi-check.sh" <<EOF
 #!/bin/sh
-echo "stub-check exit=$mh_check_exit"
+echo "stub-rpi-check exit=$mh_check_exit"
 exit $mh_check_exit
 EOF
-	chmod +x "$mh_dir/scripts/check.sh"
+	chmod +x "$mh_dir/scripts/rpi-check.sh"
 }
 
 zero_oid=0000000000000000000000000000000000000000
@@ -1089,13 +1102,28 @@ for hc_sh in sh dash; do
 		'direct pushes to base branch "main" are blocked'
 	run_hook_case allow-task-push "$hc_sh" "$hr_pass" 0 \
 		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
-		'stub-check exit=0'
+		'stub-rpi-check exit=0'
+
+	hr_projfail=$suite/hook-projfail-$hc_sh
+	make_hook_repo "$hr_projfail" main 0
+	printf '#!/bin/sh\necho "stub-project-check exit=1"\nexit 1\n' > "$hr_projfail/scripts/check.sh"
+	chmod +x "$hr_projfail/scripts/check.sh"
+	run_hook_case allow-task-push-when-project-check-fails "$hc_sh" "$hr_projfail" 0 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'stub-rpi-check exit=0'
+
+	hr_missing=$suite/hook-missing-$hc_sh
+	make_hook_repo "$hr_missing" main 0
+	rm "$hr_missing/scripts/rpi-check.sh"
+	run_hook_case fail-closed-missing-rpi-check "$hc_sh" "$hr_missing" 1 \
+		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
+		'missing'
 
 	hr_fail=$suite/hook-fail-$hc_sh
 	make_hook_repo "$hr_fail" main 1
 	run_hook_case block-failing-check "$hc_sh" "$hr_fail" 1 \
 		"refs/heads/task/1 $fake_oid refs/heads/task/1 $zero_oid" \
-		'stub-check exit=1'
+		'stub-rpi-check exit=1'
 
 	hr_trunk=$suite/hook-trunk-$hc_sh
 	make_hook_repo "$hr_trunk" trunk 0
@@ -1104,7 +1132,7 @@ for hc_sh in sh dash; do
 		'direct pushes to base branch "trunk" are blocked'
 	run_hook_case allow-main-when-base-is-trunk "$hc_sh" "$hr_trunk" 0 \
 		"refs/heads/main $fake_oid refs/heads/main $zero_oid" \
-		'stub-check exit=0'
+		'stub-rpi-check exit=0'
 
 	hr_nobase=$suite/hook-nobase-$hc_sh
 	make_hook_repo "$hr_nobase" '' 0

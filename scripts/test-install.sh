@@ -381,6 +381,10 @@ for shell in sh dash; do
 		err_text=$(cat "$suite/err")
 		assert_contains "hook-$signal inactive ($shell)" "$err_text" "framework hooks are NOT active"
 		assert_contains "hook-$signal chain ($shell)" "$err_text" "sh .agents/rpi/hooks/pre-push"
+		assert_contains "hook-$signal rpi-check ($shell)" "$err_text" "sh scripts/rpi-check.sh"
+		if printf '%s\n' "$err_text" | grep -Fq "sh scripts/check.sh"; then
+			fail_case "hook-$signal no check.sh ($shell)" "hook chaining hint must reference sh scripts/rpi-check.sh, not sh scripts/check.sh"
+		fi
 	done
 done
 
@@ -457,6 +461,16 @@ for shell in sh dash; do
 	cases=$((cases + 1))
 	problems=$(skill_problems "$skill_dir" "$repo/.agents/rpi/VERSION" "$repo/.agents/rpi/export-paths.txt")
 	assert_eq "install skill committed ($shell)" "$problems" ""
+
+	# Adoption gating: step 8 runs rpi-check.sh (not check.sh) and step 10 opens a draft PR.
+	cases=$((cases + 1))
+	step8=$(sed -n '/^8\. \*\*Check\.\*\*/p' "$skill_dir/SKILL.md")
+	step10=$(sed -n '/^10\. /p' "$skill_dir/SKILL.md")
+	assert_contains "install skill step 8 rpi-check ($shell)" "$step8" "sh scripts/rpi-check.sh"
+	if printf '%s\n' "$step8" | grep -Fq "sh scripts/check.sh"; then
+		fail_case "install skill step 8 no check.sh ($shell)" "step 8 must not gate on sh scripts/check.sh"
+	fi
+	assert_contains "install skill step 10 draft PR ($shell)" "$step10" "draft"
 
 	# AC-9: each defect is reported.
 	mut="$suite/skill-mut-$shell"

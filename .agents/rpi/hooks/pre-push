@@ -3,7 +3,7 @@
 # Enable with: git config core.hooksPath .agents/rpi/hooks
 #
 # Blocks direct pushes (including deletions) to the resolved remote base branch
-# and runs scripts/check.sh on all other pushes.
+# and runs scripts/rpi-check.sh on all other pushes.
 set -eu
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -51,9 +51,9 @@ if [ "$HAS_UPDATE" -eq 0 ]; then
 	exit 0
 fi
 
-if [ ! -f "$ROOT/scripts/check.sh" ]; then
-	printf 'FAIL: pre-push: missing %s/scripts/check.sh\n' "$ROOT" >&2
+if [ ! -f "$ROOT/scripts/rpi-check.sh" ]; then
+	printf 'FAIL: pre-push: missing %s/scripts/rpi-check.sh\n' "$ROOT" >&2
 	exit 1
 fi
 
-sh "$ROOT/scripts/check.sh"
+sh "$ROOT/scripts/rpi-check.sh" "$ROOT"

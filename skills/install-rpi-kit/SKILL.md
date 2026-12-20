@@ -1,15 +1,15 @@
 ---
 name: "install-rpi-kit"
-description: "Install the rpi-kit Research, Plan, Implement, Verify workflow into the current git repository: fetch a pinned kit version, run the installer dry-run, show the summary and wait for explicit human approval, install, run the checks, and deliver the result on a new branch with a pull request, never on the base branch. Use when a human asks to install, add, or set up rpi-kit or the RPI workflow in the repository you are working in."
+description: "Install the rpi-kit Research, Plan, Implement, Verify workflow into the current git repository: fetch a pinned kit version, run the installer dry-run, show the summary and wait for explicit human approval, install, run rpi-check, and deliver the result on a new branch with a draft pull request as the first commit of the adoption task, never on the base branch. Use when a human asks to install, add, or set up rpi-kit or the RPI workflow in the repository you are working in."
 ---
 
 # Install rpi-kit
 
-Pinned version: 0.3.0
+Pinned version: 0.3.1
 
 Default source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v<version>`.
 
-This skill installs rpi-kit into the repository you are working in (the target) and hands the result to the human as a pull request. It is self-contained: copy this folder into your tool's user-level skills directory, or read this file directly from a kit checkout. It does not reconcile existing agent instructions; that is recommended as the first RPI task after install (step 11).
+This skill installs rpi-kit into the repository you are working in (the target) as the first commit of the adoption task on a new branch and draft pull request, so the base branch only receives the framework once the repository is stable. It is self-contained: copy this folder into your tool's user-level skills directory, or read this file directly from a kit checkout. Reconciling existing agent instructions and making project checks pass belong to the adoption task (step 11).
 
 ## Rules
 
@@ -36,14 +36,15 @@ This skill installs rpi-kit into the repository you are working in (the target) 
 5. **Ask and wait.** Ask one question that names the target and version, for example: "Install rpi-kit <version> into <target> as summarized above, including the listed edits to existing files and git hook setting?" Ask even when the summary lists no edits to existing files, because new files and the local git hook setting still change. Then stop and wait for the human's reply.
 6. **Declined, unanswered, or refused.** Run no install. Switch back to the starting branch, delete `rpi-kit/install-<version>` with `git -C <target> branch -D`, and report that nothing in the target was changed. Go to step 12.
 7. **Install.** Only after explicit approval, run `sh <kit>/scripts/install.sh --yes <target> < /dev/null` and show its output. A non-zero exit: report it and stop without committing.
-8. **Check.** Run `sh scripts/check.sh` in `<target>`. If it fails, do not commit or push. Report the output, leave the changes on the install branch for the human, and wait. Do not change project files to make it pass.
-9. **Commit and push.** Stage only the installer's output (`git -C <target> status` must show nothing else) and make one commit, for example `Install rpi-kit <version>`. Push only the install branch: `git -C <target> push -u origin rpi-kit/install-<version>`. If the push fails (the installed pre-push hook runs the checks), report the exact error and stop.
-10. **Pull request.** Open a pull request from `rpi-kit/install-<version>` to `<base>` with whatever pull request tool you have for the host. The description must include:
+8. **Check.** Run `sh scripts/rpi-check.sh` in `<target>`. Do not gate on project checks. If `scripts/rpi-check.sh` fails, do not commit or push; report the output, leave the changes on the install branch for the human, and wait. Do not change project files to make it pass.
+9. **Commit and push.** Stage only the installer's output (`git -C <target> status` must show nothing else) and make one commit as the first commit of the adoption task, for example `Install rpi-kit <version>`. Push only the install branch: `git -C <target> push -u origin rpi-kit/install-<version>`. If the push fails (the installed pre-push hook runs `sh scripts/rpi-check.sh`), report the exact error and stop.
+10. **Draft pull request.** Open a **draft** pull request from `rpi-kit/install-<version>` to `<base>` with whatever pull request tool you have for the host (do not mark it ready; if the host has no draft pull requests, mark it not ready in its title). The description must include:
     - the installed version and source (tag or commit);
     - the dry-run summary from step 4;
-    - the check result from step 8;
+    - the `scripts/rpi-check.sh` result from step 8 (and note that project checks are resolved by the adoption task, not gated at install);
     - that `core.hooksPath` is local git config, not part of the commit, and that each clone enables the pre-push hook with `git config core.hooksPath .agents/rpi/hooks` (or chains it from an existing hook manager as the installer reported);
+    - that this install is the first commit of the adoption task, which reuses this branch and draft pull request;
     - the agent instruction files the installer found, with the recommendation in step 11.
     If you cannot open a pull request, report the exact blocker and the pushed branch so the human can open it.
-11. **Recommend the first RPI task.** Reconciling existing agent instructions is out of scope for this skill. Recommend to the human, in the report and the pull request, to start the first RPI task in the repository (suggested slug `reconcile-agent-instructions`) to reconcile the instruction files the installer listed with `.agents/rpi/WORKFLOW.md`.
+11. **Adoption task.** Reconciling existing agent instructions and fixing project checks are out of scope for this skill. Recommend to the human, in the report and the draft pull request, to run the adoption task (the first RPI task, suggested slug `reconcile-agent-instructions`) on this same branch (`task_branch: "rpi-kit/install-<version>"` in `task.yaml`; `task_branch` is not validated against `id`) reusing this draft pull request. That task reconciles the instruction files the installer listed with `.agents/rpi/WORKFLOW.md` and makes all checks pass. It is the only task that may close Research, Plan, or Implement while project checks fail (`sh scripts/rpi-check.sh` must always pass); its Verify requires every check in `sh scripts/check.sh` to pass before marking the pull request ready.
 12. **Clean up and report.** Remove the temporary kit directory on every path, including refusals and declines. Report the outcome: version, branch, commit, pull request (or blocker), check result, and the recommendation.

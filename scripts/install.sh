@@ -414,7 +414,7 @@ case $HOOK_ACTION in
 	already) printf 'hook: already set to .agents/rpi/hooks\n' ;;
 	other)
 		printf 'WARNING: %s; leaving git config unchanged. The framework hooks are NOT active.\n' "$HOOK_REASON" >&2
-		printf 'To chain the framework pre-push hook, call it from your existing pre-push hook and forward stdin and arguments:\n  sh .agents/rpi/hooks/pre-push "$@"\nAt minimum, make your pre-push step run: sh scripts/check.sh\n' >&2
+		printf 'To chain the framework pre-push hook, call it from your existing pre-push hook and forward stdin and arguments:\n  sh .agents/rpi/hooks/pre-push "$@"\nAt minimum, make your pre-push step run: sh scripts/rpi-check.sh\n' >&2
 		;;
 	nogit)
 		printf 'WARNING: %s is not a git repository; skipped hook setup. Run "git init && git config core.hooksPath .agents/rpi/hooks" to enable the pre-push hook.\n' "$TARGET" >&2
@@ -433,5 +433,5 @@ fi
 if [ -s "$FOUND" ]; then
 	printf 'Agent instruction files found in this repository:\n'
 	sed 's/^/  /' "$FOUND"
-	printf 'Recommended first RPI task in this repository: reconcile these files with .agents/rpi/WORKFLOW.md (suggested task slug: reconcile-agent-instructions).\n'
+	printf 'Recommended first RPI task (adoption task): make this install the first commit on the adoption task branch and draft pull request, reconcile these files with .agents/rpi/WORKFLOW.md, and make all checks pass (suggested task slug: reconcile-agent-instructions).\n'
 fi

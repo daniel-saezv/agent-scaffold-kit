@@ -27,7 +27,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
 7. Optionally request an independent review of the current draft from a separate session or tool after self-review and before named human approval. The reviewer checks scope, dependencies, and testable acceptance criteria. Record the reviewed revision, reviewer tool and model in `task.yaml` (`plan_review_tool` / `plan_review_model`), and findings or an explicit no-findings result in that round's `log.md`. The author addresses findings before requesting approval. A plan edit makes the review stale: first preserve its revision and findings in the log, then clear both attribution fields and review the new draft if desired. A matching author and reviewer tool/model pair is valid when the review used a separate session.
 8. Log the round in `log.md`, including what changed and the self-review counts. Include independent review evidence when used.
 9. Publish and wait:
-   1. Run `sh scripts/check.sh`, commit the task folder, and push the task branch.
+   1. Run `sh scripts/check.sh` (or `sh scripts/rpi-check.sh` for the adoption task only while project checks fail), commit the task folder, and push the task branch.
    2. Open a draft pull request from the task branch to the base branch, or reuse the one already open for it; never open a second one. If the host has no draft pull requests, mark the pull request not ready in its title.
    3. Record its reference in `pull_request` in `task.yaml`, run the check again, commit, and push.
    4. Report the commit hash as an informative reference only, the push outcome, the pull request, and the self-review counts, then stop. Publishing is not approval: only a human message naming `docs/tasks/<id>/plan.md` approves it, and the Implement phase records that approval.
@@ -67,5 +67,5 @@ Use this procedure when findings change, the plan turns out wrong or incomplete,
 
 - Every criterion is objectively checkable and has a unique `AC-N` ID.
 - `## Overlapping work` and `## Self-review` are filled, with the coverage mapping for every work item, the consistency pair/result record, and the three size counts.
-- `sh scripts/check.sh` exits 0, the commits are pushed, and the draft pull request exists and is recorded.
+- `sh scripts/check.sh` exits 0 (or `sh scripts/rpi-check.sh` for the adoption task only while project checks fail), the commits are pushed, and the draft pull request exists and is recorded.
 - The plan is at `plan` / `draft`, waiting for named human approval.
