@@ -70,3 +70,7 @@
   - Implemented by: copilot-cli / auto
   - Restored `.agents/rpi/WORKFLOW.md` exactly to the base version and documented the kit-only release contract in `docs/DEVELOPMENT.md`. PR #20 still contains task documents only.
   - Checks: `git diff origin/main -- .agents/rpi/WORKFLOW.md` was empty; both-shell repository checks passed. No deviation.
+
+- 2026-12-20: Implementation push observation.
+  - Pushed `0499c01` to PR #19. `sh scripts/release-check.sh framework origin/main` passed on that committed branch.
+  - The actual non-release push created CI and release workflow runs, but GitHub reported both as `action_required` with no jobs. Their execution therefore remains unverified; Verify must resolve or record this blocker. The default-branch non-release publication step was exercised locally with simulated push inputs.
