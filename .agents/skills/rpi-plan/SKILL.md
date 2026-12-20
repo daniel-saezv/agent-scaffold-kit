@@ -37,7 +37,9 @@ Before every publication, including after an amendment, check and record:
 
 - **Dependencies:** every work item comes after the work items it depends on, and none depends on a later one.
 - **Non-circular ACs:** no AC depends on its own verification result, on the Verify phase running, or on the pull request becoming ready.
-- **Coverage:** every work item names at least one AC, and every AC is covered by a work item.
+- **Coverage:** every distinct requirement a work item states - each behavior, file change, or rule it promises - must be covered by at least one AC that work item names. Record the requirement-to-AC mapping per work item (for example `WI-1: new step -> AC-1`). If a requirement has no AC, add one or remove the requirement from the work item. Every AC must still be covered by a work item.
+- **Consistency:** compare every pair of current ACs, and compare each AC against the work items and `## Goal` decisions. Record every conflict found, or state that all pairs were checked and none were found together with the number of ACs checked. Any conflict fails this check and must be resolved before publication.
+- **Amendment:** this check applies only after approval. Require (a) the approved body outside `## Acceptance criteria` and `## Amendments` to be unchanged since the approval commit, checked with `git diff`; (b) `## Acceptance criteria` to equal the approved set minus retired IDs plus added IDs, with no ID reused; (c) every part of the approved body that the amendment overrides to be named in the amendment, and no unchanged work item to name a retired AC; and (d) the Coverage and Consistency checks to run on the plan with the amendments applied. Record an amendment's self-review in a `#### Self-review` subsection inside its dated amendment; the approved `## Self-review` stays unchanged.
 - **Size:** count the work items, the distinct repository files they touch, and the ACs, and write the three numbers down. If the plan is too large to implement and review in one session, mark the size check as failing and propose either a split into separate, independently checkable plans or one work item per session.
 
 ## Scope changes
@@ -50,7 +52,7 @@ Use this procedure when findings change, the plan turns out wrong or incomplete,
    - **Before approval** (`plan` / `draft`, never approved): rewrite the affected work items, criteria, and sections in place.
    - **After approval:** first do the steps that come before any backward transition in the "Backward transitions and defect loop" section of the workflow (pull request back to draft, verification state invalidated). Then set `task.yaml` to `plan` / `draft` and clear `approved_by`, `approved_at`, and the implement and verify attribution. Update `## Acceptance criteria` to the current set: remove retired IDs and add new ones. New criteria take new AC IDs; never reuse an ID. Leave the rest of the approved body unchanged and record the delta in a dated subsection under `## Amendments`: what changes, which work items and files are affected, which criteria are added, and each retired ID with the reason.
    - **Precedence:** where `## Amendments` changes any other part of the approved body (for example a test matrix or a work item), the amendment takes precedence. Implement and Verify must read the plan with its amendments applied.
-4. Redo the self-review, covering the amendment.
+4. Redo the self-review, covering the amendment with the **Amendment** check and recording the amendment's self-review in a `#### Self-review` subsection inside its dated amendment; leave the approved `## Self-review` unchanged.
 5. Log the round in `log.md`: the trigger (the quoted human request, when there is one), the research impact (or `no research impact`), and what changed.
 6. Publish as in step 8: check, commit, push to the same draft pull request, report, then wait for fresh named approval.
 
@@ -63,6 +65,6 @@ Use this procedure when findings change, the plan turns out wrong or incomplete,
 ## Exit criteria
 
 - Every criterion is objectively checkable and has a unique `AC-N` ID.
-- `## Overlapping work` and `## Self-review` are filled, with the three size counts.
+- `## Overlapping work` and `## Self-review` are filled, with the coverage mapping for every work item, the consistency pair/result record, and the three size counts.
 - `sh scripts/check.sh` exits 0, the commits are pushed, and the draft pull request exists and is recorded.
 - The plan is at `plan` / `draft`, waiting for named human approval.

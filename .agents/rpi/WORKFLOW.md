@@ -156,6 +156,7 @@ The verifier never fixes code. A defect discovered after merge or outside the ta
 - `## Acceptance criteria` always holds the current set: an amendment removes retired IDs and adds new ones there. An ID is never reused.
 - `## Amendments` holds the delta in a dated subsection, including each retired ID and the reason. The rest of the approved body stays unchanged.
 - Where `## Amendments` changes any other part of the approved body (for example a test matrix or a work item), the amendment takes precedence. Implement and Verify must read the plan with its amendments applied.
+- Each amendment's self-review checks it against the approved body and is recorded in a `#### Self-review` subsection inside the dated amendment. The checks are defined in `.agents/skills/rpi-plan/SKILL.md`.
 
 ## 8. Preflight and closeout
 
