@@ -112,5 +112,12 @@
   - Research impact: `no research impact`.
   - Changes: returned `task.yaml` to `plan` / `draft` and cleared `approved_by`, `approved_at`, `implement_tool`, and `implement_model` (keeping `verify_tool` / `verify_model` blank and PR #3 as draft). Left approved body of `plan.md` unchanged and appended dated amendment under `## Amendments`: retired `AC-3`, added `AC-17`, and removed the `unrecorded (pre-0003) approval` fixture from the negative-test matrix (`AC-10` otherwise unchanged). No code changed.
   - Self-review counts: 8 work items, 27 distinct repository files, 16 active ACs (17 IDs assigned; `AC-3` retired, `AC-17` added).
+- Plan round — revise pending draft amendment for AC-tracking procedure (2026-12-20, `antigravity` / `unspecified`):
+  - Trigger: resolve the `## Acceptance criteria` vs `## Amendments` checker mismatch reported in the previous round by updating the workflow procedure rather than `scripts/rpi-check.sh`.
+  - Preflight, overlap, and ownership: clean working tree on `task/0003-workflow-rules` at `a3999a7`; overlapping work `none`; no new paths added (updates target already-planned `.agents/rpi/WORKFLOW.md` and `.agents/skills/rpi-plan/SKILL.md`).
+  - Research impact: `no research impact`.
+  - Changes: updated `## Acceptance criteria` in `plan.md` to the current set (removed retired `AC-3`; added `AC-17` and `AC-18`), leaving the rest of the approved body unchanged. Revised the pending `2026-12-20` subsection under `## Amendments` to include the framework procedure update (`.agents/skills/rpi-plan/SKILL.md` and `.agents/rpi/WORKFLOW.md`) and `AC-18`, and redid the self-review. Remains at `plan` / `draft`; no code or framework files changed.
+  - Self-review counts: 8 work items, 27 distinct repository files, 17 active ACs (18 IDs assigned; `AC-3` retired, `AC-17` and `AC-18` added).
+
 
 
