@@ -1,0 +1,4 @@
+- 2026-12-20 Plan round 1:
+  - Changed: created the initial implementation plan for a 0.3.2 lighter runtime footprint, conservative hook preservation, a shortened install skill, and the release pin.
+  - Research impact: no additional research impact; the plan applies the research findings without a scope change.
+  - Self-review: 4 work items, 9 implementation files, 7 acceptance criteria; dependencies, coverage, consistency, amendment, and size checks recorded in `plan.md`.
