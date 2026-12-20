@@ -24,3 +24,11 @@ none. `gh pr list --state open` returned no open pull requests, `git ls-remote -
 
 - Implementation mechanism: whether to keep guard logic in shell scripts called by CI or place all logic directly in workflow expressions. A shell helper would be easier to test under `sh` and `dash`, but the plan must decide exact file ownership.
 - Release asset scope: whether to publish only a GitHub tag/release or also attach archive assets. The existing skill already fetches a repository tag and archive is sufficient, so the default is tag/release publication without extra assets.
+
+## Addendum (2026-12-20): Review findings and release behavior
+
+- The task branch changes `.agents/rpi/WORKFLOW.md` without changing `.agents/rpi/VERSION`. After fetching the full history, `sh scripts/release-check.sh framework origin/main` fails on this branch with `framework-owned changes require a .agents/rpi/VERSION bump`. The release section is kit development policy, but `.agents/rpi/` is exported to installed projects.
+- `release.yml` invokes release mode unconditionally on default-branch pushes; `scripts/release-check.sh` rejects an unchanged version and every existing tag. Thus ordinary pushes and reruns of an already-published release fail. A same-version push must be distinguished from a version-changing release candidate before checking the candidate's tag.
+- `release.yml` creates a lightweight ref directly at the commit. `git cat-file -t v0.3.0` and `git cat-file -t v0.3.1` both report `tag`: the existing release tags are annotated.
+- Open PR #20 plans changes to the export manifest, installer, upgrade tests, install skill, `docs/DEVELOPMENT.md`, and the 0.3.2 version pin. Its current PR contains task documents only, but the plans overlap in development documentation and release behavior. Coordinate or reconcile those paths if either branch merges first.
+- The prior verification checked a temporary fixture and workflow configuration, not the guard against this actual branch or publication behavior for a non-release push.
