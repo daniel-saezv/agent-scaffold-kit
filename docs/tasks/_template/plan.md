@@ -1,20 +1,23 @@
----
-status: draft
-task: NNNN-slug
-phase: plan
-tool: <tool>
-model: <model>
-updated: YYYY-MM-DD
----
-
 # Plan: <task title>
 
 ## Goal
 
-## Files
+<!-- For a trivial task that skipped research, state "Research: skipped" and why. -->
+
+## Overlapping work
+
+List overlapping paths and open tasks or pull requests, or `none`.
+
+## Work items
+
+1. <work item>. Files: <paths>. **AC-1.**
 
 ## Acceptance criteria
 
-## Risks
+- AC-1: <objectively checkable criterion>
 
-## Out of scope
+## Risks and out of scope
+
+## Self-review
+
+## Amendments

@@ -1,12 +1,3 @@
----
-status: done
-task: 20261220-workflow-rules
-phase: research
-tool: copilot-cli
-model: gemini-helium
-updated: 2026-12-20
----
-
 # Research: workflow rules, template hygiene, and checker hardening
 
 ## Question

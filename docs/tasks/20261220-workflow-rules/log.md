@@ -1,12 +1,3 @@
----
-status: draft
-task: 20261220-workflow-rules
-phase: implement
-tool: copilot-cli
-model: gemini-helium
-updated: 2026-12-20
----
-
 # Log: workflow rules, template hygiene, and checker hardening
 
 ## Entries
@@ -45,3 +36,15 @@ updated: 2026-12-20
   - Deviations: none. Note that checker enforcement against legacy IDs/markers is scheduled for work item 3 (`scripts/rpi-check.sh`) as planned.
   - Verification: `sh scripts/check.sh` -> `OK` (exit 0); `dash scripts/check.sh` -> `OK` (exit 0).
 
+- Work item 3 (`AC-4, AC-5, AC-6, AC-9, AC-15`, `claude-code` / `unspecified`):
+  - Preflight: clean working tree on `task/0003-workflow-rules`, in sync with `origin/task/0003-workflow-rules`. Remote `main` is still `e58ce90fa5324ddbfbbe1f5c4302c3213d248a6d` (`git ls-remote --symref origin HEAD`), so no planned file changed upstream. PR #3 is open, draft, `task/0003-workflow-rules` -> `main`.
+  - Approval: the human asked in this session to "implement work item 3 of the approved plan in docs/tasks/20261220-workflow-rules/"; the named approval quoted above is now recorded in `task.yaml` (`approved_by: "human"`, `approved_at: "2026-12-20"`).
+  - Templates: replaced frontmatter in `docs/tasks/_template/{research,plan,log}.md` with prose-only Markdown and added `task.yaml` (schema `"1"`, all 21 keys, placeholders) and `verify.md` (`AC ID | Method | Evidence | Result` table and `Overall verdict:` line). The research and plan templates have `## Overlapping work`; the plan template has `## Acceptance criteria` with `- AC-1:`, work-item AC references, `## Self-review`, and `## Amendments`.
+  - Active task: added `task.yaml` (`phase: "implement"`, `status: "approved"`, PR #3 URL, `task_branch: "task/0003-workflow-rules"`) and removed the frontmatter from `research.md`, `plan.md`, and `log.md` without changing their body prose. Removing the plan frontmatter is the cutover this work item prescribes, not a plan content edit.
+  - Skills: double-quoted the `name` and `description` values in all skill frontmatter.
+  - Checker: added framework-owned `scripts/rpi-check.sh` (optional `ROOT` argument for fixtures). It uses one awk flat parser for `task.yaml` and skill frontmatter, with `path:line` diagnostics. It validates the schema, ID and folder, type, phase/status pairs, dates, approval and PR fields, phase attribution, trivial-only skips, required documents, frontmatter-free task Markdown, AC definitions, the Verify table, required scaffold files, and skill names. It reports every failure before exiting 1. No legacy or compatibility path exists. `scripts/check.sh` is now a generic project-owned seed: it runs `rpi-check.sh`, then a project-checks section, and exits 1 if any check failed.
+  - Deviations:
+    - Created a minimal `.agents/skills/rpi-verify/SKILL.md`. The plan quotes "all four skill frontmatters" here and the checker must require all four skills, but the skill did not exist yet. Work item 5 completes its procedure.
+    - `implement_tool` / `implement_model` record this session (`claude-code` / `unspecified`). The model is withheld by this tool's policy. Earlier work items' tools are listed in the entries above.
+    - Interpretation choices not spelled out in the plan: attribution is required for phases before the current one (and for Verify once `verified`) and must be blank for later or skipped phases; `verify.md` is rejected outside the verify phase; the research skip is detected by a line starting with `Research: skipped` in `plan.md`; a placeholder is a whole value of the form `<...>`; a skill may have frontmatter keys besides `name` and `description`.
+  - Verification: `sh scripts/check.sh` -> `rpi-check: OK`, `OK` (exit 0); `dash scripts/check.sh` -> same (exit 0). Smoke-tested about 50 matrix mutations in a scratch copy under both shells (quoting, line syntax, nesting, lists, anchors, duplicates, control characters, BOM/CRLF, schema/keys, IDs and legacy folders, profiles and skips, dates including Feb 29, placeholders, phase/status pairs, approval/PR, required documents, frontmatter, AC rows, Result column, scaffold, skill names, failure accumulation). Each produced the expected exit code and diagnostic. The scratch fixtures were deleted; the automated harness is work item 4.

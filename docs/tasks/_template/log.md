@@ -1,18 +1,11 @@
----
-status: draft
-task: NNNN-slug
-phase: implement
-tool: <tool>
-model: <model>
-updated: YYYY-MM-DD
----
-
 # Log: <task title>
 
 ## Entries
 
-### YYYY-MM-DD
+### <YYYY-MM-DD>
 
+- Work item: <n> (<AC IDs>), <tool> / <model>
+- Preflight:
 - Actions:
 - Deviations:
 - Check results:

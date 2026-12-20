@@ -1,12 +1,3 @@
----
-status: approved
-task: 20261220-workflow-rules
-phase: plan
-tool: copilot-cli
-model: gpt-6.2-sol
-updated: 2026-12-20
----
-
 # Plan: workflow state, independent verification, and parallel delivery
 
 ## Goal and delivery

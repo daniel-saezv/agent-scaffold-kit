@@ -1,6 +1,6 @@
 ---
-name: rpi-research
-description: Run the read-only research phase of the RPI workflow and record findings in docs/tasks/<NNNN-slug>/research.md. Use when starting a task or investigating existing code, docs, and open questions before planning.
+name: "rpi-research"
+description: "Run the read-only research phase of the RPI workflow and record findings in docs/tasks/<NNNN-slug>/research.md. Use when starting a task or investigating existing code, docs, and open questions before planning."
 ---
 
 # RPI Research

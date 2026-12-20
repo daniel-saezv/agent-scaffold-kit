@@ -1,6 +1,6 @@
 ---
-name: rpi-plan
-description: Run the planning phase of the RPI workflow and write an approval-gated plan to docs/tasks/<NNNN-slug>/plan.md. Use after research is complete and before implementing any changes.
+name: "rpi-plan"
+description: "Run the planning phase of the RPI workflow and write an approval-gated plan to docs/tasks/<NNNN-slug>/plan.md. Use after research is complete and before implementing any changes."
 ---
 
 # RPI Plan
