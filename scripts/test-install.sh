@@ -396,6 +396,95 @@ for shell in sh dash; do
 	done
 done
 
+# ---------------------------------------------------------------------------
+# Kit-only install skill (skills/install-rpi-kit): shape, pin, not exported.
+# ---------------------------------------------------------------------------
+# skill_problems SKILL_DIR VERSION_FILE MANIFEST: print one line per problem.
+skill_problems() {
+	sp_dir=$1
+	sp_file=$sp_dir/SKILL.md
+	sp_folder=$(basename -- "$sp_dir")
+	if [ ! -f "$sp_file" ]; then
+		printf 'missing %s\n' "$sp_file"
+		return 0
+	fi
+	awk -v folder="$sp_folder" '
+		NR == 1 { sub(/^\357\273\277/, ""); if ($0 != "---") { print "frontmatter must start on line 1 with ---"; bad = 1; exit } next }
+		$0 == "---" { closed = 1; exit }
+		/^name: "[^"]*"$/ { name = substr($0, 8, length($0) - 8); hn = 1; next }
+		/^description: "[^"]*"$/ { desc = substr($0, 15, length($0) - 15); hd = 1; next }
+		/^[a-z][a-z0-9_]*: "[^"]*"$/ { next }
+		/^[ ]*$/ { next }
+		/^#/ { next }
+		{ print "malformed frontmatter line " NR; bad = 1 }
+		END {
+			if (bad) exit
+			if (!closed) { print "frontmatter has no closing ---"; exit }
+			if (!hn) print "frontmatter has no name"
+			else {
+				if (name != folder) print "name \"" name "\" differs from folder \"" folder "\""
+				if (name !~ /^[a-z0-9]+(-[a-z0-9]+)*$/ || length(name) > 64) print "name must be lowercase letters, digits, and single hyphens, at most 64 characters"
+			}
+			if (!hd || desc ~ /^[ ]*$/) print "description is blank"
+			else if (length(desc) > 1024) print "description is longer than 1024 characters"
+		}' "$sp_file"
+	sp_pins=$(grep -c '^Pinned version: ' "$sp_file" || :)
+	sp_pin=$(sed -n 's/^Pinned version: //p' "$sp_file" | head -n 1)
+	sp_ver=$(cat "$2")
+	if [ "$sp_pins" -ne 1 ]; then
+		printf 'expected exactly one "Pinned version:" line, found %s\n' "$sp_pins"
+	elif [ "$sp_pin" != "$sp_ver" ]; then
+		printf 'Pinned version %s differs from .agents/rpi/VERSION %s\n' "$sp_pin" "$sp_ver"
+	fi
+	if grep -Eq '^skills(/|$)' "$3"; then
+		printf 'export manifest lists skills\n'
+	fi
+}
+
+# The function runs in the shell running this harness; CI runs it under sh and dash.
+skill_dir=$repo/skills/install-rpi-kit
+for shell in sh dash; do
+	# AC-9: the committed skill passes.
+	cases=$((cases + 1))
+	problems=$(skill_problems "$skill_dir" "$repo/.agents/rpi/VERSION" "$repo/.agents/rpi/export-paths.txt")
+	assert_eq "install skill committed ($shell)" "$problems" ""
+
+	# AC-9: each defect is reported.
+	mut="$suite/skill-mut-$shell"
+	for defect in nofront noclose badline wrongname badname blankdesc longdesc pin nopin manifest; do
+		cases=$((cases + 1))
+		rm -rf -- "$mut"
+		mkdir -p "$mut/install-rpi-kit"
+		cp "$skill_dir/SKILL.md" "$mut/install-rpi-kit/SKILL.md"
+		cp "$repo/.agents/rpi/VERSION" "$mut/VERSION"
+		cp "$repo/.agents/rpi/export-paths.txt" "$mut/manifest"
+		f="$mut/install-rpi-kit/SKILL.md"
+		d="$mut/install-rpi-kit"
+		case $defect in
+			nofront) sed '1d' "$f" > "$f.new"; expect='frontmatter must start' ;;
+			noclose) sed '4,$d' "$f" > "$f.new"; expect='no closing ---' ;;
+			badline) sed '2a\
+  indented: "x"' "$f" > "$f.new"; expect='malformed frontmatter line' ;;
+			wrongname) sed 's/^name: .*/name: "install-other"/' "$f" > "$f.new"; expect='differs from folder' ;;
+			badname) mkdir -p "$mut/Install_Kit"; sed 's/^name: .*/name: "Install_Kit"/' "$f" > "$mut/Install_Kit/SKILL.md"; cp "$f" "$f.new"; d="$mut/Install_Kit"; expect='lowercase letters' ;;
+			blankdesc) sed 's/^description: .*/description: " "/' "$f" > "$f.new"; expect='description is blank' ;;
+			longdesc) long=$(awk 'BEGIN { for (i = 0; i < 1025; i++) printf "x" }'); sed "s/^description: .*/description: \"$long\"/" "$f" > "$f.new"; expect='longer than 1024' ;;
+			pin) sed 's/^Pinned version: .*/Pinned version: 9.9.9/' "$f" > "$f.new"; expect='differs from .agents/rpi/VERSION' ;;
+			nopin) sed '/^Pinned version: /d' "$f" > "$f.new"; expect='exactly one "Pinned version:" line' ;;
+			manifest) cp "$f" "$f.new"; printf 'skills/install-rpi-kit\n' >> "$mut/manifest"; expect='export manifest lists skills' ;;
+		esac
+		mv "$f.new" "$f"
+		problems=$(skill_problems "$d" "$mut/VERSION" "$mut/manifest")
+		assert_contains "install skill $defect ($shell)" "$problems" "$expect"
+	done
+
+	# AC-9: an install into a fresh directory does not ship the skill.
+	cases=$((cases + 1))
+	target="$suite/skill-ship-$shell"
+	"$shell" "$installer" "$target" > "$suite/out" 2> "$suite/err" < /dev/null || fail_case "install skill not shipped ($shell)" "install failed"
+	[ ! -e "$target/skills" ] || fail_case "install skill not shipped ($shell)" "install created skills/"
+done
+
 if [ "$failures" -ne 0 ]; then
 	printf 'test-install: FAIL (%d failure(s) in %d cases)\n' "$failures" "$cases" >&2
 	exit 1
