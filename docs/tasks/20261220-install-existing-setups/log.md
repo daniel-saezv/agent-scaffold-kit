@@ -33,3 +33,12 @@
 - Overall verdict: FAIL.
 - Other defects reported: the `Pending:` rerun command does not quote the target path; hook detection reads only the local `core.hooksPath`, so a global one is overridden; a CRLF shell `check.sh` is reported as `manual`, not edited (not in the plan).
 - Route: plan. AC-3 and AC-11 as approved cannot both hold with AC-9 (rerun idempotence with a seeded `AGENTS.md`) and the need to terminate a final line, so the plan needs an amendment: state the exemption for files already naming `.agents/rpi/WORKFLOW.md`, narrow AC-11 for files without a trailing newline (or replace it with a different mechanism), and decide the CRLF `check.sh` and global `core.hooksPath` cases. AC-15 is an implementation gap (docs) to fix after re-approval, along with quoting the pending command. `verify.md` removed, `task.yaml` set to `plan` / `draft`, approval and implement and verify attribution cleared. The pull request is still a draft.
+
+### 2026-12-20 (Plan round 2: amendment after failed Verify)
+
+- Trigger: Human replied `"Amend the plan"` after the failing Verify report (see the previous entry).
+- Research impact: no research impact (the failures concern behavior, not findings).
+- Changes: `plan.md` `## Acceptance criteria` now holds AC-1, AC-2, AC-4 to AC-10, AC-12 to AC-16 and new AC-17 to AC-21 (19 ACs); AC-3 and AC-11 retired. A dated subsection under `## Amendments` records the delta, the work items it overrides, and its `#### Self-review`. The approved body is unchanged (checked with `git diff` against the approval commit). `task.yaml` is at `plan` / `draft` with approval and implement and verify attribution cleared.
+- Self-review (amendment): approved body unchanged pass; AC set pass (19, no reused ID); overrides named pass; coverage pass; consistency pass (171/171 pairs, 0 conflicts); size: 6 work items, 7 repository files, 19 ACs.
+- Independent review: not requested.
+- Pull request: draft https://github.com/daniel-saezv/agent-scaffold-kit/pull/15 stays draft.
