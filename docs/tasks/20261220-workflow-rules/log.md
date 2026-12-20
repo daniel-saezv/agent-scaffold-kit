@@ -106,4 +106,11 @@
   - Defect (`AC-3`): `scripts/rpi-check.sh:380` accepts `approved_by: "unrecorded (pre-0003)"` (`rpi-check: OK`, exit 0), violating `plan.md:60` ("no legacy IDs, approval markers, or compatibility exceptions are accepted by the checker").
   - Defect (`AC-10`): `scripts/test-rpi-check.sh` omits the `unrecorded (pre-0003) approval` failing fixture required by the negative-test matrix (`plan.md:77,86`).
   - Route: returned to `implement` / `approved` (approval retained; `verify.md` removed and `verify_tool` / `verify_model` cleared) for Implement to fix the checker and test harness (or for the human to request a Plan amendment if this legacy marker should not be enforced by the generic framework), then rerun Verify.
+- Plan round — scope change after approval (2026-12-20, `antigravity` / `unspecified`):
+  - Trigger: Verify `FAIL` on `AC-3` and `AC-10` (failing report in commit `452d92f`); root cause was the plan contradicting the reviewer-requested removal of `"unrecorded (pre-0003)"` from framework files.
+  - Preflight, overlap, and ownership: clean working tree on `task/0003-workflow-rules` at `0977009`; overlapping work `none` (PR #3 is the only open PR, still draft); no new paths added.
+  - Research impact: `no research impact`.
+  - Changes: returned `task.yaml` to `plan` / `draft` and cleared `approved_by`, `approved_at`, `implement_tool`, and `implement_model` (keeping `verify_tool` / `verify_model` blank and PR #3 as draft). Left approved body of `plan.md` unchanged and appended dated amendment under `## Amendments`: retired `AC-3`, added `AC-17`, and removed the `unrecorded (pre-0003) approval` fixture from the negative-test matrix (`AC-10` otherwise unchanged). No code changed.
+  - Self-review counts: 8 work items, 27 distinct repository files, 16 active ACs (17 IDs assigned; `AC-3` retired, `AC-17` added).
+
 

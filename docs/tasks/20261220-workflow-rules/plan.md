@@ -108,3 +108,23 @@ Encode every case in `scripts/test-rpi-check.sh`. Run each mutation against `rpi
 - **Size:** **FAIL for a single implementation session.** This plan has **8 work items, 27 distinct repository files, and 16 ACs**: `AGENTS.md`, `README.md`, and `docs/DEVELOPMENT.md`, two files under `.agents/rpi/`, four skills, five templates, three scripts, five deleted historical files, and five active task artifacts. This excludes temporary fixtures and PR metadata. Recommend **one work item per session** after approval and keep the atomic cutover together; split into independently checkable plans if that work item is still too large.
 
 ## Amendments
+
+### 2026-12-20 — Retire AC-3, add AC-17, and update negative-test matrix
+
+- **Trigger:** Verify `FAIL` on `AC-3` and `AC-10` (failing report preserved in commit `452d92f`).
+- **Root cause:** A reviewer-requested change removed the checker's literal rejection of `"unrecorded (pre-0003)"` so that framework files carry no rpi-kit history; that contradicted `AC-3` and the `ID and legacy` row of the negative-test matrix.
+- **Overlapping work:** `none` (PR #3 is the only open PR and `origin/task/0003-workflow-rules` is the only pushed task branch).
+- **Ownership:** No new repository paths added; all affected paths are already within this dedicated workflow task.
+- **Criteria delta:**
+  - **Retired:** `AC-3`.
+  - **Added:** `- AC-17: The five historical files are deleted and preserved in merged PR #2, and scripts/rpi-check.sh, scripts/test-rpi-check.sh, and .agents/rpi/WORKFLOW.md contain no references to rpi-kit's own history (no 0001/0002/0003 task IDs, no "pre-0003" markers) and no legacy compatibility code.`
+- **Negative-test matrix delta:** In the `ID and legacy` row, remove the `unrecorded (pre-0003) approval` failing fixture. `AC-10` is otherwise unchanged.
+- **Affected work items and files:** Work item 2 (`docs/tasks/0001-bootstrap/{plan,log}.md`, `docs/tasks/0002-review-frontmatter/{research,plan,log}.md`, active `log.md`) now maps to `AC-17` instead of retired `AC-3`; work items 1, 3, 4, and 8 reference `.agents/rpi/WORKFLOW.md`, `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`, and `docs/tasks/20261220-workflow-rules/verify.md` under the amended criteria. No code changes are required by this amendment.
+
+#### Self-review (2026-12-20 amendment)
+
+- **Dependencies:** Pass. Work-item dependency order is unchanged.
+- **Non-circular ACs:** Pass. `AC-17` is objectively checkable against git history, PR #2, and the framework files without depending on Verify execution or PR readiness. (Note: `scripts/rpi-check.sh` currently extracts canonical `- AC-N:` definitions only from `## Acceptance criteria` and ignores `## Amendments`; before Verify runs `verify.md` against `AC-17` without `AC-3`, note that the offline checker does not yet reconcile retired/amended ACs from `## Amendments`.)
+- **Coverage:** Pass. Every work item covers at least one active AC, and all 16 active ACs (`AC-1`, `AC-2`, `AC-4`–`AC-17`, with `AC-3` retired) are covered.
+- **Size:** **8 work items, 27 distinct repository files, and 16 active ACs** (17 AC IDs assigned total; `AC-3` retired, `AC-17` added). No new files or implementation work items are added; existing one-work-item-per-session guidance remains unchanged.
+
