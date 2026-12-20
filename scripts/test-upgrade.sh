@@ -1,0 +1,190 @@
+#!/bin/sh
+# Exercise scripts/upgrade.sh in isolated temporary directories outside the repo.
+set -eu
+
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+installer=$repo/scripts/install.sh
+upgrader=$repo/scripts/upgrade.sh
+version=$(sed -n 1p "$repo/.agents/rpi/VERSION")
+temp_parent=$(CDPATH= cd -- "${TMPDIR:-/tmp}" && pwd -P)
+case "$temp_parent/" in
+	"$repo/"*) temp_parent=$(CDPATH= cd -- /tmp && pwd -P) ;;
+esac
+case "$temp_parent/" in
+	"$repo/"*) printf '%s\n' 'Cannot create fixtures outside the repository.' >&2; exit 1 ;;
+esac
+
+suite=$(mktemp -d "$temp_parent/rpi-upgrade-tests.XXXXXXXX")
+trap 'rm -rf -- "$suite"' 0
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+failures=0
+cases=0
+
+fail_case() {
+	printf 'FAIL: %s: %s\n' "$1" "$2" >&2
+	failures=$((failures + 1))
+}
+
+assert_eq() {
+	if [ "$2" != "$3" ]; then
+		fail_case "$1" "expected [$3], got [$2]"
+	fi
+}
+
+assert_contains() {
+	case "$2" in
+		*"$3"*) ;;
+		*) fail_case "$1" "expected output to contain [$3], got [$2]" ;;
+	esac
+}
+
+# snapshot DIR: names, link targets, and checksums of everything under DIR.
+snapshot() {
+	(
+		cd -- "$1"
+		find . | LC_ALL=C sort
+		find . -type f -exec cksum {} + | LC_ALL=C sort
+	)
+}
+
+# new_project NAME OLDVERSION: install the kit, then pretend it is an older install.
+new_project() {
+	np_dir="$suite/$1"
+	mkdir -p "$np_dir"
+	git -C "$np_dir" init -q
+	sh "$installer" "$np_dir" > /dev/null 2>&1
+	if [ -n "$2" ]; then
+		printf '%s\n' "$2" > "$np_dir/.agents/rpi/VERSION"
+	else
+		rm -f "$np_dir/.agents/rpi/VERSION"
+	fi
+	printf 'project AGENTS\n' > "$np_dir/AGENTS.md"
+	printf 'project README\n' > "$np_dir/README.md"
+	mkdir -p "$np_dir/docs/tasks/20260101-real"
+	cp "$repo/docs/tasks/_template/task.yaml" "$np_dir/docs/tasks/20260101-real/task.yaml"
+	sed -i.bak 's/^id: .*/id: "20260101-real"/' "$np_dir/docs/tasks/20260101-real/task.yaml"
+	rm -f "$np_dir/docs/tasks/20260101-real/task.yaml.bak"
+	printf 'project file\n' > "$np_dir/src.txt"
+}
+
+# expect_refusal LABEL SHELL TARGET VERSION [TEXT]: refuse and leave TARGET unchanged.
+expect_refusal() {
+	er_before=$(snapshot "$3")
+	er_rc=0
+	"$2" "$upgrader" "$3" "$4" > "$suite/out" 2> "$suite/err" || er_rc=$?
+	[ "$er_rc" -ne 0 ] || fail_case "$1" "expected non-zero exit"
+	assert_eq "$1 unchanged" "$(snapshot "$3")" "$er_before"
+	if [ "$#" -ge 5 ]; then
+		assert_contains "$1 message" "$(cat "$suite/err")" "$5"
+	fi
+}
+
+for shell in sh dash; do
+	# AC-1: fresh install carries the version and schema files.
+	cases=$((cases + 1))
+	fresh="$suite/fresh-$shell"
+	"$shell" "$installer" "$fresh" > /dev/null 2>&1
+	assert_eq "version file ($shell)" "$(cat "$fresh/.agents/rpi/VERSION")" "0.1.0"
+	assert_eq "schemas file ($shell)" "$(cat "$fresh/.agents/rpi/task-schemas.txt")" "1"
+
+	# AC-2: invalid usage and refusals leave targets unchanged.
+	cases=$((cases + 1))
+	rc=0
+	"$shell" "$upgrader" > /dev/null 2>&1 || rc=$?
+	[ "$rc" -ne 0 ] || fail_case "no-args ($shell)" "expected non-zero exit"
+	rc=0
+	"$shell" "$upgrader" "$fresh" "$version" extra > /dev/null 2>&1 || rc=$?
+	[ "$rc" -ne 0 ] || fail_case "extra-args ($shell)" "expected non-zero exit"
+	rc=0
+	"$shell" "$upgrader" "$suite/does-not-exist" "$version" > /dev/null 2>&1 || rc=$?
+	[ "$rc" -ne 0 ] || fail_case "missing-target ($shell)" "expected non-zero exit"
+	: > "$suite/not-a-dir"
+	rc=0
+	"$shell" "$upgrader" "$suite/not-a-dir" "$version" > /dev/null 2>&1 || rc=$?
+	[ "$rc" -ne 0 ] || fail_case "file-target ($shell)" "expected non-zero exit"
+
+	cases=$((cases + 1))
+	new_project "refuse-$shell" 0.0.1
+	expect_refusal "malformed version ($shell)" "$shell" "$suite/refuse-$shell" "1.x" "not MAJOR.MINOR.PATCH"
+	expect_refusal "version mismatch ($shell)" "$shell" "$suite/refuse-$shell" "9.9.9" "does not match this kit"
+	mkdir -p "$suite/empty-$shell"
+	expect_refusal "not installed ($shell)" "$shell" "$suite/empty-$shell" "$version" "no installed framework"
+
+	# AC-3, AC-4, AC-8: upgrade from an older version, with a stale file and a version-less install.
+	for old in 0.0.1 ""; do
+		cases=$((cases + 1))
+		name="upgrade-$shell-${old:-none}"
+		new_project "$name" "$old"
+		target="$suite/$name"
+		printf 'stale\n' > "$target/.agents/rpi/stale-file"
+		printf 'local edit\n' > "$target/scripts/rpi-check.sh"
+		printf 'stale\n' > "$target/docs/tasks/_template/stale.md"
+		git -C "$target" config core.hooksPath .custom-hooks
+		agents_sum=$(cksum < "$target/AGENTS.md")
+		real_before=$(snapshot "$target/docs/tasks/20260101-real")
+		outside_before=$(cat "$target/src.txt")
+		"$shell" "$upgrader" "$target" "$version" > "$suite/out" 2> "$suite/err" || {
+			fail_case "upgrade $name" "upgrader exited non-zero: $(cat "$suite/err")"
+			continue
+		}
+		assert_eq "$name version" "$(cat "$target/.agents/rpi/VERSION")" "$version"
+		[ ! -e "$target/.agents/rpi/stale-file" ] || fail_case "$name" "stale file under .agents/rpi not pruned"
+		[ ! -e "$target/docs/tasks/_template/stale.md" ] || fail_case "$name" "stale file under _template not pruned"
+		cmp -s "$repo/scripts/rpi-check.sh" "$target/scripts/rpi-check.sh" || fail_case "$name" "rpi-check.sh not replaced"
+		cmp -s "$repo/.agents/rpi/WORKFLOW.md" "$target/.agents/rpi/WORKFLOW.md" || fail_case "$name" "WORKFLOW.md not replaced"
+		assert_eq "$name AGENTS" "$(cksum < "$target/AGENTS.md")" "$agents_sum"
+		assert_eq "$name README" "$(cat "$target/README.md")" "project README"
+		assert_eq "$name src" "$(cat "$target/src.txt")" "$outside_before"
+		assert_eq "$name real task" "$(snapshot "$target/docs/tasks/20260101-real")" "$real_before"
+		assert_eq "$name hooksPath" "$(git -C "$target" config --local --get core.hooksPath)" ".custom-hooks"
+		[ -x "$target/.agents/rpi/hooks/pre-push" ] || fail_case "$name" "pre-push not executable"
+		# The fixture's real task is a template copy, so give it valid state before checking.
+		rm -rf "$target/docs/tasks/20260101-real"
+		sh "$target/scripts/check.sh" > /dev/null 2>&1 || fail_case "$name" "target scripts/check.sh failed"
+	done
+
+	# AC-5: unsupported or unreadable task schema refuses and leaves everything unchanged.
+	cases=$((cases + 1))
+	new_project "schema-$shell" 0.0.1
+	target="$suite/schema-$shell"
+	sed -i.bak 's/^schema: .*/schema: "2"/' "$target/docs/tasks/20260101-real/task.yaml"
+	rm -f "$target/docs/tasks/20260101-real/task.yaml.bak"
+	expect_refusal "unsupported schema ($shell)" "$shell" "$target" "$version" "20260101-real"
+	assert_contains "unsupported schema text ($shell)" "$(cat "$suite/err")" 'unsupported task schema "2"'
+	printf 'id: "x"\n' > "$target/docs/tasks/20260101-real/task.yaml"
+	expect_refusal "unreadable schema ($shell)" "$shell" "$target" "$version" "20260101-real"
+	rm "$target/docs/tasks/20260101-real/task.yaml"
+	expect_refusal "missing task.yaml ($shell)" "$shell" "$target" "$version" "missing task.yaml"
+	# A bad template schema does not matter; only real tasks are checked.
+	cases=$((cases + 1))
+	new_project "template-$shell" 0.0.1
+	sed -i.bak 's/^schema: .*/schema: "9"/' "$suite/template-$shell/docs/tasks/_template/task.yaml"
+	rm -f "$suite/template-$shell/docs/tasks/_template/task.yaml.bak"
+	"$shell" "$upgrader" "$suite/template-$shell" "$version" > /dev/null 2>&1 || fail_case "template schema ($shell)" "upgrade should ignore _template"
+
+	# AC-6: downgrade refused; same version is a no-op.
+	cases=$((cases + 1))
+	new_project "newer-$shell" 9.0.0
+	expect_refusal "downgrade ($shell)" "$shell" "$suite/newer-$shell" "$version" "downgrades are refused"
+	new_project "same-$shell" "$version"
+	same_before=$(snapshot "$suite/same-$shell")
+	"$shell" "$upgrader" "$suite/same-$shell" "$version" > "$suite/out" 2> "$suite/err" || fail_case "same version ($shell)" "expected exit 0"
+	assert_contains "same version ($shell)" "$(cat "$suite/out")" "nothing changed"
+	assert_eq "same version unchanged ($shell)" "$(snapshot "$suite/same-$shell")" "$same_before"
+
+	# AC-7: symlinked framework path refused.
+	cases=$((cases + 1))
+	new_project "symlink-$shell" 0.0.1
+	mv "$suite/symlink-$shell/scripts/rpi-check.sh" "$suite/real-check-$shell"
+	ln -s "$suite/real-check-$shell" "$suite/symlink-$shell/scripts/rpi-check.sh"
+	expect_refusal "symlink ($shell)" "$shell" "$suite/symlink-$shell" "$version" "symlink"
+done
+
+if [ "$failures" -ne 0 ]; then
+	printf 'test-upgrade: FAIL (%d failure(s) in %d cases)\n' "$failures" "$cases" >&2
+	exit 1
+fi
+printf 'test-upgrade: OK (%d cases)\n' "$cases"

@@ -26,3 +26,5 @@ jobs:
           dash scripts/test-rpi-check.sh
           sh scripts/test-install.sh
           dash scripts/test-install.sh
+          sh scripts/test-upgrade.sh
+          dash scripts/test-upgrade.sh

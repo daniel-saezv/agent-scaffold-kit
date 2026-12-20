@@ -1,0 +1,31 @@
+# Research: upgrade command for installed projects
+
+## Question
+
+How should a dedicated workflow task add an `upgrade` command that updates an installed project to a pinned rpi-kit version, replaces only framework-owned files, records the installed version, and refuses when the project's task schema is unsupported?
+
+## Findings
+
+- Ownership is already defined in `.agents/rpi/WORKFLOW.md` section 10. Framework-owned (replaced on upgrade): `.agents/rpi/`, `.agents/skills/rpi-*`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`. Project-owned (never overwritten or removed): `AGENTS.md`, `README.md`, `scripts/check.sh`, real `docs/tasks/<id>/` folders. Seeds under `.agents/rpi/seeds/` are copied only when absent, never on upgrade.
+- `.agents/rpi/export-paths.txt` lists exactly the framework-owned paths (`.agents/rpi`, the four `rpi-*` skills, `docs/tasks/_template`, `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`). It is the natural manifest for an upgrade.
+- `scripts/install.sh` (kit-only, POSIX sh, not exported) takes the kit root from its own location, copies manifest paths without overwriting, and states "Upgrades are out of scope" (line 9). Its copy helpers (`copy_file`, `copy_tree`) skip existing files, so they cannot be reused as is. `scripts/test-install.sh` shows the test pattern (temp dirs outside the repo, run under `sh` and `dash`), and `.github/workflows/ci.yml` runs both.
+- No version exists today: there are no git tags (`git tag` is empty, `git ls-remote --tags origin` is empty), no `VERSION` file, and the manifest records nothing. "Pinned version" and "record the installed version" therefore need a new mechanism.
+- `export-paths.txt` includes `.agents/rpi` wholesale, so a version file placed in `.agents/rpi/` would be exported and replaced on upgrade. That makes it a poor home for the record of what is installed, which must be written by the upgrade itself. A project-side record outside framework-owned replace-and-prune handling, or inside `.agents/rpi/` but written after replacement, are the two candidates.
+- Task schema support: `scripts/rpi-check.sh` hardcodes `schema: "1"` (lines 300 and 324-325) and rejects any other value with `unsupported schema`. Template `docs/tasks/_template/task.yaml` is `schema: "1"`. The project's real tasks live in `docs/tasks/<id>/task.yaml`; an upgrade can read the `schema` value with the flat-subset rules in WORKFLOW.md section 3 (one `key: "value"` per line).
+- "Task schema unsupported" has two readings: (a) a real project task has a `schema` the target kit version does not support, or (b) the target kit's template schema differs from what the project's tasks use. Replacing `scripts/rpi-check.sh` with a version that only accepts a different schema would break every existing task, so the refusal must happen before any file is touched.
+- Replacing requires care for removal: files the target version no longer ships inside framework-owned directories (for example a renamed skill file) should be removed, but only inside framework-owned paths, and never `docs/tasks/<id>/` real tasks (`docs/tasks/_template/` is the only framework-owned part of `docs/tasks/`).
+- Where the target version comes from: the kit is distributed by cloning this repository (install takes a local kit checkout, no network). A pinned version is naturally a git ref (tag or commit) of a kit checkout, or a version string stored in the kit.
+- Hooks: install sets `core.hooksPath`; upgrade should leave git config alone since `.agents/rpi/hooks/pre-push` is replaced in place.
+
+## Overlapping work
+
+none — `gh api repos/daniel-saezv/agent-scaffold-kit/pulls?state=open` returned an empty list, `git ls-remote --heads origin` shows only `refs/heads/main`, and the existing `docs/tasks/` folders (`20261220-workflow-rules`, `20261220-git-hooks-and-ci`, `20261220-merge-strategy-agnostic`, `20261220-install-command`) are all verified and merged. Likely changed paths: new `scripts/upgrade.sh`, `scripts/test-upgrade.sh`, `README.md`, `docs/DEVELOPMENT.md`, `.github/workflows/ci.yml`, possibly `.agents/rpi/WORKFLOW.md` section 10 and `scripts/install.sh`. This is a dedicated workflow task, so touching framework-owned paths is permitted.
+
+## Open questions
+
+1. **What is "the version"?** Options: (a) a `VERSION` file in the kit root (semver string), with the upgrade taking `--to <version>` and checking it against the kit checkout it runs from; (b) a git tag or commit of the kit. Recommendation: add a `VERSION` file to the kit root (not exported), create the first version `0.1.0`, and have `upgrade.sh <target-dir> <version>` refuse unless the kit's `VERSION` equals the pinned value. This keeps it offline, POSIX, and unambiguous.
+2. **Where is the installed version recorded?** Recommendation: `.agents/rpi/VERSION` inside the framework-owned tree, written last by both install (new behavior) and upgrade. Confirm that adding it to install's behavior is in scope, or whether it should be upgrade-only with install untouched.
+3. **Schema refusal rule.** Recommendation: before changing anything, scan `docs/tasks/*/task.yaml` in the target (excluding `_template`) and refuse if any `schema` is not in the set the target kit supports (currently only `"1"`); the kit declares supported schemas in a small file under `.agents/rpi/`. Also refuse if a task.yaml has no readable `schema`. Confirm this reading versus only checking the template.
+4. **Pruning.** Recommendation: replace each manifest path from the kit and delete files inside those paths that the kit no longer ships, never touching project-owned paths. Confirm deletion is wanted, or whether stale files should only be reported.
+5. **Interface.** Recommendation: `sh scripts/upgrade.sh <target-dir> <version>` plus a `--dry-run`-free minimal form; refuse when the target has no recorded install (no `.agents/rpi/WORKFLOW.md`), refuse downgrades unless explicitly allowed, and no-op when already at the version. Confirm downgrade policy.
+6. **Atomicity.** Recommendation: validate everything and stage replacements in a temp dir before modifying the target, so a failure leaves the project unchanged. Confirm this is wanted over a simpler in-place copy.
