@@ -21,7 +21,7 @@ description: "Run the Verify phase of the RPI workflow: independently check each
 ## Steps
 
 1. Run the preflight in the "Preflight and closeout" section of `.agents/rpi/WORKFLOW.md`, check out the task branch, and confirm it matches its remote.
-2. Check the entry state: `task.yaml` is at `implement` / `approved` (or `verify` / `approved` when re-running), approval is recorded, and `plan.md` has no content edits since the approval (check its git history). An edited plan takes the plan route in step 7.
+2. Check the entry state: `task.yaml` is at `implement` / `approved` (or `verify` / `approved` when re-running), approval is recorded, and `plan.md` has no content edits since the approval (check its git history while the task branch is open). An edited plan takes the plan route in step 7.
 3. Sync with the base branch: fetch `base_branch`. If a file planned in `plan.md` changed there since the merge base, take the plan route in step 7. If the task branch does not contain the current base for any other reason, stop without changing files and report that Implement must sync first.
 4. Trivial skip: if `type` is `trivial` and `verify_skipped_reason` is nonblank, write no report. Set `phase: "verify"` and `status: "verified"`, leave the verify attribution blank, close out, then publish the skip reason in the pull request and mark it ready. No other type can skip Verify.
 5. Check every `- AC-N` line in `plan.md` independently, before changing any file:
@@ -30,13 +30,13 @@ description: "Run the Verify phase of the RPI workflow: independently check each
    - For file-review criteria, cite `path:line`.
    - Record the actual output or a concise reference to it.
    - `FAIL` means the criterion was checked and is not met. Data that cannot be obtained is not a `FAIL`; see `## Blocked`.
-6. Set `phase: "verify"` (status stays `approved`), record the verifier attribution, and write `docs/tasks/<id>/verify.md` from the template: the verifier, the `Session:` disclosure, the synced revision, one `AC ID | Method | Evidence | Result` row per defined AC ID, and `Overall verdict:` (`PASS` only if every Result is `PASS`).
+6. Set `phase: "verify"` (status stays `approved`), record the verifier attribution, and write `docs/tasks/<id>/verify.md` from the template: the verifier, the `Session:` disclosure, the synced revision as an informative reference only, one `AC ID | Method | Evidence | Result` row per defined AC ID, and `Overall verdict:` (`PASS` only if every Result is `PASS`).
 7. Close out by result:
    - **All `PASS`:** set `status: "verified"`, run `sh scripts/check.sh`, commit, and push. Only after the push, put the evidence table in the pull request description and mark the pull request ready. Verify is the only phase that makes the pull request ready.
-   - **Any `FAIL`:** run the check, then commit and push the failing report at `verify` / `approved`, so git history keeps it. The pull request stays a draft. Never fix code or edit the plan body. Then follow the "Backward transitions and defect loop" section of the workflow in a second commit: remove `verify.md`, clear `verify_tool`, `verify_model`, and `verify_skipped_reason`, and choose the route:
+   - **Any `FAIL`:** run the check, then commit and push the failing report at `verify` / `approved`, preserving the failing evidence in git history for this attempt. The pull request stays a draft. Never fix code or edit the plan body. Before removing `verify.md`, preserve the failing report's verifier, session, informative revision, evidence table, overall verdict, and route/reason in `docs/tasks/<id>/log.md`. Then follow the "Backward transitions and defect loop" section of the workflow in a second commit: remove `verify.md`, clear `verify_tool`, `verify_model`, and `verify_skipped_reason`, and choose the route:
      - **Code misses a correct plan:** set `implement` / `approved` and log the defect in `log.md` for Implement to fix. Verify runs again after the fix.
      - **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** set `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement attribution, and log the reason. The next Plan round records the amendment and waits for fresh named approval.
-   - Run the check, commit, push, report the verdict, the commit hashes, and the push outcome, then stop.
+   - Run the check, commit, push, report the verdict, the commit hashes as informative references only, and the push outcome, then stop.
 
 ## Blocked
 
@@ -47,12 +47,12 @@ Verify is blocked when data it needs cannot be obtained: for example, the remote
 
 Blocked is not `FAIL`: it starts no backward transition. Run Verify again once the blocker is resolved. If pushing or a pull request operation fails during closeout, follow the "Preflight and closeout" section of the workflow: keep the local commit, report the exact error, and stop.
 
-Results bind to the synced revision recorded in `verify.md`. Any later code change needs a new Verify run.
+Results bind to the synced revision recorded in `verify.md`; the revision is an informative reference only. Any later code change needs a new Verify run.
 
 ## Output
 
 - `docs/tasks/<id>/verify.md` with the evidence table and overall verdict, or a published `trivial` skip reason.
-- `docs/tasks/<id>/task.yaml` at `verify` / `verified`, or returned to Implement or Plan with the failing report kept in git history.
+- `docs/tasks/<id>/task.yaml` at `verify` / `verified`, or returned to Implement or Plan with failing evidence preserved in `docs/tasks/<id>/log.md` before `verify.md` is removed.
 - On success, the evidence table in the pull request description and the pull request marked ready.
 
 ## Exit criteria

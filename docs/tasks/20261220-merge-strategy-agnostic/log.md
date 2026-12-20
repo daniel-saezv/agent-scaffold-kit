@@ -24,3 +24,12 @@
 - Actions: updated `.agents/rpi/WORKFLOW.md` lifecycle, backward-transition evidence preservation, and closeout hash guidance.
 - Deviations: none.
 - Check: `sh scripts/check.sh` passed before the work item commit.
+
+### 2026-12-20 — Work item 2
+
+- Work item / AC IDs: 2 / AC-4, AC-5, AC-6, AC-7.
+- Tool / model: `copilot-cli` / `unknown`.
+- Preflight and sync: work item 1 commit pushed to the task branch; task branch remains synchronized.
+- Actions: aligned the verify, implement, research, and plan phase skills plus the verify template with merge-strategy independence and informative revision/hash guidance.
+- Deviations: none.
+- Check: `sh scripts/check.sh` passed before the work item commit.

@@ -20,7 +20,7 @@ description: "Run the read-only Research phase of the RPI workflow: create or re
 5. Answer the question in `## Findings`, citing file paths (and lines where useful) for every factual finding.
 6. Check overlapping work: list open pull requests and other open task folders (on the base branch and on pushed task branches) that touch the paths this task is likely to change. Under `## Overlapping work`, list each overlap with its paths, or write `none` when the check ran and found nothing, or `unavailable` with the reason when it could not run (for example, no access to pull requests). Never write `none` for a check that did not run.
 7. List unknowns, assumptions, and decisions for the human under `## Open questions`.
-8. Close out as in the "Preflight and closeout" section of the workflow: run `sh scripts/check.sh`, commit only the task folder, push only the task branch, and report the commit hash, the push outcome, and the overlap result.
+8. Close out as in the "Preflight and closeout" section of the workflow: run `sh scripts/check.sh`, commit only the task folder, push only the task branch, and report the commit hash as an informative reference only, the push outcome, and the overlap result.
 
 ## Output
 

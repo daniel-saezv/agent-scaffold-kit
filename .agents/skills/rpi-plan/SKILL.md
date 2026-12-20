@@ -29,7 +29,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
    1. Run `sh scripts/check.sh`, commit the task folder, and push the task branch.
    2. Open a draft pull request from the task branch to the base branch, or reuse the one already open for it; never open a second one. If the host has no draft pull requests, mark the pull request not ready in its title.
    3. Record its reference in `pull_request` in `task.yaml`, run the check again, commit, and push.
-   4. Report the commit hash, the push outcome, the pull request, and the self-review counts, then stop. Publishing is not approval: only a human message naming `docs/tasks/<id>/plan.md` approves it, and the Implement phase records that approval.
+   4. Report the commit hash as an informative reference only, the push outcome, the pull request, and the self-review counts, then stop. Publishing is not approval: only a human message naming `docs/tasks/<id>/plan.md` approves it, and the Implement phase records that approval.
 
 ## Self-review
 
