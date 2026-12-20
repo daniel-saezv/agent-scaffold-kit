@@ -37,6 +37,14 @@ sh scripts/install.sh --yes /path/to/your-repo        # consent to edits without
 
 `scripts/install.sh` never upgrades; use the upgrade command below.
 
+### Install with an agent
+
+`skills/install-rpi-kit/SKILL.md` is a self-contained skill in Agent Skills format that lets you ask any coding agent to install rpi-kit into the repository it is working in. Either copy the `skills/install-rpi-kit/` folder into your tool's user-level skills directory (for example `~/.claude/skills/` or `~/.agents/skills/`), or point the agent at the file in a kit checkout and ask it to follow it.
+
+The skill fetches the pinned kit version (`Pinned version:` in the skill, tag `v<version>`), refuses if the fetched `.agents/rpi/VERSION` differs, and stops on a dirty working tree or an existing install (use the upgrade command instead). It creates a new branch `rpi-kit/install-<version>` from the base branch, runs the installer dry-run, shows you the summary, and waits for your explicit approval before anything is installed or any existing file is edited. After approval it installs, runs `sh scripts/check.sh`, commits, pushes only the new branch, and opens a pull request to the base branch; it never commits or pushes to the base branch. If you decline, it installs nothing and deletes the branch. Reconciling the repository's existing agent instructions is out of scope; the skill recommends it as the first RPI task.
+
+The skill lives only in the kit and is not installed into adopting repositories.
+
 ## Upgrade
 
 Check out the rpi-kit version you want to pin, then run the upgrade from that checkout:
