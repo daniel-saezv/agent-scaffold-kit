@@ -30,7 +30,7 @@ Retired rule IDs: none.
 
 **Type, status, and phase**
 
-- `RPI-TYPE` `type` is the closed set `change | trivial | spike | epic`. Only `trivial` may skip a phase; no behavior is specific to `spike` or `epic`.
+- `RPI-TYPE` `type` is the closed set `change | trivial | spike | epic`. Only `trivial` may skip a phase; `trivial`, `spike`, and `epic` each have profile-specific rules.
 - `RPI-LIFECYCLE` `status` is `draft`, `approved`, or `verified`; `phase` is `research`, `plan`, `implement`, or `verify`. The only valid pairs are those in the lifecycle table in `.agents/rpi/WORKFLOW.md`.
 - `RPI-DATES` `updated` and nonblank `approved_at` must be valid ISO `YYYY-MM-DD` calendar dates.
 - `RPI-BRANCHES` `base_branch` and `task_branch` are always nonblank. `task_branch` is not compared with `id`.
@@ -85,3 +85,16 @@ Retired rule IDs: none.
 - `RPI-REPORT-VERDICT` A line starting with `Overall verdict:` follows the table.
 - Note: the value of the `Overall verdict:` line is not checked.
 - `RPI-VERIFIED-PASS` `status: "verified"` requires a report that passes all of these rules with every Result `PASS`, or a valid `trivial` Verify skip.
+
+**Spike profile**
+
+- `RPI-SPIKE-REPORT` For `type: "spike"`, `report.md` is required in the `verify` phase (and not required in earlier phases).
+- `RPI-SPIKE-PROTOTYPE` For `type: "spike"`, when `plan.md` exists, it must contain a column-1 line matching `^Prototype: none$` or `^Prototype: disposable - [^[:space:]]`.
+
+**Epic profile**
+
+- `RPI-EPIC-CHILD-FORMAT` For `type: "epic"`, when `plan.md` exists, canonical child entries are lines under the `## Child tasks` heading, up to the next `#` or `##` heading. Each line there that starts with `- Child:` must have the form `- Child: <YYYYMMDD-slug>: <summary>`, with a valid calendar date, a valid lowercase hyphenated slug, and a nonblank summary. Other lines in the section are ignored.
+- `RPI-EPIC-CHILD-UNIQUE` Child task IDs under `## Child tasks` must be unique within `plan.md` and must not equal the epic's own `id`.
+- `RPI-EPIC-CHILD-REQUIRED` An `approved` or `verified` `epic` plan needs at least one valid `- Child:` entry under `## Child tasks`.
+- `RPI-EPIC-CHILD-VERIFIED` For an `epic` with `status: "verified"`, every listed child task ID must exist at `docs/tasks/<child-id>/task.yaml` with valid flat syntax and schema `"2"`, `type` not `"epic"`, `status: "verified"`, blank `verify_skipped_reason`, an existing `verify.md`, nonblank `task_branch` distinct from the epic and from every other listed child, and nonblank `pull_request` distinct from the epic and from every other listed child.
+

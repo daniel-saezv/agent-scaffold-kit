@@ -345,9 +345,51 @@ start_case hidden-task-directory
 mkdir "$fixture/docs/tasks/.ignored"
 run_case 0 RPI-TASK-STATE-FILE
 
+setup_spike() {
+	set_state type spike
+	printf '\nPrototype: none\n' >> "$plan"
+	if [ -f "$report" ]; then
+		printf '# Report\n' > "$task/report.md"
+	fi
+}
+
+add_child() {
+	child_id=$1
+	child_type=${2:-change}
+	child_status=${3:-verified}
+	child_branch=${4:-task/$child_id}
+	child_pr=${5:-https://example.test/changes/$child_id}
+	child_dir=$fixture/docs/tasks/$child_id
+	mkdir -p "$child_dir"
+	sed -e "s/^id:.*/id: \"$child_id\"/" \
+		-e "s/^type:.*/type: \"$child_type\"/" \
+		-e "s/^status:.*/status: \"$child_status\"/" \
+		-e "s|^task_branch:.*|task_branch: \"$child_branch\"|" \
+		-e "s|^pull_request:.*|pull_request: \"$child_pr\"|" \
+		"$baseline/$yaml_rel" > "$child_dir/task.yaml"
+	cp "$baseline/$task_rel/research.md" "$child_dir/research.md"
+	cp "$baseline/$task_rel/plan.md" "$child_dir/plan.md"
+	cp "$baseline/$task_rel/log.md" "$child_dir/log.md"
+	if [ "$child_status" = verified ]; then
+		cp "$baseline/$verify_rel" "$child_dir/verify.md"
+	fi
+}
+
+setup_epic() {
+	set_state type epic
+	printf '\n## Child tasks\n\n- Child: 20240301-child-one: First child task.\n' >> "$plan"
+	if [ -f "$report" ]; then
+		add_child 20240301-child-one
+	fi
+}
+
 for profile in change trivial spike epic; do
 	start_case "profile-$profile"
-	set_state type "$profile"
+	case "$profile" in
+		spike) setup_spike ;;
+		epic) setup_epic ;;
+		*) set_state type "$profile" ;;
+	esac
 	run_case 0 RPI-TYPE
 done
 for profile in feat ''; do
@@ -357,14 +399,174 @@ for profile in feat ''; do
 done
 for profile in change spike epic; do
 	start_case "$profile-research-skip"
-	set_state type "$profile"
+	case "$profile" in
+		spike) setup_spike ;;
+		epic) setup_epic ;;
+		*) set_state type "$profile" ;;
+	esac
 	research_skip
 	run_case 1 "[RPI-SKIP-TRIVIAL] $yaml_rel: research_skipped_reason is only allowed for type \"trivial\""
 	start_case "$profile-verify-skip"
-	set_state type "$profile"
+	case "$profile" in
+		spike) setup_spike ;;
+		epic) setup_epic ;;
+		*) set_state type "$profile" ;;
+	esac
 	verify_skip
 	run_case 1 "[RPI-SKIP-TRIVIAL] $yaml_rel: verify_skipped_reason is only allowed for type \"trivial\""
 done
+
+# Spike profile rules.
+start_case spike-report-missing-verify
+setup_spike
+rm "$task/report.md"
+run_case 1 "[RPI-SPIKE-REPORT] $task_rel: missing report.md (required in the verify phase for type \"spike\")"
+for spike_phase in plan/draft implement/approved; do
+	start_case "spike-no-report-${spike_phase%/*}" "$spike_phase"
+	setup_spike
+	run_case 0 RPI-SPIKE-REPORT RPI-SPIKE-PROTOTYPE
+done
+start_case spike-prototype-none
+setup_spike
+run_case 0 RPI-SPIKE-REPORT RPI-SPIKE-PROTOTYPE
+start_case spike-prototype-disposable
+set_state type spike
+printf '\nPrototype: disposable - docs/tasks/%s/prototype\n' "$task_id" >> "$plan"
+printf '# Report\n' > "$task/report.md"
+run_case 0 RPI-SPIKE-PROTOTYPE
+start_case spike-prototype-bom-crlf
+set_state type spike
+printf '\nPrototype: none\n' >> "$plan"
+awk 'NR == 1 { printf "\357\273\277" } { printf "%s\r\n", $0 }' "$plan" > "$suite/edited"
+mv "$suite/edited" "$plan"
+printf '# Report\n' > "$task/report.md"
+run_case 0 RPI-SPIKE-PROTOTYPE
+spike_proto_diag="[RPI-SPIKE-PROTOTYPE] $plan_rel: spike plan needs a line \"Prototype: none\" or \"Prototype: disposable - <disposition>\""
+for variation in missing malformed indented blank; do
+	start_case "spike-prototype-$variation"
+	set_state type spike
+	printf '# Report\n' > "$task/report.md"
+	case "$variation" in
+		missing) ;;
+		malformed) printf '\nPrototype: keep\n' >> "$plan" ;;
+		indented) printf '\n Prototype: none\n' >> "$plan" ;;
+		blank) printf '\nPrototype: disposable -   \n' >> "$plan" ;;
+	esac
+	run_case 1 "$spike_proto_diag"
+done
+start_case spike-report-frontmatter
+setup_spike
+add_frontmatter "$task/report.md"
+run_case 1 "[RPI-MD-FRONTMATTER] $task_rel/report.md: task Markdown must not have frontmatter (state lives in task.yaml)"
+
+# Epic profile rules.
+start_case epic-valid-children
+set_state type epic
+printf '\n## Child tasks\n\nIntro line ignored.\n- Child: 20240301-child-one: First child.\n- Child: 20240302-child-two: Second child.\n' >> "$plan"
+add_child 20240301-child-one
+add_child 20240302-child-two
+run_case 0 RPI-EPIC-CHILD-FORMAT RPI-EPIC-CHILD-UNIQUE RPI-EPIC-CHILD-REQUIRED RPI-EPIC-CHILD-VERIFIED
+for heading_level in '#' '##'; do
+	start_case "epic-section-boundary-${#heading_level}"
+	setup_epic
+	printf '\n%s Notes\n- Child: bad-id: Outside section.\n' "$heading_level" >> "$plan"
+	run_case 0 RPI-EPIC-CHILD-FORMAT
+done
+start_case epic-child-bom-crlf
+setup_epic
+awk 'NR == 1 { printf "\357\273\277" } { printf "%s\r\n", $0 }' "$plan" > "$suite/edited"
+mv "$suite/edited" "$plan"
+run_case 0 RPI-EPIC-CHILD-FORMAT RPI-EPIC-CHILD-VERIFIED
+for variation in invalid-date invalid-slug missing-summary blank-summary; do
+	start_case "epic-child-format-$variation" implement/approved
+	set_state type epic
+	case "$variation" in
+		invalid-date) child_line='- Child: 20230229-bad-date: Bad date.' ; diag='invalid calendar date in child task ID "20230229-bad-date"' ;;
+		invalid-slug) child_line='- Child: 20240301-Bad_Slug: Bad slug.' ; diag='malformed child entry (expected "- Child: <YYYYMMDD-slug>: <summary>")' ;;
+		missing-summary) child_line='- Child: 20240301-no-summary' ; diag='malformed child entry (expected "- Child: <YYYYMMDD-slug>: <summary>")' ;;
+		blank-summary) child_line='- Child: 20240301-blank-summary:   ' ; diag='malformed child entry (expected "- Child: <YYYYMMDD-slug>: <summary>")' ;;
+	esac
+	printf '\n## Child tasks\n\n%s\n' "$child_line" >> "$plan"
+	run_case 1 "[RPI-EPIC-CHILD-FORMAT] $plan_rel:10: $diag" \
+		"[RPI-EPIC-CHILD-REQUIRED] $plan_rel: an approved epic plan needs at least one \"- Child: <YYYYMMDD-slug>: <summary>\" line under \"## Child tasks\""
+done
+start_case epic-child-duplicate implement/approved
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-child-one: First.\n- Child: 20240301-child-one: Duplicate.\n' >> "$plan"
+run_case 1 "[RPI-EPIC-CHILD-UNIQUE] $plan_rel:11: duplicate child task \"20240301-child-one\" (first on line 10)"
+start_case epic-child-self-reference implement/approved
+set_state type epic
+printf '\n## Child tasks\n\n- Child: %s: Self.\n' "$task_id" >> "$plan"
+run_case 1 "[RPI-EPIC-CHILD-UNIQUE] $plan_rel:10: child task \"$task_id\" must not reference the epic itself" \
+	"[RPI-EPIC-CHILD-REQUIRED] $plan_rel: an approved epic plan needs at least one \"- Child: <YYYYMMDD-slug>: <summary>\" line under \"## Child tasks\""
+start_case epic-draft-zero-children plan/draft
+set_state type epic
+run_case 0 RPI-EPIC-CHILD-REQUIRED
+start_case epic-approved-zero-children implement/approved
+set_state type epic
+run_case 1 "[RPI-EPIC-CHILD-REQUIRED] $plan_rel: an approved epic plan needs at least one \"- Child: <YYYYMMDD-slug>: <summary>\" line under \"## Child tasks\""
+start_case epic-verified-zero-children
+set_state type epic
+run_case 1 "[RPI-EPIC-CHILD-REQUIRED] $plan_rel: an approved epic plan needs at least one \"- Child: <YYYYMMDD-slug>: <summary>\" line under \"## Child tasks\""
+start_case epic-child-missing-folder
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-missing: Missing child.\n' >> "$plan"
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-missing\" is missing readable docs/tasks/20240301-missing/task.yaml"
+start_case epic-child-invalid-yaml
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-bad-yaml: Bad yaml.\n' >> "$plan"
+add_child 20240301-bad-yaml
+printf 'bad line\n' >> "$fixture/docs/tasks/20240301-bad-yaml/task.yaml"
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-bad-yaml\" has invalid task.yaml syntax" \
+	"[RPI-FLAT-SYNTAX] docs/tasks/20240301-bad-yaml/task.yaml:24: expected key: \"value\""
+start_case epic-child-not-verified
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-wip: Still in progress.\n' >> "$plan"
+add_child 20240301-wip change approved
+edit_line "$fixture/docs/tasks/20240301-wip/task.yaml" 5 'phase: "implement"'
+edit_line "$fixture/docs/tasks/20240301-wip/task.yaml" 12 'verify_tool: ""'
+edit_line "$fixture/docs/tasks/20240301-wip/task.yaml" 13 'verify_model: ""'
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-wip\" must have status \"verified\" (found \"approved\")" \
+	"[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-wip\" is missing verify.md"
+start_case epic-child-nested-epic
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-nested: Nested epic.\n' >> "$plan"
+add_child 20240301-nested epic verified
+printf '\n## Child tasks\n\n- Child: 20240302-leaf: Leaf task.\n' >> "$fixture/docs/tasks/20240301-nested/plan.md"
+add_child 20240302-leaf
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-nested\" must not have type \"epic\""
+start_case epic-child-skipped-verify
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-trivial: Trivial skip.\n' >> "$plan"
+add_child 20240301-trivial trivial verified
+edit_line "$fixture/docs/tasks/20240301-trivial/task.yaml" 12 'verify_tool: ""'
+edit_line "$fixture/docs/tasks/20240301-trivial/task.yaml" 13 'verify_model: ""'
+edit_line "$fixture/docs/tasks/20240301-trivial/task.yaml" 15 'verify_skipped_reason: "Skipped"'
+rm "$fixture/docs/tasks/20240301-trivial/verify.md"
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-trivial\" must not skip verify" \
+	"[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-trivial\" is missing verify.md"
+start_case epic-child-shared-branch-with-epic
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-same-br: Shares branch.\n' >> "$plan"
+add_child 20240301-same-br change verified task/example-branch
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-same-br\" shares task_branch \"task/example-branch\" with the epic"
+start_case epic-child-shared-pr-with-epic
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-same-pr: Shares PR.\n' >> "$plan"
+add_child 20240301-same-pr change verified task/20240301-same-pr https://example.test/changes/3
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240301-same-pr\" shares pull_request \"https://example.test/changes/3\" with the epic"
+start_case epic-children-shared-branch
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-ch-a: Child A.\n- Child: 20240302-ch-b: Child B.\n' >> "$plan"
+add_child 20240301-ch-a change verified task/shared-branch https://example.test/changes/a
+add_child 20240302-ch-b change verified task/shared-branch https://example.test/changes/b
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240302-ch-b\" shares task_branch \"task/shared-branch\" with another child task"
+start_case epic-children-shared-pr
+set_state type epic
+printf '\n## Child tasks\n\n- Child: 20240301-ch-a: Child A.\n- Child: 20240302-ch-b: Child B.\n' >> "$plan"
+add_child 20240301-ch-a change verified task/ch-a https://example.test/changes/shared
+add_child 20240302-ch-b change verified task/ch-b https://example.test/changes/shared
+run_case 1 "[RPI-EPIC-CHILD-VERIFIED] $plan_rel: child task \"20240302-ch-b\" shares pull_request \"https://example.test/changes/shared\" with another child task"
 start_case trivial-research-skip
 set_state type trivial
 research_skip
