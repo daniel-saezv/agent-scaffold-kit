@@ -13,10 +13,11 @@ updated: 2026-12-20
 
 - Base branch (resolved from `git ls-remote --symref origin HEAD`): `main`
 - Task branch: `task/0003-workflow-rules`
+- Upstream overlap (checked in Research Addendum): none (no open PRs; `0001-bootstrap` and `0002-review-frontmatter` are both `done`).
 
 ## Goal
 
-Evolve the workflow to **Research → Plan → Implement → Verify**, move all structured task state out of Markdown frontmatter into a flat-subset `docs/tasks/<NNNN-slug>/task.yaml` (`schema: "1"`, 21 keys), add the scope-change procedure and `.agents/skills/rpi-verify/SKILL.md`, apply the approval/defect-loop/draft-PR delivery rules, migrate tasks `0001`–`0003`, update templates/skills/`README.md`, and replace `scripts/check.sh`'s YAML decoder with a single POSIX `sh`/`dash` flat-subset validator shared by `task.yaml` and `SKILL.md` frontmatter.
+Evolve the workflow to **Research → Plan → Implement → Verify**, move all structured task state out of Markdown frontmatter into a flat-subset `docs/tasks/<id>/task.yaml` (`schema: "1"`, 21 keys), switch to non-derived task IDs, add concurrency rules, the scope-change procedure, and `.agents/skills/rpi-verify/SKILL.md`, apply the approval/defect-loop/draft-PR delivery rules, migrate tasks `0001`–`0003`, update templates/skills/`README.md`, and replace `scripts/check.sh`'s YAML decoder with a single POSIX `sh`/`dash` flat-subset validator shared by `task.yaml` and `SKILL.md` frontmatter.
 
 ## Decisions
 
@@ -58,13 +59,21 @@ Because task `0003` migrates `0001-bootstrap` and `0002-review-frontmatter` in p
 
 *Note for review*: Confirm this split (migrate in `0003`, clean up `0001`–`0003` in a follow-up PR) vs. moving them to `meta/tasks/`.
 
-### Item 10 (task-number collisions) — Option 1
+### Item 10 (task IDs & concurrency) — Non-derived IDs
 
-When starting a task, pick the next sequential 4-digit number from the up-to-date base branch. If two parallel PRs pick the same number, the first merged PR keeps it; the second rebases onto the updated base branch and renames its folder and `id` in `task.yaml` to the next free 4-digit number before merging.
+- **Non-derived task IDs**: New tasks use `YYYYMMDD-<4hex>-<slug>` (e.g. `20261220-a1b2-auth`), matching `^[0-9]{8}-[a-z0-9][a-z0-9-]*$` (so `YYYYMMDD-<slug>` is also valid). Never derive an ID from existing task numbers in `docs/tasks/`.
+- **Legacy pre-0003 IDs**: Keep `0001-bootstrap` and `0002-review-frontmatter` folder names untouched so git history and PR links stay intact; `scripts/check.sh` allows `^[0-9]{4}-[a-z0-9][a-z0-9-]*$` only for migrated pre-0003 tasks (`approved_by: "unrecorded (pre-0003)"`).
+- **Transition task `0003-workflow-rules`**: Recommended to keep `0003-workflow-rules` during this PR (exempted as the transition task via an explicit check, or rename to `20261220-workflow-rules` on approval — flagged for review).
+- **No central index/registry**: Never maintain a shared task list or index file.
+- **Dedicated workflow tasks**: `AGENTS.md`, `.agents/skills/`, `docs/tasks/_template/`, and `scripts/check.sh` change only in tasks dedicated to that purpose.
+- **Overlap & sync**: Research lists open tasks and open PRs touching the same files; Plan records any overlap. Sync the task branch with the base branch before `implement` and again before `verify`; if files listed in `plan.md` changed upstream, apply the scope-change procedure.
+- **CI note**: The base branch must always pass `scripts/check.sh`; `README.md` notes this should be enforced by CI on every PR (CI config itself is out of scope).
+
+*Note for review*: Confirm keeping `0003-workflow-rules` vs. renaming it to `20261220-workflow-rules` when implementing.
 
 ### Item 13 (`tool`/`model` values)
 
-Non-placeholder values like `"unknown"` and `"unspecified"` are allowed for `*_tool` and `*_model`; explicit template placeholders (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `<reason>`, `NNNN-slug`, `YYYY-MM-DD`) are rejected outside `_template/`.
+Non-placeholder values like `"unknown"` and `"unspecified"` are allowed for `*_tool` and `*_model`; explicit template placeholders (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `<reason>`, `NNNN-slug`, `YYYYMMDD-xxxx-slug`, `YYYY-MM-DD`) are rejected outside `_template/`.
 
 ### Migrated pre-0003 tasks (`0001`, `0002`)
 
@@ -84,7 +93,7 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
   - One-line pointer to the Verify phase (independent check of every AC with evidence, never fixes code) in `.agents/skills/rpi-verify/SKILL.md`.
   - Defect loop (plan right/code wrong → same task/branch/PR, no re-approval; plan wrong/incomplete → `draft` + `## Amendments`, stop for approval; merged/out-of-scope → new task/branch/PR).
   - PR delivery: branch `task/<NNNN-slug>` from remote default branch (never hard-coded; never commit directly to base branch; different target only if explicitly named in chat and recorded in `plan.md`); after implement passes `check.sh`, push and open a **draft PR** (or clearly mark not-ready in title); verify posts AC table and marks ready for review only when all ACs pass; if push/PR is unavailable, stop and report what is missing.
-  - Starting a task, collision rule (item 10), template hygiene (item 9), and `unknown`/`unspecified` allowance.
+  - Starting a task with non-derived IDs (`YYYYMMDD-xxxx-slug`, never derived from existing numbers), no central task index/registry, dedicated tasks for workflow/meta files (`AGENTS.md`, skills, templates, `scripts/check.sh`), base branch always passes `check.sh`, template hygiene (item 9), and `unknown`/`unspecified` allowance.
 - **Acceptance criteria**: `AC-1`, `AC-2`.
 
 ### 2. Migrate tasks `0001-bootstrap`, `0002-review-frontmatter`, and `0003-workflow-rules`
@@ -100,9 +109,9 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
 
 ### 3. Update `docs/tasks/_template/`
 - **Files**:
-  - `docs/tasks/_template/task.yaml` (new, 21 keys, `schema: "1"`, double-quoted placeholders)
-  - `docs/tasks/_template/research.md` (remove frontmatter)
-  - `docs/tasks/_template/plan.md` (remove frontmatter; add `## Amendments` and `AC-1`/`AC-2` acceptance-criteria skeleton)
+  - `docs/tasks/_template/task.yaml` (new, 21 keys, `schema: "1"`, double-quoted placeholders including `id: "YYYYMMDD-xxxx-slug"`)
+  - `docs/tasks/_template/research.md` (remove frontmatter; add `Open tasks / PRs overlap` subsection)
+  - `docs/tasks/_template/plan.md` (remove frontmatter; add `Overlap`, `## Amendments`, and `AC-1`/`AC-2` acceptance-criteria skeleton)
   - `docs/tasks/_template/log.md` (remove frontmatter; reference `AC-1`/`AC-2`)
   - `docs/tasks/_template/verify.md` (new, no frontmatter, AC verification table `AC ID | Method | Evidence | Result` + independence note + overall verdict)
 - **Acceptance criteria**: `AC-5`.
@@ -116,17 +125,18 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
 - **Changes**:
   - Double-quote both `name` and `description` in all four `SKILL.md` frontmatters so they share the exact flat YAML subset as `task.yaml`.
   - Remove rules duplicated from `AGENTS.md` (plan-mode sentence, full `task.yaml` key list, fixing-checker phrasing); point to `AGENTS.md`.
-  - `rpi-research`: branch from resolved default branch; update `task.yaml` (`research_tool`, `research_model`, `updated`); prose-only `research.md`.
-  - `rpi-plan`: remove "when applicable"; research may be skipped only for trivial tasks (`research_skipped_reason` in `task.yaml` and `"Research: skipped"` with reason in `plan.md`). Require stable `AC-1`, `AC-2`… IDs in `plan.md`, `## Amendments`, resolved base/task branch. Add the **full scope-change procedure**:
+  - `rpi-research`: branch from resolved default branch; list open tasks and open PRs touching the same files; update `task.yaml` (`research_tool`, `research_model`, `updated`); prose-only `research.md`.
+  - `rpi-plan`: remove "when applicable"; research may be skipped only for trivial tasks (`research_skipped_reason` in `task.yaml` and `"Research: skipped"` with reason in `plan.md`). Record any upstream file overlap (or "none") from research. Require stable `AC-1`, `AC-2`… IDs in `plan.md`, `## Amendments`, resolved base/task branch. Add the **full scope-change procedure**:
     - If a scope change invalidates/extends findings, append a dated `## Addendum` to `research.md`; otherwise note in `log.md` that research is unaffected.
     - Before approval: rewrite affected work items in `plan.md` in place, re-checking dependency order and acceptance criteria (do not just append).
     - After approval: reset `task.yaml` `status` to `"draft"` and describe the delta under `## Amendments`.
     - In both cases, stop for approval.
-  - `rpi-implement`: verify `task.yaml` has `status: "approved"`, `approved_by`, and `approved_at`, and quote the approval message in `log.md`. Reference `AC-*` IDs in `log.md`. If implementation shows the plan is wrong or changes scope, stop, reset `status` to `"draft"`, and add an amendment (do not continue past a scope-changing deviation). After `check.sh` passes, push branch, open a **draft PR** (or mark clearly in title if drafts unsupported), record `pull_request`, and set `phase: "verify"` (keeping `status: "approved"`).
+  - `rpi-implement`: **sync the task branch with the base branch first** (if files listed in `plan.md` changed upstream, stop and apply the scope-change procedure). Verify `task.yaml` has `status: "approved"`, `approved_by`, and `approved_at`, and quote the approval message in `log.md`. Reference `AC-*` IDs in `log.md`. If implementation shows the plan is wrong or changes scope, stop, reset `status` to `"draft"`, and add an amendment (do not continue past a scope-changing deviation). After `check.sh` passes, push branch, open a **draft PR** (or mark clearly in title if drafts unsupported), record `pull_request`, and set `phase: "verify"` (keeping `status: "approved"`).
   - `rpi-verify` (new):
+    - **Sync the task branch with the base branch first** (if files listed in `plan.md` changed upstream, stop and apply the scope-change procedure).
     - Inputs: approved `plan.md`, `task.yaml`, and task branch diff/changes (`log.md` is explicitly **not** evidence).
     - Independence: preferably a different session, ideally a different tool or model provider; record `verify_tool` and `verify_model` in `task.yaml`. If the same session or model implemented the task, state that explicitly in `verify.md`.
-    - Output: `docs/tasks/<NNNN-slug>/verify.md` with one row per AC (`AC ID | Method | Evidence | Result` with `PASS`/`FAIL`) and an overall verdict.
+    - Output: `docs/tasks/<id>/verify.md` with one row per AC (`AC ID | Method | Evidence | Result` with `PASS`/`FAIL`) and an overall verdict.
     - Never fixes code: any `FAIL` triggers the defect loop (code vs. plan → implement; plan wrong/incomplete → plan `draft` + `## Amendments` + stop for approval).
     - Skip only when `type: "trivial"` with non-empty `verify_skipped_reason` in `task.yaml`.
     - If every AC is `PASS`, add the AC table to the PR description, mark the PR ready for review, and set `status: "in_review"`.
@@ -135,7 +145,7 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
 
 ### 5. Update `README.md`
 - **Files**: `README.md`
-- **Changes**: Document creating a project (Use this template / clone without `.git`), template hygiene (`rm -rf docs/tasks/[0-9][0-9][0-9][0-9]-*`), starting a task with `task.yaml`, collision rule (rebase/renumber), four-phase **Research → Plan → Implement → Verify** flow, draft PR → verify → ready-for-review → merge, and `sh scripts/check.sh`. Keep concise and vendor-neutral.
+- **Changes**: Document creating a project (Use this template / clone without `.git`), template hygiene (`rm -rf docs/tasks/[0-9][0-9][0-9][0-9]-*`), starting a task with non-derived ID (`YYYYMMDD-xxxx-slug`) and `task.yaml`, four-phase **Research → Plan → Implement → Verify** flow, draft PR → verify → ready-for-review → merge, and `sh scripts/check.sh` (noting that the base branch must always pass `check.sh` and should be enforced by CI on every PR; CI config itself is out of scope). Keep concise and vendor-neutral.
 - **Acceptance criteria**: `AC-8`.
 
 ### 6. Rework `scripts/check.sh` around the flat YAML subset parser and Verify checks
@@ -152,10 +162,10 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
     - All 21 required keys present; `schema` must be `"1"` (missing or unknown fails).
     - `status` ∈ `{draft, approved, in_review, done}`; `phase` ∈ `{research, plan, implement, verify}`.
   - Additional checks outside `_template/`:
-    - `id` equals containing folder name.
+    - `id` equals containing folder name and matches non-derived format `^[0-9]{8}-[a-z0-9][a-z0-9-]*$` (legacy `^[0-9]{4}-[a-z0-9][a-z0-9-]*$` allowed strictly for pre-0003 migrated tasks where `approved_by: "unrecorded (pre-0003)"`, and optionally transition task `0003-workflow-rules`).
     - `updated` matches ISO date `^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`.
     - `approved_at`, if non-empty, matches ISO date.
-    - No template placeholders remain (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `<reason>`, `NNNN-slug`, `YYYY-MM-DD`). Non-placeholders `unknown` and `unspecified` are allowed.
+    - No template placeholders remain (`<tool>`, `<model>`, `<name> (chat)`, `<type>`, `<reason>`, `NNNN-slug`, `YYYYMMDD-xxxx-slug`, `YYYY-MM-DD`). Non-placeholders `unknown` and `unspecified` are allowed.
     - Expected `.md` files exist for current phase (exempt pre-0003 migrated tasks where `approved_by: "unrecorded (pre-0003)"`):
       - `research.md` required when `phase` is `research`, OR when `phase` is `plan`/`implement`/`verify` and `research_skipped_reason` is empty.
       - `plan.md` required when `phase` is `plan`, `implement`, or `verify`.
@@ -173,7 +183,7 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
 ### 7. Verify negative-test matrix, open draft PR, and run Verify
 - **Files**: `docs/tasks/0003-workflow-rules/log.md`, `docs/tasks/0003-workflow-rules/verify.md` (during verify phase)
 - **Changes**:
-  - Run the full 28-row negative-test matrix in a temporary copy (`mktemp -d`) under both `sh` and `dash`; record results in `log.md`; delete temp dir.
+  - Run the full 29-row negative-test matrix in a temporary copy (`mktemp -d`) under both `sh` and `dash`; record results in `log.md`; delete temp dir.
   - Run `sh scripts/check.sh`, `dash scripts/check.sh`, `wc -l AGENTS.md`, and vendor-neutral grep check.
   - Commit each work item separately to `task/0003-workflow-rules` with `log.md` entries referencing `AC-*` IDs.
   - Push `task/0003-workflow-rules` and open a **draft PR** against `main` linking `docs/tasks/0003-workflow-rules/` and summarizing acceptance criteria (`AC-1`–`AC-12`) and check results. Record `pull_request` and set `phase: "verify"` (`status: "approved"`).
@@ -182,16 +192,16 @@ Do not fabricate `verify.md` or invent verification results. Leave `verify_tool`
 
 ## Acceptance criteria
 
-- `AC-1`: `wc -l AGENTS.md` is `<= 80`, vendor-neutral (no tool-specific names/paths), and defines all rules (4-phase RPIV, flat 21-key `task.yaml`, status/phase lifecycle, plan mode once, approval gate, scope-change pointer, verify pointer, defect loop, draft-PR delivery, collision rule, template hygiene).
+- `AC-1`: `wc -l AGENTS.md` is `<= 80`, vendor-neutral (no tool-specific names/paths), and defines all rules (4-phase RPIV, flat 21-key `task.yaml`, status/phase lifecycle, plan mode once, approval gate, scope-change pointer, verify pointer, defect loop, draft-PR delivery, non-derived IDs, no central task index, dedicated tasks for workflow files, base branch always passes `check.sh`, template hygiene).
 - `AC-2`: No duplication of the plan-mode rule, full `task.yaml` field list, full scope-change procedure, or full verify procedure between `AGENTS.md` and `.agents/skills/*/SKILL.md`.
-- `AC-3`: `docs/tasks/0001-bootstrap/task.yaml` and `docs/tasks/0002-review-frontmatter/task.yaml` exist with `schema: "1"` (21 keys), accurate verifiable metadata (`0001`: `main`/`rpi-kit-bootstrap-implement`/`#2`; `0002`: `""` for branch/PR; both `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`, empty verify fields, no fabricated `verify.md`), and all `.md` files in `0001`/`0002` have zero frontmatter and unchanged body prose.
+- `AC-3`: `docs/tasks/0001-bootstrap/task.yaml` and `docs/tasks/0002-review-frontmatter/task.yaml` exist with `schema: "1"` (21 keys), accurate verifiable metadata (`0001`: `main`/`rpi-kit-bootstrap-implement`/`#2`; `0002`: `""` for branch/PR; both `approved_by: "unrecorded (pre-0003)"`, `approved_at: ""`, empty verify fields, no fabricated `verify.md`, legacy IDs preserved), and all `.md` files in `0001`/`0002` have zero frontmatter and unchanged body prose.
 - `AC-4`: `docs/tasks/0003-workflow-rules/task.yaml` exists with `schema: "1"` (21 keys), and its `.md` files have zero frontmatter; migration is recorded in `0003`'s `log.md` only.
-- `AC-5`: `docs/tasks/_template/` has `task.yaml` (21 keys, `schema: "1"`, double-quoted placeholders), frontmatter-free `{research,plan,log,verify}.md`, `## Amendments` and `AC-1`/`AC-2` criteria in `plan.md`, and the AC verification table in `verify.md`.
+- `AC-5`: `docs/tasks/_template/` has `task.yaml` (21 keys, `schema: "1"`, double-quoted placeholders including `id: "YYYYMMDD-xxxx-slug"`), frontmatter-free `{research,plan,log,verify}.md`, overlap sections in `research.md`/`plan.md`, `## Amendments` and `AC-1`/`AC-2` criteria in `plan.md`, and the AC verification table in `verify.md`.
 - `AC-6`: All four `SKILL.md` files (including new `.agents/skills/rpi-verify/SKILL.md`) have double-quoted `name` and `description` frontmatter passing the shared flat-subset parser, and retain `Inputs`, `Steps`, `Output`, `Exit criteria`.
-- `AC-7`: `rpi-plan/SKILL.md` removes "when applicable" and the plan-mode sentence and contains the full scope-change procedure; `rpi-implement/SKILL.md` stops on scope-changing deviations and opens a draft PR with `phase: "verify"`; `rpi-verify/SKILL.md` defines `log.md`-not-evidence, independence recording, AC table, never-fixes-code rule, and `trivial`-only skip.
-- `AC-8`: `README.md` matches `AGENTS.md` and `scripts/check.sh` on `task.yaml`, four-phase RPIV, draft PR → verify → ready-for-review, collision handling, and template hygiene.
+- `AC-7`: `rpi-research/SKILL.md` lists open tasks/PRs touching the same files; `rpi-plan/SKILL.md` records overlap, removes "when applicable" and the plan-mode sentence, and contains the full scope-change procedure; `rpi-implement/SKILL.md` syncs with the base branch first, stops on scope-changing deviations, and opens a draft PR with `phase: "verify"`; `rpi-verify/SKILL.md` syncs with the base branch first and defines `log.md`-not-evidence, independence recording, AC table, never-fixes-code rule, and `trivial`-only skip.
+- `AC-8`: `README.md` matches `AGENTS.md` and `scripts/check.sh` on `task.yaml`, non-derived task IDs, four-phase RPIV, draft PR → verify → ready-for-review, CI enforcement note for the base branch, and template hygiene.
 - `AC-9`: `sh scripts/check.sh` and `dash scripts/check.sh` exit `0` on the finished repo with zero external dependencies beyond POSIX utilities.
-- `AC-10`: Every row in the 28-row negative-test matrix below fails/passes as specified in a temporary copy under both `sh` and `dash`, with no fixtures left in the repo.
+- `AC-10`: Every row in the 29-row negative-test matrix below fails/passes as specified in a temporary copy under both `sh` and `dash`, with no fixtures left in the repo.
 - `AC-11`: `task/0003-workflow-rules` is pushed and a draft PR is opened against `main` linking `docs/tasks/0003-workflow-rules/`, with `task.yaml` recording `pull_request` and `phase: "verify"`.
 - `AC-12`: `docs/tasks/0003-workflow-rules/verify.md` records method, evidence, and `PASS` for every AC (`AC-1`–`AC-12`) with independence noted, AC table added to the PR description, PR marked ready for review, and `status: "in_review"`.
 
@@ -228,7 +238,8 @@ Each row runs in an isolated temporary copy (`mktemp -d`) under both `sh` and `d
 | 25 | `FAIL` row blocks `status: "done"` | `verify.md` contains a row with `FAIL` and `task.yaml` has `status: "done"` (or `"in_review"`) | FAIL | all rows `PASS` and `status: "in_review"` / `"done"` | OK |
 | 26 | Verify skipped on non-trivial task | `type: "feat"` with `verify_skipped_reason: "quick"` | FAIL | `type: "trivial"` with `verify_skipped_reason: "typo fix"` | OK |
 | 27 | `verify.md` with no matching `plan.md` | `verify.md` exists while `plan.md` is deleted | FAIL | both `plan.md` and `verify.md` exist | OK |
-| 28 | Failure accumulation | multiple invalid keys/files in same run | FAIL listing all errors | valid repo | OK |
+| 28 | Non-derived task ID format | new task folder `0099-sequential` with `id: "0099-sequential"` | FAIL | `20261220-a1b2-feature` with `id: "20261220-a1b2-feature"` | OK |
+| 29 | Failure accumulation | multiple invalid keys/files in same run | FAIL listing all errors | valid repo | OK |
 
 ## Risks
 

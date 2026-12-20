@@ -228,5 +228,33 @@ What is the current behaviour of each requested adjustment (sections A–E, item
    - Populate `verify_tool: ""`, `verify_model: ""`, `verify_skipped_reason: ""` in both `task.yaml` files.
    - Keep `phase: "implement"` (or note pre-0003 tasks predate the verify phase) and scope the pre-0003 migrated-task exception strictly to `approved_by: "unrecorded (pre-0003)"` so missing `verify.md` does not fail for `0001` or `0002`. Any new task must have `verify.md` (or valid `trivial` skip).
 
+## Addendum (2026-12-20): concurrency rules for parallel work
+
+### Open tasks and open PRs touching the same files (baseline check)
+
+- Open pull requests (`gh pr list --state open`): none.
+- Existing task folders: `0001-bootstrap` (`done`) and `0002-review-frontmatter` (`done`). No open tasks overlap with `0003-workflow-rules`.
+
+### Impact on existing work items
+
+1. **Item 10 resolved — non-derived task IDs**:
+   - Supersedes the earlier rebase-and-renumber recommendation.
+   - New tasks use non-derived IDs formatted as `YYYYMMDD-<4hex>-<slug>` (matching `^[0-9]{8}-[a-z0-9][a-z0-9-]*$`, so `YYYYMMDD-<slug>` also validates). Never compute a task ID from existing task numbers in `docs/tasks/`.
+   - **Impact on `AGENTS.md` and `docs/tasks/_template/`**: Replace `NNNN-slug` / "next sequential 4-digit number" with `YYYYMMDD-xxxx-slug` (e.g. `20261220-a1b2-short-slug`).
+   - **Impact on `scripts/check.sh`**: Outside `_template/`, validate `id` matches `^[0-9]{8}-[a-z0-9][a-z0-9-]*$` (and equals the containing folder name), rejecting sequential `NNNN-slug` IDs on new tasks.
+   - **Impact on migration of `0001`/`0002` (and transition task `0003`)**: Existing folders `0001-bootstrap`, `0002-review-frontmatter`, and `0003-workflow-rules` already have sequential `NNNN-slug` names referenced in PRs `#1`/`#2` and this branch. To avoid breaking history/links, keep their folder names and allow legacy `^[0-9]{4}-[a-z0-9][a-z0-9-]*$` IDs in `scripts/check.sh` strictly for pre-0003 migrated tasks (`approved_by: "unrecorded (pre-0003)"`) — plus flag for review whether `0003-workflow-rules` itself should be renamed to `20261220-workflow-rules` during implementation or exempted as the transition task.
+2. **Dedicated tasks for workflow/meta files**:
+   - `AGENTS.md`, `.agents/skills/`, `docs/tasks/_template/`, and `scripts/check.sh` may change only in tasks dedicated to that purpose; agents never edit them as a side effect of another task. Recorded in `AGENTS.md`.
+3. **No central task index or registry**:
+   - Explicitly prohibited in `AGENTS.md` so parallel tasks never contend on a shared list/index file.
+4. **Overlap check in Research and Plan**:
+   - `rpi-research/SKILL.md`: add step to list open tasks and open pull requests touching the same files as the current task.
+   - `rpi-plan/SKILL.md`: add step to record any file overlap (or state "none") in `plan.md`.
+5. **Sync task branch before Implement and Verify**:
+   - `rpi-implement/SKILL.md` and `rpi-verify/SKILL.md`: sync the task branch with the up-to-date base branch before starting the phase. If any file listed in `plan.md` changed upstream, stop and apply the scope-change procedure.
+6. **Base branch always passes `check.sh`**:
+   - Documented in `AGENTS.md` and `README.md`. `README.md` notes this should be enforced by CI on every pull request; CI configuration itself remains out of scope.
+
+
 
 
