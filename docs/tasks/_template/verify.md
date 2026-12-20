@@ -1,7 +1,7 @@
 # Verify: <task title>
 
 Verifier: <tool> / <model>. Session: <separate session, or disclose a shared session or model>.
-Synced revision: <commit>.
+Synced revision: <commit> (informative reference only).
 
 | AC ID | Method | Evidence | Result |
 |---|---|---|---|
