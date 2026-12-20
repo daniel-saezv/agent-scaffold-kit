@@ -42,3 +42,9 @@
 - Self-review (amendment): approved body unchanged pass; AC set pass (19, no reused ID); overrides named pass; coverage pass; consistency pass (171/171 pairs, 0 conflicts); size: 6 work items, 7 repository files, 19 ACs.
 - Independent review: not requested.
 - Pull request: draft https://github.com/daniel-saezv/agent-scaffold-kit/pull/15 stays draft.
+
+### 2026-12-20 (Approval of amended plan)
+
+- Approved by: `daniel-saezv (chat)` on `2026-12-20`
+- Approval message: `"Approve plan"`, answering the question "Approve the amended docs/tasks/20261220-install-existing-setups/plan.md?" which named the plan path.
+- Preflight: clean tree on `claude/quirky-gauss-r3xrq5`; `origin/main` unchanged at `d14a9aa55abbd1d53eec6998547838e5de7eef43`, equal to the merge base.
