@@ -34,11 +34,13 @@ sh scripts/test-rpi-check.sh
 dash scripts/test-rpi-check.sh
 sh scripts/test-install.sh
 dash scripts/test-install.sh
+sh scripts/test-upgrade.sh
+dash scripts/test-upgrade.sh
 ```
 
-Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository also includes an optional, informational GitHub Actions workflow at `.github/workflows/ci.yml` that runs the six commands above on `pull_request` and `push`. It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). Host enforcement such as branch protection or required CI is optional and never assumed.
+Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository also includes an optional, informational GitHub Actions workflow at `.github/workflows/ci.yml` that runs the eight commands above on `pull_request` and `push`. It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). Host enforcement such as branch protection or required CI is optional and never assumed.
 
-`scripts/test-rpi-check.sh` and `scripts/test-install.sh` create isolated temporary fixtures outside the repository and clean them up on exit. Do not commit test fixtures to the repository.
+`scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` create isolated temporary fixtures outside the repository and clean them up on exit. Do not commit test fixtures to the repository.
 
 ## Installing into a project
 
@@ -50,4 +52,12 @@ sh scripts/install.sh /path/to/target-repo
 
 `.agents/rpi/export-paths.txt` lists the framework-owned paths only (one literal repository-relative file or directory per line, with no globs). It omits root `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/install.sh`, `scripts/test-install.sh`, `docs/DEVELOPMENT.md`, and `.github/workflows/ci.yml`.
 
-`scripts/install.sh` copies each manifest entry and each seed from `.agents/rpi/seeds/` without overwriting any existing file, and sets `core.hooksPath` to `.agents/rpi/hooks` when the target is a git repository with no conflicting `core.hooksPath`. Upgrades are out of scope for `scripts/install.sh`.
+`scripts/install.sh` copies each manifest entry and each seed from `.agents/rpi/seeds/` without overwriting any existing file, and sets `core.hooksPath` to `.agents/rpi/hooks` when the target is a git repository with no conflicting `core.hooksPath`. `scripts/install.sh` never upgrades.
+
+## Upgrading a project
+
+```sh
+sh scripts/upgrade.sh /path/to/target-repo <version>
+```
+
+`.agents/rpi/VERSION` holds the kit version (`MAJOR.MINOR.PATCH`) and `.agents/rpi/task-schemas.txt` lists the supported task `schema` values, one per line. Both are exported with `.agents/rpi/`, so an installed project records the version it holds. Bump `VERSION` when releasing, and update `task-schemas.txt` and `scripts/rpi-check.sh` together when a task schema changes. `scripts/upgrade.sh` and `scripts/test-upgrade.sh` are kit-only and not in `.agents/rpi/export-paths.txt`. The upgrade refuses without changing anything on a version mismatch, downgrade, missing install, symlinked framework path, or unsupported real-task schema, and otherwise replaces only the manifest paths.

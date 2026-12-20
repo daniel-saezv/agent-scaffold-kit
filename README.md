@@ -19,7 +19,19 @@ The installer:
 3. **Never overwrites existing files.** Pre-existing files at either seed or framework paths are skipped and reported.
 4. When the target is a git repository, sets `core.hooksPath` to `.agents/rpi/hooks` if it is unset (or already set to `.agents/rpi/hooks`). If another `core.hooksPath` is already configured, or the target is not a git repository, it prints a warning and leaves git config unchanged.
 
-Upgrades are out of scope for `scripts/install.sh`.
+`scripts/install.sh` never upgrades; use the upgrade command below.
+
+## Upgrade
+
+Check out the rpi-kit version you want to pin, then run the upgrade from that checkout:
+
+```sh
+sh scripts/upgrade.sh /path/to/your-repo 0.1.0
+```
+
+The version argument must equal the checkout's `.agents/rpi/VERSION`. The upgrade replaces only the framework-owned paths in `.agents/rpi/export-paths.txt` (files the new version no longer ships inside those paths are removed) and records the installed version in `.agents/rpi/VERSION`. `AGENTS.md`, `README.md`, `scripts/check.sh`, real `docs/tasks/<id>/` folders, seeds, and git config are never touched.
+
+It refuses, changing nothing, when the target has no installed framework, the pinned version is malformed or does not match the checkout, the installed version is newer (downgrade), a framework-owned path in the target is a symlink, or any real task's `task.yaml` has a missing or unsupported `schema` (supported values are listed in `.agents/rpi/task-schemas.txt`). It does nothing when the target is already at the pinned version.
 
 ## What gets installed
 
