@@ -84,6 +84,7 @@ while IFS= read -r rel || [ -n "$rel" ]; do
 		*) continue ;;
 	esac
 	skill=${rel#.agents/skills/}
+	skill=${skill%%/*}
 	for skdir in .agents/skills .claude/skills; do
 		existing="$TARGET/$skdir/$skill"
 		if [ -e "$existing" ] || [ -L "$existing" ]; then
@@ -206,8 +207,19 @@ if [ -d "$TARGET" ] && git -C "$TARGET" rev-parse --is-inside-work-tree >/dev/nu
 	else
 		GITHOOK=$(git -C "$TARGET" rev-parse --git-path hooks/pre-push 2>/dev/null || :)
 		case $GITHOOK in /*) ;; *) GITHOOK="$TARGET/$GITHOOK" ;; esac
-		if [ -n "$GITHOOK" ] && [ -f "$GITHOOK" ]; then
-			HOOK_REASON="an existing pre-push hook is installed at $GITHOOK"
+		HOOK_DIR=$(git -C "$TARGET" rev-parse --git-path hooks 2>/dev/null || :)
+		case $HOOK_DIR in /*) ;; *) HOOK_DIR="$TARGET/$HOOK_DIR" ;; esac
+		for hook_file in "$HOOK_DIR"/* "$HOOK_DIR"/.*; do
+			[ -e "$hook_file" ] || [ -L "$hook_file" ] || continue
+			hook_name=$(basename -- "$hook_file")
+			case $hook_name in .|..|*.sample) continue ;; esac
+			if [ -L "$hook_file" ] || [ -x "$hook_file" ]; then
+				HOOK_REASON="an existing active hook is installed at $hook_file"
+				break
+			fi
+		done
+		if [ -n "$HOOK_REASON" ]; then
+			:
 		elif [ -d "$TARGET/.husky" ]; then
 			HOOK_REASON="husky (.husky/) is present"
 		elif [ -f "$TARGET/lefthook.yml" ] || [ -f "$TARGET/lefthook.yaml" ] || [ -f "$TARGET/.lefthook.yml" ] || [ -f "$TARGET/.lefthook.yaml" ]; then

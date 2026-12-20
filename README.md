@@ -31,7 +31,7 @@ sh scripts/install.sh --yes /path/to/your-repo        # consent to edits without
 - **`scripts/check.sh`.** An existing shell script gets a block between `# rpi-kit:begin run-check` and `# rpi-kit:end run-check` that runs `scripts/rpi-check.sh` (before a final `exit`, otherwise at the end). Scripts that are not shell scripts, have CRLF line endings, or already mention `rpi-check.sh` are reported (with manual instructions) and not edited.
 - **Consent.** The installer prints a summary of every planned edit to an existing file first. In a terminal it asks once (default no). Without a terminal it edits nothing existing unless `--yes` is passed, and reports the pending edits. New files never need consent.
 - **Conflicts.** If `rpi-research`, `rpi-plan`, `rpi-implement`, or `rpi-verify` already exists under `.agents/skills/` or `.claude/skills/` with different content, the installer refuses and changes nothing.
-- **Hooks.** If another hook manager is detected (`core.hooksPath` already set in any git config scope, an existing `.git/hooks/pre-push`, husky, lefthook, pre-commit, simple-git-hooks), git config is left unchanged. The installer reports that the framework hooks are not active; chain them by calling `sh .agents/rpi/hooks/pre-push "$@"` from your pre-push hook (stdin must reach it), or at least run `sh scripts/rpi-check.sh`.
+- **Hooks.** If another hook manager is detected (`core.hooksPath` already set in any git config scope, an executable or symlinked real hook under the active hooks directory, husky, lefthook, pre-commit, simple-git-hooks), git config is left unchanged. Default `.sample` hook files do not block setup. The installer reports that the framework hooks are not active; chain them by calling `sh .agents/rpi/hooks/pre-push "$@"` from your existing pre-push hook (stdin must reach it), or at least run `sh scripts/rpi-check.sh`.
 - **Idempotent and removable.** Rerunning changes nothing; upgrade reports the blocks and refuses on malformed markers. To remove a block, delete the lines from its begin marker through its end marker, for example `sed '/rpi-kit:begin read-first/,/rpi-kit:end read-first/d' FILE > FILE.new && mv FILE.new FILE` (use `run-check` for `scripts/check.sh`). A file that had no final newline gets its last line ended by the installer, so removal restores it plus that one final newline.
 - **Next step.** The installer lists the instruction files it found and recommends making the install the first commit of the adoption task on the same branch and draft pull request to reconcile them with `.agents/rpi/WORKFLOW.md` and make all checks pass.
 
@@ -50,7 +50,7 @@ The skill lives only in the kit and is not installed into adopting repositories.
 Check out the rpi-kit version you want to pin, then run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh /path/to/your-repo 0.3.1
+sh scripts/upgrade.sh /path/to/your-repo 0.3.2
 ```
 
 The version argument must equal the checkout's `.agents/rpi/VERSION`. The upgrade replaces only the framework-owned paths in `.agents/rpi/export-paths.txt` (files the new version no longer ships inside those paths are removed) and records the installed version in `.agents/rpi/VERSION`. `AGENTS.md`, `README.md`, `scripts/check.sh`, real `docs/tasks/<id>/` folders, seeds, and git config are never touched.
@@ -59,7 +59,7 @@ Version 0.2.0 upgrades schema-1 task states to schema 2, adding blank `plan_revi
 
 ## What gets installed
 
-- **Framework-owned:** `.agents/rpi/` (including `WORKFLOW.md`, `hooks/pre-push`, `export-paths.txt`, and `seeds/`), `.agents/skills/rpi-research/`, `.agents/skills/rpi-plan/`, `.agents/skills/rpi-implement/`, `.agents/skills/rpi-verify/`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
+- **Framework-owned runtime:** `.agents/rpi/WORKFLOW.md`, `CHECKER.md`, `VERSION`, `task-schemas.txt`, `export-paths.txt`, `hooks/pre-push`, the four `rpi-*` skills, `docs/tasks/_template/`, and `scripts/rpi-check.sh`.
 - **Seeds copied when absent (project-owned thereafter):** `AGENTS.md`, `README.md`, and `scripts/check.sh`.
 
 ## Workflow at a glance

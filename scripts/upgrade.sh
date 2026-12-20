@@ -206,8 +206,6 @@ done < "$ENTRIES"
 cp -p -- "$KIT_ROOT/.agents/rpi/VERSION" "$STAGE/new-version" || die "could not stage the new version marker"
 if [ -f "$TARGET/.agents/rpi/VERSION" ]; then
 	cp -p -- "$TARGET/.agents/rpi/VERSION" "$STAGE/.agents/rpi/VERSION" || die "could not preserve the installed version during staging"
-else
-	rm -f -- "$STAGE/.agents/rpi/VERSION"
 fi
 
 # Stage schema-1 task migrations, preserving comments, BOM, CRLF, and permissions.
@@ -235,8 +233,36 @@ if [ -d "$TARGET/docs/tasks" ]; then
 	done
 fi
 
+# Prune stale kit-only paths after staging succeeds, before framework replacement.
+rm -rf -- "$TARGET/.agents/rpi/seeds"
+rm -f -- "$TARGET/scripts/test-rpi-check.sh"
+
 # Replace each framework-owned path, which also prunes files the kit dropped.
+PRUNED_RPI=0
 while IFS= read -r rel; do
+	case $rel in
+		.agents/rpi/*)
+			if [ "$PRUNED_RPI" -eq 0 ]; then
+				rm -rf -- "$TARGET/.agents/rpi"
+				PRUNED_RPI=1
+			fi
+			;;
+		.agents/skills/rpi-research/*)
+			rm -rf -- "$TARGET/.agents/skills/rpi-research"
+			;;
+		.agents/skills/rpi-plan/*)
+			rm -rf -- "$TARGET/.agents/skills/rpi-plan"
+			;;
+		.agents/skills/rpi-implement/*)
+			rm -rf -- "$TARGET/.agents/skills/rpi-implement"
+			;;
+		.agents/skills/rpi-verify/*)
+			rm -rf -- "$TARGET/.agents/skills/rpi-verify"
+			;;
+		docs/tasks/_template/*)
+			rm -rf -- "$TARGET/docs/tasks/_template"
+			;;
+	esac
 	rm -rf -- "$TARGET/${rel:?}"
 	mkdir -p -- "$TARGET/$(dirname -- "$rel")"
 	mv -- "$STAGE/$rel" "$TARGET/$rel" || die "could not replace $rel; target may be partly upgraded, rerun the upgrade or restore from git"

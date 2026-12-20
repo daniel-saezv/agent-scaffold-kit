@@ -2,3 +2,31 @@
   - Changed: created the initial implementation plan for a 0.3.2 lighter runtime footprint, conservative hook preservation, a shortened install skill, and the release pin.
   - Research impact: no additional research impact; the plan applies the research findings without a scope change.
   - Self-review: 4 work items, 9 implementation files, 7 acceptance criteria; dependencies, coverage, consistency, amendment, and size checks recorded in `plan.md`.
+- 2026-12-20 Approval:
+  - Approval: the human replied "i approve the plan" in chat, approving `docs/tasks/20261220-release-032-light-installer/plan.md`. Recorded as `approved_by: "daniel-saezv (chat)"`, `approved_at: "2026-12-20"`.
+  - Preflight: working tree clean; task branch `task/20261220-release-032-light-installer` matches `origin/task/20261220-release-032-light-installer`.
+  - Sync: fetched `origin/main`; merge base is `b83d72b29812eaf59a7667f90823691d36a769c` and `main` has no commits ahead of the task branch, so no merge or scope change was needed.
+- 2026-12-20 WI-1 implementation (AC-1, AC-2, AC-3):
+  - Preflight and sync: approval and branch sync completed without upstream base changes.
+  - Actions: replaced `.agents/rpi` and other broad exports with an explicit runtime allowlist, kept generic seeds project-owned and absent from the target runtime inventory, and added upgrade pruning for stale seeds and the old test harness.
+  - Deviations: none.
+  - Check results: `sh` and `dash` runs of `scripts/check.sh`, `scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` passed.
+  - Implemented by: copilot / unspecified
+- 2026-12-20 WI-2 implementation (AC-4):
+  - Preflight and sync: the implementation followed the approved hook-preservation behavior.
+  - Actions: extended active hook detection to executable or symlinked real hooks under the Git hooks directory, ignored `*.sample`, preserved custom/global `core.hooksPath` values, and retained exact rpi-check chaining guidance for existing managers.
+  - Deviations: none.
+  - Check results: installer test matrix passed under `sh` and `dash`, including custom and manager hook cases.
+  - Implemented by: copilot / unspecified
+- 2026-12-20 WI-3 implementation (AC-5, AC-6):
+  - Preflight and sync: documentation and skill changes remained within the plan's listed files.
+  - Actions: shortened the install skill to eight top-level steps with one explicit approval question, and updated README and development documentation for the runtime inventory, hook guarantees, and upgrade pruning.
+  - Deviations: none.
+  - Check results: `sh` and `dash` installer tests pass the skill shape, pin, and draft-PR expectations.
+  - Implemented by: copilot / unspecified
+- 2026-12-20 WI-4 implementation (AC-7):
+  - Preflight and sync: version and release-facing files were updated after behavior and tests were implemented.
+  - Actions: bumped `.agents/rpi/VERSION` and `skills/install-rpi-kit/SKILL.md` to `0.3.2`, updated the README upgrade example, and ran the complete POSIX test matrix.
+  - Deviations: none.
+  - Check results: `sh` and `dash` runs of `scripts/check.sh`, `scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` all exit zero.
+  - Implemented by: copilot / unspecified

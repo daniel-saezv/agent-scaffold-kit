@@ -82,7 +82,7 @@ for shell in sh dash; do
 	[ -x "$target/scripts/check.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/check.sh not executable"
 	[ -f "$target/.agents/rpi/CHECKER.md" ] || fail_case "fresh-non-git ($shell)" "missing .agents/rpi/CHECKER.md"
 	cmp -s "$repo/.agents/rpi/CHECKER.md" "$target/.agents/rpi/CHECKER.md" || fail_case "fresh-non-git ($shell)" "CHECKER.md does not match source"
-	[ -f "$target/.agents/rpi/seeds/README.md" ] || fail_case "fresh-non-git ($shell)" "missing seeds/README.md"
+	[ ! -e "$target/.agents/rpi/seeds" ] || fail_case "fresh-non-git ($shell)" ".agents/rpi/seeds/ should not be exported"
 	[ ! -e "$target/scripts/install.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/install.sh should not be exported"
 	[ ! -e "$target/scripts/test-install.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/test-install.sh should not be exported"
 	[ ! -e "$target/docs/DEVELOPMENT.md" ] || fail_case "fresh-non-git ($shell)" "docs/DEVELOPMENT.md should not be exported"
@@ -462,15 +462,17 @@ for shell in sh dash; do
 	problems=$(skill_problems "$skill_dir" "$repo/.agents/rpi/VERSION" "$repo/.agents/rpi/export-paths.txt")
 	assert_eq "install skill committed ($shell)" "$problems" ""
 
-	# Adoption gating: step 8 runs rpi-check.sh (not check.sh) and step 10 opens a draft PR.
+	# Adoption gating: step 7 runs rpi-check.sh (not check.sh) and step 8 opens a draft PR.
 	cases=$((cases + 1))
-	step8=$(sed -n '/^8\. \*\*Check\.\*\*/p' "$skill_dir/SKILL.md")
-	step10=$(sed -n '/^10\. /p' "$skill_dir/SKILL.md")
-	assert_contains "install skill step 8 rpi-check ($shell)" "$step8" "sh scripts/rpi-check.sh"
-	if printf '%s\n' "$step8" | grep -Fq "sh scripts/check.sh"; then
-		fail_case "install skill step 8 no check.sh ($shell)" "step 8 must not gate on sh scripts/check.sh"
+	step7=$(sed -n '/^7\. \*\*Install and check\.\*\*/p' "$skill_dir/SKILL.md")
+	step8=$(sed -n '/^8\. \*\*Deliver and report\.\*\*/p' "$skill_dir/SKILL.md")
+	step_count=$(grep -c '^[1-9][0-9]*\. \*\*' "$skill_dir/SKILL.md")
+	[ "$step_count" -le 8 ] || fail_case "install skill step count ($shell)" "expected at most 8 top-level numbered steps"
+	assert_contains "install skill step 7 rpi-check ($shell)" "$step7" "sh scripts/rpi-check.sh"
+	if printf '%s\n' "$step7" | grep -Fq "sh scripts/check.sh"; then
+		fail_case "install skill step 7 no check.sh ($shell)" "step 7 must not gate on sh scripts/check.sh"
 	fi
-	assert_contains "install skill step 10 draft PR ($shell)" "$step10" "draft"
+	assert_contains "install skill step 8 draft PR ($shell)" "$step8" "draft"
 
 	# AC-9: each defect is reported.
 	mut="$suite/skill-mut-$shell"
