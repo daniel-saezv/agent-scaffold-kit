@@ -377,8 +377,8 @@ check_task() {
 	esac
 
 	if [ -n "$t_approved_by" ] &&
-		! printf '%s\n' "$t_approved_by" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]* \([^()]*[^() ][^()]*\)$'; then
-		fail "$ck_yaml: approved_by \"$t_approved_by\" must be \"<github-user> (<where approved>)\", e.g. \"octocat (chat)\""
+		! printf '%s\n' "$t_approved_by" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]* \([^()]*[^() ][^()]*\)$'; then
+		fail "$ck_yaml: approved_by \"$t_approved_by\" must be \"<user> (<where approved>)\", where <user> is the approver's code-host handle, e.g. \"jane.doe_2 (chat)\""
 	fi
 
 	[ -n "$t_base_branch" ] || fail "$ck_yaml: base_branch is required"
