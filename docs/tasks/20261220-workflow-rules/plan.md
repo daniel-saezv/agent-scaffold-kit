@@ -68,10 +68,10 @@ A `verified` task on the base branch is done by definition after review/QA and m
 - AC-12: The phase skills say when to check ownership, record overlaps, sync upstream, publish the phase artifacts and report outcomes; Plan opens the draft, Implement reuses it, and Verify is the only path to ready.
 - AC-13: Policy review confirms explicit named approval, invalidation of approved plan content edits, and separate backward paths for incorrect code vs. incorrect plans. It defines `verified` as the final branch status, with completion inferred on base and no follow-up PR.
 - AC-14: Policy review confirms dirty-start handling, task-only pushes even non-interactively, stop/report semantics, dedicated workflow tasks, and no task registry.
-- AC-15: Fixtures confirm the closed profile set, non-derived IDs, and acceptance of `task_branch: "task/0003-workflow-rules"` for `id: "20261220-workflow-rules"`; only `trivial` changes skip behavior.
 - AC-16: The generic README distinguishes every framework-owned replacement path from project-owned files never touched during upgrade and distinguishes exported seeds from upgrade targets. None of the three root seeds contains rpi-kit-specific development notes; those notes and the `.agents/rpi/seeds/` installer follow-up are in `docs/DEVELOPMENT.md`. No installer or dedicated seed files are added.
 - AC-17: The five historical files are deleted and preserved in merged PR #2, and `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`, and `.agents/rpi/WORKFLOW.md` contain no references to rpi-kit's own history (no `0001`/`0002`/`0003` task IDs, no `"pre-0003"` markers) and no legacy compatibility code.
 - AC-18: By file review, `.agents/skills/rpi-plan/SKILL.md` and `.agents/rpi/WORKFLOW.md` both state that `## Acceptance criteria` always holds the current set (removing retired IDs, adding new ones, never reusing an ID) and `## Amendments` holds the delta (including retired IDs and the reason).
+- AC-19: Fixtures confirm the closed profile set, non-derived IDs, and that a `task_branch` different from `task/<id>` is accepted (generic fixture names); only `trivial` changes skip behavior.
 
 ## Negative-test matrix
 
@@ -110,31 +110,35 @@ Encode every case in `scripts/test-rpi-check.sh`. Run each mutation against `rpi
 
 ## Amendments
 
-### 2026-12-20 — Retire AC-3, add AC-17 and AC-18, and update AC-tracking procedure
+### 2026-12-20 — Retire AC-3 and AC-15, add AC-17/AC-18/AC-19, and update AC-tracking procedure
 
-- **Trigger:** Verify `FAIL` on `AC-3` and `AC-10` (failing report preserved in commit `452d92f`), plus the follow-up finding that `scripts/rpi-check.sh` reads canonical `- AC-N:` definitions only from `## Acceptance criteria` and ignores `## Amendments`.
+- **Trigger:** Verify `FAIL` on `AC-3` and `AC-10` (failing report preserved in commit `452d92f`), plus follow-up findings that: (a) `scripts/rpi-check.sh` reads canonical `- AC-N:` definitions only from `## Acceptance criteria` and ignores `## Amendments`, and (b) `AC-15` and the `ID and legacy` matrix row's `0001-bootstrap`/`0002-review-frontmatter` reference contradicted `AC-17`.
 - **Root cause:**
-  1. A reviewer-requested change removed the checker's literal rejection of `"unrecorded (pre-0003)"` so that framework files carry no rpi-kit history; that contradicted `AC-3` and the `ID and legacy` row of the negative-test matrix.
+  1. A reviewer-requested change removed the checker's literal rejection of `"unrecorded (pre-0003)"` and replaced repo-specific fixture names with generic ones so that framework files carry no rpi-kit history; that contradicted `AC-3`, `AC-15`, and the `ID and legacy` row of the negative-test matrix.
   2. Leaving `## Acceptance criteria` frozen on post-approval amendments caused `scripts/rpi-check.sh` to diverge from `## Amendments` during Verify.
 - **Overlapping work:** `none` (PR #3 is the only open PR and `origin/task/0003-workflow-rules` is the only pushed task branch).
 - **Ownership:** No new repository paths added; all affected paths are already within this dedicated workflow task.
 - **Criteria delta (applied to `## Acceptance criteria`, which holds the current set):**
   - **Retired:** `AC-3` (reason: required the checker to reject `"unrecorded (pre-0003)"`, contradicting the reviewer decision to keep rpi-kit history out of framework files; ID `AC-3` is never reused).
+  - **Retired:** `AC-15` (reason: required fixtures with `task_branch: "task/0003-workflow-rules"` for `id: "20261220-workflow-rules"`, contradicting `AC-17`, which forbids rpi-kit history in `scripts/test-rpi-check.sh`; ID `AC-15` is never reused).
   - **Added:** `AC-17` (the five historical files are deleted and preserved in merged PR #2, and `scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`, and `.agents/rpi/WORKFLOW.md` contain no references to rpi-kit's own history—no `0001`/`0002`/`0003` task IDs, no `"pre-0003"` markers—and no legacy compatibility code).
   - **Added:** `AC-18` (by file review, `.agents/skills/rpi-plan/SKILL.md` and `.agents/rpi/WORKFLOW.md` both state that `## Acceptance criteria` always holds the current set—removing retired IDs, adding new ones, never reusing an ID—and `## Amendments` holds the delta including retired IDs and the reason).
-- **Negative-test matrix delta:** In the `ID and legacy` row, remove the `unrecorded (pre-0003) approval` failing fixture. `AC-10` is otherwise unchanged.
+  - **Added:** `AC-19` (fixtures confirm the closed profile set, non-derived IDs, and that a `task_branch` different from `task/<id>` is accepted using generic fixture names; only `trivial` changes skip behavior).
+- **Negative-test matrix delta:** In the `ID and legacy` row, remove both the `unrecorded (pre-0003) approval` failing fixture and the repo-specific `resurrected 0001-bootstrap or 0002-review-frontmatter` example (sequential/legacy IDs remain covered by generic sequential IDs such as `0042-example`, keeping `AC-10` consistent with `AC-17`). `AC-10` is otherwise unchanged.
 - **Framework procedure delta (do not change `scripts/rpi-check.sh`):**
   - Update `.agents/skills/rpi-plan/SKILL.md` (after-approval scope-change procedure) and `.agents/rpi/WORKFLOW.md` (backward-transition text) to state that after approval, an amendment updates `## Acceptance criteria` to the current set (removing retired IDs, adding new ones, never reusing an ID) and records the delta, including retired IDs and the reason, under `## Amendments`, while the rest of the approved body stays unchanged.
 - **Affected work items and files:**
   - Work item 1 (`.agents/rpi/WORKFLOW.md`) and work item 5 (`.agents/skills/rpi-plan/SKILL.md`): update the amendment/backward-transition wording to satisfy `AC-18`.
   - Work item 2 (`docs/tasks/0001-bootstrap/{plan,log}.md`, `docs/tasks/0002-review-frontmatter/{research,plan,log}.md`, active `log.md`): maps to `AC-17` instead of retired `AC-3`.
-  - Work items 3, 4, and 8 (`scripts/rpi-check.sh`, `scripts/test-rpi-check.sh`, `docs/tasks/20261220-workflow-rules/verify.md`): evaluated under the amended criteria (`AC-10`, `AC-17`, `AC-18`); no checker or harness changes are required.
+  - Work item 3 (`scripts/rpi-check.sh`, `scripts/check.sh`, templates, active task, skill frontmatter): maps to `AC-19` instead of retired `AC-15`.
+  - Work items 4 and 8 (`scripts/test-rpi-check.sh`, `docs/tasks/20261220-workflow-rules/verify.md`): evaluated under the amended criteria (`AC-10`, `AC-17`, `AC-18`, `AC-19`); no checker or harness changes are required.
 
 #### Self-review (2026-12-20 amendment)
 
 - **Dependencies:** Pass. Work-item dependency order is unchanged; updating `.agents/rpi/WORKFLOW.md` and `.agents/skills/rpi-plan/SKILL.md` precedes Verify.
-- **Non-circular ACs:** Pass. `AC-17` and `AC-18` are objectively checkable without depending on Verify execution or PR readiness, and `## Acceptance criteria` holds the exact 17 active IDs (`AC-1`, `AC-2`, `AC-4`–`AC-18`) that `scripts/rpi-check.sh` validates against `verify.md`.
-- **Coverage:** Pass. Every work item covers at least one active AC; `AC-17` replaces retired `AC-3` for work item 2, and `AC-18` is covered by the amended work items 1 and 5.
-- **Size:** **8 work items, 27 distinct repository files, and 17 active ACs** (18 AC IDs assigned total; `AC-3` retired, `AC-17` and `AC-18` added). Remaining implementation delta after fresh approval is 2 already-planned framework docs (`.agents/rpi/WORKFLOW.md` and `.agents/skills/rpi-plan/SKILL.md`) plus Verify.
+- **Non-circular ACs and pairwise consistency:** Pass. Checked every active AC (`AC-1`, `AC-2`, `AC-4`–`AC-14`, `AC-16`–`AC-19`) against every other active AC: no circular criteria and no contradictions remain. Specifically, retiring `AC-15` in favor of `AC-19` and dropping both `"unrecorded (pre-0003) approval"` and `"resurrected 0001-bootstrap or 0002-review-frontmatter"` from the `ID and legacy` matrix row eliminates all conflicts with `AC-17`; `AC-18` aligns with `AC-2` and `AC-13`; and `## Acceptance criteria` holds the exact 17 active IDs that `scripts/rpi-check.sh` validates against `verify.md`.
+- **Coverage:** Pass. Every work item covers at least one active AC; `AC-17` replaces retired `AC-3` (work item 2), `AC-19` replaces retired `AC-15` (work item 3), and `AC-18` is covered by the amended work items 1 and 5.
+- **Size:** **8 work items, 27 distinct repository files, and 17 active ACs** (19 AC IDs assigned total; `AC-3` and `AC-15` retired, `AC-17`, `AC-18`, and `AC-19` added). Remaining implementation delta after fresh approval is 2 already-planned framework docs (`.agents/rpi/WORKFLOW.md` and `.agents/skills/rpi-plan/SKILL.md`) plus Verify.
+
 
 

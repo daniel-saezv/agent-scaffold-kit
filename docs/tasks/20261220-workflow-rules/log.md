@@ -118,6 +118,13 @@
   - Research impact: `no research impact`.
   - Changes: updated `## Acceptance criteria` in `plan.md` to the current set (removed retired `AC-3`; added `AC-17` and `AC-18`), leaving the rest of the approved body unchanged. Revised the pending `2026-12-20` subsection under `## Amendments` to include the framework procedure update (`.agents/skills/rpi-plan/SKILL.md` and `.agents/rpi/WORKFLOW.md`) and `AC-18`, and redid the self-review. Remains at `plan` / `draft`; no code or framework files changed.
   - Self-review counts: 8 work items, 27 distinct repository files, 17 active ACs (18 IDs assigned; `AC-3` retired, `AC-17` and `AC-18` added).
+- Plan round — revise pending draft amendment to retire AC-15, add AC-19, and reconcile matrix with AC-17 (2026-12-20, `antigravity` / `unspecified`):
+  - Trigger: `AC-15` contradicted `AC-17` by requiring `task/0003-workflow-rules` / `20261220-workflow-rules` in test fixtures while `AC-17` forbids rpi-kit history in `scripts/test-rpi-check.sh`; pairwise AC consistency review also caught `resurrected 0001-bootstrap or 0002-review-frontmatter` in the `ID and legacy` matrix row contradicting `AC-17`.
+  - Preflight, overlap, and ownership: clean working tree on `task/0003-workflow-rules` at `a9d079b`; overlapping work `none`; no new paths added.
+  - Research impact: `no research impact`.
+  - Changes: removed retired `AC-15` and added `AC-19` in `## Acceptance criteria`; recorded the retirement/reason for `AC-15`, addition of `AC-19`, and removal of `resurrected 0001-bootstrap or 0002-review-frontmatter` from the `ID and legacy` matrix row (covered by generic sequential IDs) under `## Amendments`; redid `#### Self-review` with a full pairwise consistency check across all 17 active ACs. Remains at `plan` / `draft`; no code or framework files changed.
+  - Self-review counts: 8 work items, 27 distinct repository files, 17 active ACs (19 IDs assigned; `AC-3` and `AC-15` retired, `AC-17`, `AC-18`, and `AC-19` added).
+
 
 
 
