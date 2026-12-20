@@ -24,6 +24,8 @@ sh "$ROOT/scripts/rpi-check.sh" "$ROOT" || fail "workflow check: scripts/rpi-che
 #   (cd "$ROOT" && npm test) || fail "npm test"
 # ---------------------------------------------------------------------------
 
+sh "$ROOT/scripts/check-ci-safety.sh" "$ROOT" || fail "CI safety: scripts/check-ci-safety.sh"
+
 if [ "$FAIL" -ne 0 ]; then
 	printf 'FAIL\n' >&2
 	exit 1

@@ -40,6 +40,30 @@ dash scripts/test-upgrade.sh
 
 Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository also includes an optional, informational GitHub Actions workflow at `.github/workflows/ci.yml` that runs the eight commands above on `pull_request` and `push`. It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). Host enforcement such as branch protection or required CI is optional and never assumed.
 
+### Self-hosted runner
+
+`.github/workflows/ci.yml` can run on a self-hosted runner that you register yourself. It is safe to keep when the repository is public: the runner is used only for trusted code.
+
+1. Register the runner: Settings -> Actions -> Runners -> New self-hosted runner. Give it a dedicated label (for example `oci-ci`) and install it as a service.
+2. Set the repository variable `CI_RUNNER` (Settings -> Secrets and variables -> Actions -> Variables) to that label. Unset or empty means GitHub-hosted `ubuntu-latest`.
+
+Which runner a run uses (`CI_RUNNER` set to a label):
+
+| Event | Runner |
+|---|---|
+| `push` | `CI_RUNNER` |
+| `pull_request` from a branch of this repository | `CI_RUNNER` |
+| `pull_request` from a fork | `ubuntu-latest` |
+| any event, `CI_RUNNER` unset or empty | `ubuntu-latest` |
+
+`scripts/check-ci-safety.sh` (called by `scripts/check.sh`) fails if a workflow uses `pull_request_target` or `workflow_run`, or if a `runs-on` that is not a plain GitHub-hosted label lacks the fork guard. Settings a workflow file cannot enforce, to apply on GitHub and on the runner host:
+
+- Register the runner as ephemeral (`config.sh --ephemeral`) and run it as a non-root user.
+- Put it in a runner group limited to this repository, with a dedicated label.
+- Keep secrets, SSH keys, cloud credentials and the Docker socket off that host.
+- Settings -> Actions -> General -> "Fork pull request workflows": require approval for all outside collaborators.
+- Pushes and same-repository pull requests come from people with write access, so treat write access as the trust boundary.
+
 `scripts/test-rpi-check.sh`, `scripts/test-install.sh`, and `scripts/test-upgrade.sh` create isolated temporary fixtures outside the repository and clean them up on exit. Do not commit test fixtures to the repository.
 
 ### Checker rule IDs

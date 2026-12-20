@@ -15,9 +15,16 @@ permissions:
 jobs:
   check:
     name: Workflow checks (sh and dash)
-    runs-on: ubuntu-latest
+    # CI_RUNNER (repository variable) selects a self-hosted runner, but only for
+    # trusted code: pushes and pull requests from this repository. Fork pull
+    # requests always run on a GitHub-hosted runner, so it stays safe if this
+    # repository becomes public. Guarded by scripts/check-ci-safety.sh.
+    runs-on: ${{ (vars.CI_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Run checks under sh and dash
         run: |
           sh scripts/check.sh
