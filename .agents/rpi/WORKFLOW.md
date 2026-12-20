@@ -150,9 +150,3 @@ Modify framework-owned files only in a dedicated workflow task, never incidental
 - **Marked blocks:** the only edits the installer makes to project-owned files are blocks between `rpi-kit:begin <name>` and `rpi-kit:end <name>` markers (`read-first` in agent instruction files, `run-check` in `scripts/check.sh`), made only with human consent. Upgrade recognizes them and never rewrites them. Delete the lines from the begin marker through the end marker to remove one.
 - **Upgrade:** `scripts/upgrade.sh <target-dir> <version>`, run from a kit checkout at that version, replaces only the framework-owned paths, records the version in `.agents/rpi/VERSION`, and refuses (changing nothing) on a downgrade, a version mismatch, or a real task whose `schema` is not listed in `.agents/rpi/task-schemas.txt`.
 - **Fresh-install seeds:** generic templates for `AGENTS.md`, `README.md`, and `scripts/check.sh` live under `.agents/rpi/seeds/` (framework-owned). They are copied into adopting repositories only when absent, never overwritten on install or upgrade.
-
-## 11. Releases
-
-- Merging a version bump is the only human release decision. GitHub Actions checks must pass before the merged commit may be published as a release.
-- Framework-owned changes require `.agents/rpi/VERSION` to differ from the base branch. The release guard compares the merge base or push base before allowing the release.
-- A release workflow creates tag `v<version>` once at the merge commit and never deletes, updates, or force-moves it. A published tag or Release is immutable.

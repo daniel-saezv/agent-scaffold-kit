@@ -49,3 +49,24 @@
 
   - Changed: retired AC-3, AC-4, AC-8, and AC-11; added AC-12 through AC-16 and amended all four work items. Cleared approval and implementation/verification attribution; removed the invalidated verification report. PR #19 was already draft.
   - Self-review: 4 work items, 7 implementation files, 12 current ACs; dependencies, non-circularity, coverage, consistency, amendment, and size PASS.
+
+- 2026-12-20: Amended plan approved.
+  - Approval: "i approve: docs/tasks/20261220-release-automation/plan.md"
+  - Preflight and sync: clean worktree on the task branch at `9a822a7`, matching its remote; freshly fetched `origin/main` is an ancestor. PR #19 is draft.
+
+- 2026-12-20: Amended work item 1 (AC-1, AC-2, AC-13, AC-15).
+  - Implemented by: copilot-cli / auto
+  - Replaced unconditional release refusal with no-op, idempotency, conflict, and explicit error handling; expanded the isolated shell/API fixture matrix.
+  - Checks: `sh scripts/check.sh`, `dash scripts/check.sh`, and the release matrix under both shells passed. No deviation.
+- 2026-12-20: Amended work item 2 (AC-5, AC-6, AC-15).
+  - Implemented by: copilot-cli / auto
+  - Kept PR and default-branch guards and made non-default pushes compare against the default-branch merge base, so removal of the earlier framework edit does not itself fail push CI.
+  - Checks: both-shell check, RPI, install, upgrade, and release suites passed. Actual branch guard and pushed CI are checked after the implementation commit; independent verification remains required. No deviation.
+- 2026-12-20: Amended work item 3 (AC-7, AC-9, AC-13, AC-14, AC-15).
+  - Implemented by: copilot-cli / auto
+  - Wired the workflow to the tested publication path, creating annotated tag objects and refs without moving existing refs. Matching tags and Releases are reused, missing Releases recovered, conflicts rejected, and creation races rechecked.
+  - Checks: both-shell fixtures exercised new publication, unchanged-version workflow execution, matching reruns, conflicts, recovery, API failures, and creation races. No deviation.
+- 2026-12-20: Amended work item 4 (AC-10, AC-12, AC-16).
+  - Implemented by: copilot-cli / auto
+  - Restored `.agents/rpi/WORKFLOW.md` exactly to the base version and documented the kit-only release contract in `docs/DEVELOPMENT.md`. PR #20 still contains task documents only.
+  - Checks: `git diff origin/main -- .agents/rpi/WORKFLOW.md` was empty; both-shell repository checks passed. No deviation.

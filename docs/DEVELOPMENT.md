@@ -80,10 +80,10 @@ A release is automatic: merging a version bump to the base branch is the sole hu
 2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`.
 3. Run the eight commands listed under "Framework development"; all must exit 0. Pull-request CI also runs `scripts/release-check.sh` and requires framework-owned changes to include a version bump.
 4. Merge the pull request to the base branch. The human makes no separate tag decision.
-5. Push to the default branch triggers `.github/workflows/release.yml`. It reruns every check, confirms the version changed and tag/release are absent, creates tag `v<version>` at the merge commit, and publishes the GitHub Release.
+5. Push to the default branch triggers `.github/workflows/release.yml`. It reruns every check and skips publication successfully when the version is unchanged. For a version change, it creates an annotated `v<version>` tag at the merge commit and publishes the GitHub Release.
 6. Verify the tag: `git clone --depth 1 --branch v<version> <repository-url> <empty-dir>` and confirm that `<empty-dir>/.agents/rpi/VERSION` equals `<version>`.
 
-Agents never create, update, delete, or force-move tags or releases. A published tag and Release are immutable. `scripts/test-release-check.sh` verifies the same-workflow version and tag guard rules under `sh` and `dash`; `scripts/test-install.sh` isolates caller git configuration.
+Agents never create, update, delete, or force-move tags or releases. A published tag and Release are immutable. A rerun accepts an existing tag only when it resolves to the same commit, and creates a missing Release without moving that tag; a tag at another commit or a failed lookup stops publication. `scripts/test-release-check.sh` verifies the version, tag, and publication guards under `sh` and `dash`; `scripts/test-install.sh` isolates caller git configuration.
 
 ## Upgrading a project
 
