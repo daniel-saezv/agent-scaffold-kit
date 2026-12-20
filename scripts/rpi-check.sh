@@ -764,7 +764,7 @@ fi
 for sk in rpi-research rpi-plan rpi-implement rpi-verify; do
 	[ -f "$ROOT/.agents/skills/$sk/SKILL.md" ] || fail RPI-SCAFFOLD-FILES "missing required file: .agents/skills/$sk/SKILL.md"
 done
-for sk_dir in "$ROOT"/.agents/skills/*; do
+for sk_dir in "$ROOT"/.agents/skills/rpi-*; do
 	[ -d "$sk_dir" ] || continue
 	[ -f "$sk_dir/SKILL.md" ] || continue
 	check_skill "$sk_dir"

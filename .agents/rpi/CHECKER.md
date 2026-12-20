@@ -15,9 +15,10 @@ Retired rule IDs: none.
 
 - `RPI-SCAFFOLD-FILES` These files are required: `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/rpi-check.sh`, `.agents/rpi/WORKFLOW.md`, `.agents/rpi/CHECKER.md`, `.agents/rpi/hooks/pre-push`, `SKILL.md` in each of `.agents/skills/rpi-research`, `rpi-plan`, `rpi-implement`, and `rpi-verify`, and `docs/tasks/_template/` with `task.yaml`, `research.md`, `plan.md`, `log.md`, and `verify.md`.
 - `RPI-HOOK-EXECUTABLE` `.agents/rpi/hooks/pre-push` is executable.
-- `RPI-SKILL-FRONTMATTER` Every `SKILL.md` under `.agents/skills/` starts on line 1 with `---` (after an optional BOM) and has a closing `---` line.
+- `RPI-SKILL-FRONTMATTER` Every `SKILL.md` under `.agents/skills/rpi-*` starts on line 1 with `---` (after an optional BOM) and has a closing `---` line.
 - `RPI-SKILL-NAME` Its frontmatter has `name`, equal to the skill's folder name.
 - `RPI-SKILL-DESCRIPTION` Its frontmatter has a nonblank `description`.
+- Note: project-owned skills under `.agents/skills/` (directories not starting with `rpi-`) are not validated by `scripts/rpi-check.sh` and may use any valid Agent Skills frontmatter.
 - Note: the template `task.yaml` is checked only by `RPI-FLAT-SYNTAX` and `RPI-TASK-SCHEMA` (exactly the 23 schema-2 keys). Its other values are not checked, so placeholders are allowed there.
 
 **Task folders and identity**

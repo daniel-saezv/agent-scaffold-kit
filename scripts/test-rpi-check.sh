@@ -973,15 +973,28 @@ run_case 1 "[RPI-SKILL-NAME] $skill_rel:2: name \"rpi-plan\" does not match dire
 start_case unquoted-skill-metadata
 edit_line "$skill_file" 3 'description: Fixture skill'
 run_case 1 "[RPI-FLAT-SYNTAX] $skill_rel:3: value for \"description\" must be double-quoted"
-extra_skill=.agents/skills/example-skill/SKILL.md
-start_case additional-skill
-mkdir -p "$fixture/${extra_skill%/*}"
-printf '%s\n' '---' 'name: "example-skill"' 'description: "Fixture skill"' 'extra: "allowed"' '---' > "$fixture/$extra_skill"
+project_skill=.agents/skills/example-skill/SKILL.md
+start_case project-owned-skill-exempt
+mkdir -p "$fixture/${project_skill%/*}"
+printf '%s\n' '---' 'name: example-skill' 'description: Project skill with YAML frontmatter' 'metadata:' '  owner: team' '---' > "$fixture/$project_skill"
 run_case 0 RPI-SKILL-FRONTMATTER RPI-SKILL-NAME RPI-SKILL-DESCRIPTION
-start_case malformed-additional-skill
-mkdir -p "$fixture/${extra_skill%/*}"
-printf '%s\n' '---' 'name: "example-skill"' 'description: Fixture skill' '---' > "$fixture/$extra_skill"
-run_case 1 "[RPI-FLAT-SYNTAX] $extra_skill:3: value for \"description\" must be double-quoted"
+extra_rpi_skill=.agents/skills/rpi-extra/SKILL.md
+start_case additional-rpi-skill
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-extra"' 'description: "Extra framework skill"' 'extra: "allowed"' '---' > "$fixture/$extra_rpi_skill"
+run_case 0 RPI-SKILL-FRONTMATTER RPI-SKILL-NAME RPI-SKILL-DESCRIPTION
+start_case malformed-additional-rpi-skill
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-extra"' 'description: Fixture skill' '---' > "$fixture/$extra_rpi_skill"
+run_case 1 "[RPI-FLAT-SYNTAX] $extra_rpi_skill:3: value for \"description\" must be double-quoted"
+start_case additional-rpi-skill-name-mismatch
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-other"' 'description: "Extra framework skill"' '---' > "$fixture/$extra_rpi_skill"
+run_case 1 "[RPI-SKILL-NAME] $extra_rpi_skill:2: name \"rpi-other\" does not match directory \"rpi-extra\""
+start_case additional-rpi-skill-blank-description
+mkdir -p "$fixture/${extra_rpi_skill%/*}"
+printf '%s\n' '---' 'name: "rpi-extra"' 'description: ""' '---' > "$fixture/$extra_rpi_skill"
+run_case 1 "[RPI-SKILL-DESCRIPTION] $extra_rpi_skill:3: description must not be empty"
 start_case accumulate-task-and-skill-errors
 edit_line "$yaml" 3 'type: change'
 edit_line "$skill_file" 3 'description: Fixture skill'
