@@ -338,3 +338,15 @@
   - Repair limit: 0 automatic repair cycles used since the latest `Approval:` entry; none was started, because this is a plan change.
   - Also for the next Plan round, outside the criteria: the WI-11 entry above names the eval model by its identifier, although `## Goal` says the model name stays out of repository files.
 - Going back: the pull request was still a draft and stays one. Cleared `verify_tool`, `verify_model` and `verify_skipped_reason`; removed `verify.md`; set `plan` / `draft` and cleared `approved_by`, `approved_at`, `implement_tool` and `implement_model`. The plan body is unchanged; the next Plan round records the amendment and waits for a fresh approval naming `docs/tasks/20261221-simple-workflow/plan.md`.
+
+### 2026-12-21: Plan round 6, amendment after Verify FAIL on AC-16
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Trigger: Verify failed AC-16 on duration (Plan route). Offered three options (more runs; input tokens only; a duration tolerance), the person answered: "Recommended" (input tokens as the only speed criterion).
+- Research impact: no research impact.
+- Changes:
+  - `plan.md`: AC-16 retired; AC-19 added (E1 median total input tokens lower after than at baseline); a dated amendment names the overridden Goal rows, WI-2, WI-11, the "Agent runs vary" risk and the Coverage and Consistency lines, and holds the amendment self-review. The approved body is otherwise unchanged.
+  - `task.yaml`: the header comment points to `.agents/rpi/CHECKER.md` (it named a `WORKFLOW.md` section that no longer exists), as in the template.
+  - Earlier in this round: the WI-11 entry no longer names the eval model by its identifier (bf5b6b6).
+- Self-review: 6 checks, 6 pass, 0 fail (approved body unchanged, criteria set, overrides named, Coverage, Consistency, dependencies and non-circularity).

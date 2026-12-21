@@ -261,14 +261,12 @@ AC-18 (all checks pass) applies to the result of every work item.
   - `/tmp/claude-0/s/625998967591/scratchpad/evals/results/baseline.tsv` (kit 087f873) and `after.tsv` (the WI-10 commit) each hold 3 runs of each of E1, E2 and E3, made with the same runner and model.
   - For each scenario, the after pass count is at least the baseline pass count.
   - Every after run of E2 and E3 passes.
-- AC-16: The framework is faster for an agent. For E1, `sh /tmp/claude-0/s/625998967591/scratchpad/evals/summary.sh` on those two files reports a lower after median than baseline median for:
-  - total input tokens (input, cache-creation and cache-read);
-  - duration.
 - AC-17: `docs/tasks/20261221-simple-workflow/log.md` has the before/after tables of every figure that `measure-reads.sh`, `perf.sh` and the eval `summary.sh` report.
   - The before figures equal the scripts' output on `origin/main` or `baseline.tsv`.
   - The after figures equal their output on the verified revision or `after.tsv`.
   - These logged tables are the record that survives merge; the raw eval data does not.
 - AC-18: `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` all exit 0.
+- AC-19: The framework is lighter for an agent to read. For E1, `sh /tmp/claude-0/s/625998967591/scratchpad/evals/summary.sh` on `results/baseline.tsv` and `results/after.tsv` reports a lower after median than baseline median for total input tokens (input, cache-creation and cache-read).
 
 ## Risks and out of scope
 
@@ -382,3 +380,24 @@ Plan round 5, 2026-12-21. Rewritten in place before approval: the evals are for 
     The scratchpad must survive until Verify; if it does not, WI-1 and the eval runs are redone.
 
 ## Amendments
+
+### 2026-12-21: AC-16 retired, AC-19 measures input tokens only
+
+- Trigger: Verify failed AC-16 at revision 2f79eed. For E1 the median input tokens went down (877001 to 798630) but the median duration went up (69930 ms to 73855 ms). The person chose to keep input tokens as the only speed criterion and drop duration ("Recommended", for that option).
+- Retired: AC-16. Its duration half mostly measures API latency, which the framework does not control and which 3 runs per scenario cannot separate from noise. Its token half moves to AC-19 unchanged.
+- Added: AC-19, the E1 median total input tokens, after lower than baseline. Duration stays a logged figure without a target: AC-17 still requires every `summary.sh` figure in `log.md`.
+- Overridden parts of the approved body (each reads AC-19 where it named AC-16):
+  - `## Goal` table: row 9 becomes "Faster for an agent using it | Input tokens before and after | AC-19"; row 11 names AC-14, AC-15, AC-19.
+  - `## Work items`: WI-2 and WI-11 name AC-19 instead of AC-16.
+  - `## Risks and out of scope`, "Agent runs vary": it applies to AC-19. A failing AC-19 is reported as such; more runs need a scope change.
+  - `## Self-review`, Coverage (WI-2 baseline results, WI-11 after results) and Consistency ("has no numeric target"): they name AC-19.
+- Work items and files: no work item is added and no file outside the task folder changes. No eval is rerun: `results/baseline.tsv` and `results/after.tsv` (kit 7a2cc5b) are the evidence for AC-19. After approval, Implement logs that no work remains, and Verify runs again on the current revision. Files: `docs/tasks/20261221-simple-workflow/plan.md`, `log.md`, `task.yaml`.
+
+#### Self-review
+
+- **Approved body unchanged:** `git diff 5ecb6a2 -- docs/tasks/20261221-simple-workflow/plan.md` changes only `## Acceptance criteria` (AC-16 removed, AC-19 added) and `## Amendments`. Pass.
+- **Criteria set:** AC-1 to AC-15, AC-17, AC-18 and AC-19 are the approved AC-1 to AC-18, minus AC-16, plus AC-19. No ID is reused. Pass.
+- **Overrides named:** every place the approved body names AC-16 (Goal rows 9 and 11, WI-2, WI-11, the risk, Coverage and Consistency) is overridden above, so no unchanged work item names a retired criterion. Pass.
+- **Coverage:** AC-19 is covered by WI-2 (baseline results) and WI-11 (after results), and every other AC keeps its coverage. Pass.
+- **Consistency:** AC-19 uses the same two files as AC-15 and needs nothing beyond them. AC-17 still logs the durations, without a target, so there is no conflict. Against the other 17 criteria AC-19 adds 17 pairs, none in conflict, so the 18 criteria still form 153 pairs with no conflicts. Pass.
+- **Dependencies and non-circularity:** the work-item order is unchanged, and AC-19 depends only on files that already exist. Pass.
