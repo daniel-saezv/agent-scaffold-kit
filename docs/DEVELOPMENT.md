@@ -1,6 +1,6 @@
 # Development Guide
 
-Contributor notes for developing this workflow kit itself. This file is **not** exported to adopting projects (it is intentionally omitted from `.agents/rpi/export-paths.txt`).
+Maintainer notes for developing this workflow kit itself. If you want to report a problem or propose a change, start with [CONTRIBUTING.md](../CONTRIBUTING.md). This file is **not** exported to adopting projects (it is intentionally omitted from `.agents/rpi/export-paths.txt`).
 
 ## Generic seeds
 
@@ -10,7 +10,7 @@ Dedicated generic seeds for adopting repositories live under `.agents/rpi/seeds/
 - `.agents/rpi/seeds/README.md` — copied to `README.md` when absent
 - `.agents/rpi/seeds/check.sh` — copied to `scripts/check.sh` (executable) when absent
 
-Keep these seed files generic and usable in any adopting project without edits (no kit-specific contributor notes, internal task references, or links to `docs/DEVELOPMENT.md`). The repository's own root `README.md` describes `rpi-kit` itself and is not exported.
+Keep these seed files generic and usable in any adopting project without edits (no kit-specific contributor notes, internal task references, or links to `docs/DEVELOPMENT.md`). The repository's own root `README.md` describes `agent-scaffold-kit` itself and is not exported.
 
 ## Framework development
 
@@ -36,7 +36,7 @@ sh scripts/test-upgrade.sh
 
 `scripts/check.sh` already runs `scripts/rpi-check.sh` and `scripts/test-release-check.sh` under both `sh` and `dash`, and `scripts/test-rpi-check.sh` already runs every case under both `sh` and `dash` internally. On `ubuntu-latest`, `/bin/sh` is `dash`.
 
-Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository includes a kit-only GitHub Actions workflow named `CI` at `.github/workflows/ci.yml` that runs on `pull_request` targeting `main` (no duplicate branch `push` trigger), cancels superseded runs via `concurrency`, and executes two parallel jobs: `Release guard` and `Checks` (running the four commands above). It applies to `rpi-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). For adopting repositories, host enforcement remains optional and never assumed.
+Enable the framework-owned `pre-push` hook locally with `git config core.hooksPath .agents/rpi/hooks`. This repository includes a kit-only GitHub Actions workflow named `CI` at `.github/workflows/ci.yml` that runs on `pull_request` targeting `main` (no duplicate branch `push` trigger), cancels superseded runs via `concurrency`, and executes two parallel jobs: `Release guard` and `Checks` (running the four commands above). It applies to `agent-scaffold-kit`'s own repository only and is intentionally **not** exported (omitted from `.agents/rpi/export-paths.txt`). For adopting repositories, host enforcement remains optional and never assumed.
 
 ### Host configuration (required for enforcement)
 
@@ -67,13 +67,15 @@ Use the dependency-free POSIX `sh` installer:
 sh scripts/install.sh /path/to/target-repo
 ```
 
-`.agents/rpi/export-paths.txt` is an explicit allowlist of the framework-owned runtime paths only (one literal repository-relative file or directory per line, with no globs). It omits `.agents/rpi/seeds/`, `scripts/test-rpi-check.sh`, root `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/install.sh`, `scripts/test-install.sh`, `scripts/upgrade.sh`, `scripts/test-upgrade.sh`, `skills/install-rpi-kit/`, `docs/DEVELOPMENT.md`, and `.github/workflows/ci.yml`.
+`.agents/rpi/export-paths.txt` is an explicit allowlist of the framework-owned runtime paths only (one literal repository-relative file or directory per line, with no globs). It omits `.agents/rpi/seeds/`, `scripts/test-rpi-check.sh`, root `AGENTS.md`, `README.md`, `scripts/check.sh`, `scripts/install.sh`, `scripts/test-install.sh`, `scripts/upgrade.sh`, `scripts/test-upgrade.sh`, `skills/install-rpi-kit/`, `docs/DEVELOPMENT.md`, and `.github/workflows/ci.yml`. The public-product files are kit-only as well and are not exported: root `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/INSTALL.md`, `docs/UPGRADE.md`, and `.github/ISSUE_TEMPLATE/`.
+
+The license reaches adopting repositories through `.agents/rpi/LICENSE`, which is listed in the manifest. It must stay byte-identical to the root `LICENSE`; `scripts/test-install.sh` fails when the two differ.
 
 `scripts/install.sh [--dry-run] [--yes] <target>` also handles repositories with an existing agent setup: it plans everything before writing, refuses on a differing same-named skill (`.agents/skills/` and `.claude/skills/`), and, with consent (one prompt in a terminal, otherwise `--yes`), appends marked `read-first` blocks to existing instruction files and a marked `run-check` block to an existing shell `scripts/check.sh`. It leaves git config alone when another hook manager is detected. `scripts/upgrade.sh [--dry-run] [--yes] <target> <version>` uses the same consent model, adds missing marked blocks, and updates outdated marked block bodies while refusing malformed markers. The block markers are `rpi-kit:begin <name>` / `rpi-kit:end <name>`; the candidate file list lives in both `scripts/install.sh` and `scripts/upgrade.sh` and must be kept in sync. Hook chaining: when another hook manager or real active hook is detected (`core.hooksPath` in any scope, an executable or symlinked hook under the active hooks directory, husky, lefthook, pre-commit, simple-git-hooks), the installer leaves git config alone and prints how to chain: call `sh .agents/rpi/hooks/pre-push "$@"` from the existing pre-push hook with stdin forwarded, or at minimum run `sh scripts/rpi-check.sh`. `.sample` hook files are ignored. Removal recipe: delete the lines from `rpi-kit:begin <name>` through `rpi-kit:end <name>`, for example `sed '/rpi-kit:begin read-first/,/rpi-kit:end read-first/d' FILE > FILE.new && mv FILE.new FILE`; a file that had no final newline is restored plus one final newline. A shell `scripts/check.sh` with CRLF line endings is reported, not edited. `scripts/test-install.sh` exercises the prompt through `script(1)` and prints a SKIP notice where it is unavailable.
 
 ### Install skill
 
-`skills/install-rpi-kit/SKILL.md` is a kit-only skill in Agent Skills format that tells any agent how to install rpi-kit into its current repository (fetch a pinned version, preflight, create the install branch, dry-run, ask one explicit approval question, stop on decline, install and check with `sh scripts/rpi-check.sh` without gating on project checks, and deliver the first commit of the adoption task in a draft pull request). It is intentionally **not** exported (not in `.agents/rpi/export-paths.txt`) and does not live under `.agents/skills/`, so it is neither framework-owned nor picked up as a skill of the kit's own repository. `scripts/test-install.sh` checks its frontmatter (`name` equal to the folder name, lowercase letters, digits, and single hyphens of at most 64 characters; nonblank `description` of at most 1024 characters), that its `Pinned version:` line equals `.agents/rpi/VERSION`, that it has at most eight top-level numbered steps, that step 7 gates only on `sh scripts/rpi-check.sh` (not `sh scripts/check.sh`) and step 8 opens a draft pull request, that the manifest does not list `skills`, and that an install does not create `skills/`.
+`skills/install-rpi-kit/SKILL.md` is a kit-only skill in Agent Skills format that tells any agent how to install agent-scaffold-kit into its current repository (fetch a pinned version, preflight, create the install branch, dry-run, ask one explicit approval question, stop on decline, install and check with `sh scripts/rpi-check.sh` without gating on project checks, and deliver the first commit of the adoption task in a draft pull request). It is intentionally **not** exported (not in `.agents/rpi/export-paths.txt`) and does not live under `.agents/skills/`, so it is neither framework-owned nor picked up as a skill of the kit's own repository. `scripts/test-install.sh` checks its frontmatter (`name` equal to the folder name, lowercase letters, digits, and single hyphens of at most 64 characters; nonblank `description` of at most 1024 characters), that its `Pinned version:` line equals `.agents/rpi/VERSION`, that it has at most eight top-level numbered steps, that step 7 gates only on `sh scripts/rpi-check.sh` (not `sh scripts/check.sh`) and step 8 opens a draft pull request, that the manifest does not list `skills`, and that an install does not create `skills/`.
 
 The skill fetches the tag `v<version>` by default; see [Releasing](#releasing) for the steps.
 
@@ -84,7 +86,7 @@ The skill fetches the tag `v<version>` by default; see [Releasing](#releasing) f
 A release is automatic: merging a version bump to the base branch is the sole human release decision. Do the version change as a dedicated workflow task, because `.agents/rpi/VERSION` is framework-owned.
 
 1. Write the new `MAJOR.MINOR.PATCH` to `.agents/rpi/VERSION`.
-2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`.
+2. Set `Pinned version:` in `skills/install-rpi-kit/SKILL.md` and the version in both the quick-start clone command (`--branch v<version>`) and the `scripts/upgrade.sh` example in `README.md` to the same value. `scripts/test-install.sh` fails if the skill pin differs from `VERSION`.
 3. Run the four commands listed under "Framework development"; all must exit 0. Pull-request CI also runs `scripts/release-check.sh` and requires framework-owned changes to include a version bump.
 4. Merge the pull request to the base branch. The human makes no separate tag decision.
 5. Push to the default branch triggers `.github/workflows/release.yml`. It reruns every check and skips publication successfully when the version is unchanged. For a version change, it creates an annotated `v<version>` tag at the merge commit and publishes the GitHub Release.

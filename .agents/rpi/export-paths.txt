@@ -1,6 +1,7 @@
 .agents/rpi/WORKFLOW.md
 .agents/rpi/CHECKER.md
 .agents/rpi/VERSION
+.agents/rpi/LICENSE
 .agents/rpi/task-schemas.txt
 .agents/rpi/export-paths.txt
 .agents/rpi/hooks/pre-push
