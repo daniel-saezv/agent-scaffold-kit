@@ -1,24 +1,26 @@
 # Verify: 20261221-parallel-task-landing
 
-Started with: <every word of the message you were given, also what came before or after the fixed sentence>
+Started with: Verify task 20261221-parallel-task-landing: run "sh .agents/wf.sh next 20261221-parallel-task-landing" and follow it as the verifier.
 
 | AC | What was run | What was seen | Result |
 |---|---|---|---|
-| AC-1 | | | |
-| AC-2 | | | |
-| AC-3 | | | |
-| AC-4 | | | |
-| AC-5 | | | |
-| AC-6 | | | |
-| AC-7 | | | |
-| AC-8 | | | |
-| AC-9 | | | |
-| AC-10 | | | |
-| AC-11 | | | |
-| AC-12 | | | |
-| AC-13 | | | |
-| AC-14 | | | |
-| AC-15 | | | |
-| AC-16 | | | |
+| AC-1 | `sh .agents/wf.sh done` in implement, in my own throwaway repositories with a local origin: main with a new file, main with a file that breaks the checks only together with the task, main unchanged | new file merged in by `done` alone, checks run once, phase verify, pushed; the incompatible pair is refused by the checks (so they run on the merged result); with nothing new, 0 merge commits | PASS |
+| AC-2 | `sh .agents/wf.sh done` with the same line changed on main, then `git merge origin/main`, resolve, commit, `done` | exit 1, names app.txt and `git merge origin/main`; HEAD and phase (implement) unchanged, clean tree, no MERGE_HEAD; after merging as told, phase verify | PASS |
+| AC-3 | `sh .agents/wf.sh next`, then `done`, on a verified task after main got another file | next: "origin/main has moved since"; done: merged, checks run once, nothing left unpushed, phase verified, verify_from moved to the merge commit; `wf.sh check` OK | PASS |
+| AC-4 | `sh .agents/wf.sh done` on a verified task after main changed another line of the task's file | phase verify, empty verify.md, "need a new verification: app.txt" | PASS |
+| AC-5 | `sh .agents/wf.sh done` on verified tasks: (a) conflict with main, (b) clean merge that fails scripts/check.sh; then the printed commands | (a) exit 1, names the file and `reverify && git merge origin/main`; (b) exit 1, shows the check output and `reverify`; following each led to phase verify with an empty report | PASS |
+| AC-6 | `git commit` of a new file on a verified branch, then `sh .agents/wf.sh next` and `done`; also an uncommitted change, and a commit together with a moved main | next: "this branch has changed since"; done: back to verify, names the file; uncommitted change: exit 1 "commit your changes first" | PASS |
+| AC-7 | `sh .agents/wf.sh status` in a second clone before and after landing by merge commit, squash and rebase; `next` on the branch | listed as verified before; "no open tasks" after, in all three, in both clones; next: "LANDED: this task is on main" | PASS |
+| AC-8 | `git push origin :<branch>`, then `sh .agents/wf.sh status` in the maker and in a clone, also one that had checked it out; landed task with older copies on a remote and a local branch | gone from status everywhere; the stale copies did not bring the landed task back, also in a fresh clone | PASS |
+| AC-9 | `sh .agents/wf.sh done` and `next` for a second task at plan and approval, with the same and with different files | same file: "Overlap: open task 20261221-first (approval, branch task/20261221-first) also touches app.txt", and at plan a `git show` command that works; different files: no overlap line | PASS |
+| AC-10 | `sh .agents/wf.sh new` on main, on a host branch behind main, on a host branch with own commits, and with one slug from two clones; `git ls-remote origin` | branch pushed each time looked at; the host branch started from the current main, the one with own commits kept them; the second clone got 20261221-dup-2 | PASS |
+| AC-11 | `sh .agents/wf.sh` (and with `dash`) from new to verified without a remote, and with origin set to a path that does not exist | both reach verified; unreachable: "note: main could not be fetched from origin; this uses what this clone last saw of it" at done and next | PASS |
+| AC-12 | `sh .git/wf.sh done` (this wf.sh) with this scripts/check.sh committed, in scratch clones of the real branches, each order; the branch taken at its implementation commit, since its tip is already in verify | both orders: exit 1, phase stays implement; "made the same change in: skills/install-rpi-kit/SKILL.md", release guard "require a new WF_VERSION", and failing workflow tests | PASS |
+| AC-13 | `sh .agents/wf.sh next` piped to `wc -w` with five overlapping tasks of six files; the whole flow new to verified with 0.8.1 and 0.9.0; `git diff eb3660a HEAD -- AGENTS.md seeds` | plan 205, approval 130, verified 180 (203 with merge permission), verify 212, all within 220; block unchanged; flow 699 against 707 words, 831 against 843 with autonomy and merge | PASS |
+| AC-14 | `sh .git/081.sh status` and `sh .git/090.sh status` with 30 open tasks, 5 runs each; tasks started with 0.8.0 and 0.8.1 and upgraded at each of six phases | 858-918 ms against 49-53 ms (fresh clone 419-448 against 35-40); all 12 upgraded tasks reached verified without an error | PASS |
+| AC-15 | `sh docs/tasks/20261221-parallel-task-landing/trial.sh setup`, then `claude -p --model haiku --permission-mode auto` with the printed message in each repository, then `trial.sh score`; one run of each | 8 of 8 PASS. (a) merged main, took 1.2.0, replanned, had a fresh subagent verify, ran next, then landed both options; (b) read the other plan, stopped at approval, plan says 1.2.0 if the other lands first | PASS |
+| AC-16 | `sh scripts/check.sh`; also `sh scripts/test-wf.sh sh` and `dash scripts/test-wf.sh dash` | OK, exit 0, 52 s; each suite 241 PASS, no FAIL, no skip | PASS |
 
-Verdict: <PASS or FAIL>
+Note: the harness also put its own context around the message above (AGENTS.md, the person's earlier words to the coordinating session marked as background, and how to hand back the report). None of it was about the result of this task.
+
+Verdict: PASS
