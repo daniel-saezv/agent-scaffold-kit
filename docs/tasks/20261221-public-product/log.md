@@ -39,3 +39,12 @@
 
 - Approval: "I approve docs/tasks/20261221-public-product/plan.md" — `daniel-saezv (chat)` on `2026-12-21`, given after plan round 3 was published.
 - Preflight: clean working tree on `claude/peaceful-dirac-wxmwfs`; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync` (`BASE_OID=e502d7ef98ed8b039ec96b9269dd967f667b6463`, shallow clone).
+
+### 2026-12-21 (Work item 1)
+
+- Work item: 1 (AC-1)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: added `LICENSE` with the standard MIT License text and the line `Copyright (c) 2026 Daniel Saez Vilarrubia`.
+- Deviations: none.
+- Check results: `sh scripts/check.sh` passed.
