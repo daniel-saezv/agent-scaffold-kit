@@ -226,6 +226,16 @@ for shell in sh dash; do
 	grep -Fq 'sh "$(dirname -- "$0")/rpi-check.sh"' "$target/scripts/check.sh" || fail_case "same-version run-check ($shell)" "run-check block was not updated"
 	assert_contains "same-version rerun framework ($shell)" "$(cat "$suite/out")" "no framework replacements or migrations"
 
+	# AC-4: CRLF scripts/check.sh with an existing outdated block remains manual-only.
+	cases=$((cases + 1))
+	new_project "crlf-block-$shell" "$version"
+	target="$suite/crlf-block-$shell"
+	printf '#!/bin/sh\r\n# rpi-kit:begin run-check\r\nold body\r\n# rpi-kit:end run-check\r\nexit 0\r\n' > "$target/scripts/check.sh"
+	before=$(cksum < "$target/scripts/check.sh")
+	"$shell" "$upgrader" --yes "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "CRLF existing block ($shell)" "expected exit 0"
+	assert_eq "CRLF existing block unchanged ($shell)" "$(cksum < "$target/scripts/check.sh")" "$before"
+	assert_contains "CRLF existing block manual ($shell)" "$(cat "$suite/out")" "marked block not updated"
+
 	# Symlinked task paths must be refused before any framework replacement.
 	cases=$((cases + 1))
 	new_project "task-symlink-$shell" 0.0.1

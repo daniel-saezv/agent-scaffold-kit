@@ -267,12 +267,16 @@ if [ -f "$TARGET/scripts/check.sh" ]; then
 	first=$(sed -n '1p' "$TARGET/scripts/check.sh")
 	case $state in
 		present)
-			body="$STAGE/run-check-body"
-			read_block_body "$TARGET/scripts/check.sh" "$RC_BEGIN" "$RC_END" "$body"
-			if [ "$(cat "$body")" = "$RC_TEXT" ]; then
-				emit_block run-check scripts/check.sh present
+			if grep -q "$(printf '\r')" "$TARGET/scripts/check.sh"; then
+				printf 'manual: scripts/check.sh has CRLF line endings; marked block not updated\n' >> "$BLOCK_NOTES"
 			else
-				emit_block run-check scripts/check.sh update
+				body="$STAGE/run-check-body"
+				read_block_body "$TARGET/scripts/check.sh" "$RC_BEGIN" "$RC_END" "$body"
+				if [ "$(cat "$body")" = "$RC_TEXT" ]; then
+					emit_block run-check scripts/check.sh present
+				else
+					emit_block run-check scripts/check.sh update
+				fi
 			fi
 			;;
 		malformed) problem "scripts/check.sh: malformed rpi-kit run-check markers; fix or remove them by hand" ;;

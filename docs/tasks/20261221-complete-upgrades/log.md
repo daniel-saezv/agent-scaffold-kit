@@ -58,6 +58,25 @@
 - Deviations: no plan or acceptance-criteria edits.
 - Check results: `sh scripts/check.sh` and `sh scripts/test-upgrade.sh` passed.
 
+### 2026-12-21 (Verify route)
+
+- Verifier: GitHub Copilot CLI / unspecified
+- Automatic repair cycle: 2 of 2
+- Route: Implement (`implement` / `approved`) for AC-4.
+- Evidence: Fresh Verify reported that an existing outdated `run-check` block in a CRLF `scripts/check.sh` was updated, contradicting the plan's manual-only requirement for CRLF scripts.
+- Actions: routed the task back to Implement; preserved approval and cleared Verify attribution.
+- Check results: `sh scripts/check.sh` passed; `sh scripts/test-upgrade.sh` passed 28 cases. Preserved failing evidence table route in this log before removing `verify.md`.
+
+Verification evidence for failed attempt:
+
+| AC ID | Result | Evidence |
+|---|---|---|
+| AC-4 | FAIL | Existing outdated `run-check` block in CRLF `scripts/check.sh` was updated instead of reported manual-only. |
+| AC-1, AC-2, AC-3, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-11 | PASS | The verifier ran argument, refusal, dry-run, block replacement, consent, rerun, hook, version, documentation, and required-check probes. |
+
+- Overall verdict: FAIL.
+- Route: Implement, automatic repair cycle 2 of 2.
+
 ### 2026-12-21 (plan draft)
 
 - Work item: plan (draft)
