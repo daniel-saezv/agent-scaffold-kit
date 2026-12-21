@@ -181,6 +181,18 @@ cp "$TMP/status.bak" "${d}status"
 printf '\nMore text.\n' >> "${d}plan.md"
 refuse "check notices a plan edited after approval" "changed after approval" check
 git checkout -q -- "${d}plan.md"
+printf '## Deviations\n\n- reason\n' >> "${d}plan.md"
+check "check accepts Deviations added directly after plan" wf check
+git checkout -q -- "${d}plan.md"
+printf '\n## Deviations\n\n- reason\n' >> "${d}plan.md"
+check "check accepts Deviations with a blank line above" wf check
+git checkout -q -- "${d}plan.md"
+printf '\n\n## Deviations\n\n- reason\n' >> "${d}plan.md"
+check "check accepts Deviations with multiple blank lines above" wf check
+git checkout -q -- "${d}plan.md"
+printf 'Edited.\n\n## Deviations\n\n- reason\n' >> "${d}plan.md"
+refuse "check catches edits above Deviations" "changed after approval" check
+git checkout -q -- "${d}plan.md"
 
 # Reverify after a failed platform check.
 out=$(wf reverify)

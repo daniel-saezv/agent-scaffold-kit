@@ -23,7 +23,7 @@
 # MIT License. The full notice is at the end of this file.
 set -eu
 
-WF_VERSION=0.8.1
+WF_VERSION=0.8.2
 TASKS=docs/tasks
 WF="sh .agents/wf.sh"
 
@@ -87,8 +87,10 @@ task_id() { # task_id [<id>]
 	echo "$t"
 }
 
-# The approved plan is everything above "## Deviations".
-plan_sha() { awk '/^## Deviations/ { exit } { print }' "$1/plan.md" | git hash-object --stdin; }
+# The approved plan is everything above "## Deviations", ignoring trailing blank lines.
+plan_sha() {
+	awk '/^## Deviations/ { exit } /^[ \t]*$/ { b = b $0 "\n"; next } { printf "%s%s\n", b, $0; b = "" }' "$1/plan.md" | git hash-object --stdin
+}
 
 acs() { # criterion ids in plan.md
 	awk '/^## Acceptance criteria/ { on = 1; next } /^#/ { on = 0 }
