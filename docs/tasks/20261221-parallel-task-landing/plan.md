@@ -59,3 +59,4 @@ Other files:
 ## Deviations
 
 - `scripts/check.sh` also runs its six test suites at the same time instead of one after the other. The new tests made it longer, and `done` runs it more often now; it takes about 45 s instead of 80 s.
+- `done` also names files that the task and main changed in exactly the same way. In the first trial (a) the agent merged correctly but kept version 1.1.0, which the other change had taken too: git does not report the same change made twice. With that line, three more runs of both trials passed every check.

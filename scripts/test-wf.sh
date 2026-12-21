@@ -500,6 +500,10 @@ check "the report starts empty" grep -q '^| AC-1 | | | |$' "docs/tasks/$id/verif
 fill_verify PASS PASS; q wf done
 check "the new verification verifies it" [ "$(phase)" = verified ]
 
+at implement twice; implement_code Ann; echo 1.1 > VERSION; git add VERSION; git commit -q -m version; on_main VERSION 1.1
+out=$(wf done)
+check "the same new version on both sides is pointed out" has "$out" "made the same change in: VERSION."
+
 at verified clash-late; on_main app.sh "echo other"
 refuse "a late conflict stops done" "sh .agents/wf.sh reverify && git merge origin/main" done
 check "it leaves the branch as it was" clean

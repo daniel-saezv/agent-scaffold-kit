@@ -184,6 +184,9 @@ bring_in() { # bring_in [<command to run first>]: merge what the default branch 
 	[ -z "$note" ] || echo "$note"
 	if tip_is_in; then return 0; fi
 	commit "wf: $id notes"
+	# Git does not report the same change made twice, such as the next version taken by two tasks.
+	same=$(git diff --name-only --no-renames "$tip...HEAD" 2>/dev/null | while read -r p; do if git diff --quiet "$tip" HEAD -- "$p"; then echo "$p"; fi; done)
+	[ -z "$same" ] || echo "This task and $name made the same change in: $(some_of "$same"). If it is a new version or number, this task needs the next one."
 	if out=$(git merge -q --no-ff --no-edit -m "Merge $name into $cur" "$tip" 2>&1); then
 		echo "$name had moved; it is now merged into this branch"
 		return 0
