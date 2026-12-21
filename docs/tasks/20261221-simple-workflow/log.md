@@ -350,3 +350,17 @@
   - `task.yaml`: the header comment points to `.agents/rpi/CHECKER.md` (it named a `WORKFLOW.md` section that no longer exists), as in the template.
   - Earlier in this round: the WI-11 entry no longer names the eval model by its identifier (bf5b6b6).
 - Self-review: 6 checks, 6 pass, 0 fail (approved body unchanged, criteria set, overrides named, Coverage, Consistency, dependencies and non-circularity).
+
+### 2026-12-21: Approval of the amended plan
+
+- Approval: asked "Do you approve `docs/tasks/20261221-simple-workflow/plan.md` with its amendment?", the human replied "Yes i approve".
+- Recorded `implement` / `approved`, `approved_by: "daniel-saezv (chat)"`, `approved_at: "2026-12-21"`, implement attribution Claude Code / unspecified.
+- Plan revision approved: round 6 (`0c2f20b`), with the amendment "AC-16 retired, AC-19 measures input tokens only".
+- Preflight: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+
+### 2026-12-21: Implement after the amendment (AC-19)
+
+- Implemented by: Claude Code / unspecified
+- Actions: none needed. The amendment adds no work item and changes no file outside the task folder. WI-1 to WI-11 stand as logged above. The evidence for AC-19 is `results/baseline.tsv` and `results/after.tsv` (kit 7a2cc5b), already summarized in the WI-11 entry: the E1 median total input tokens are 877001 at baseline and 798630 after.
+- Deviations: none.
+- Checks: `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` exit 0.
