@@ -38,3 +38,4 @@ Approval: daniel-saezv in the chat of this session, replying "Approve the plan" 
 - WI-1: checker accepts `HUMAN` only for criteria marked `Human check (<reason>): `; tests added under `sh` and `dash`.
 - WI-2: one fixed Verify instruction in "Who drives"; lifecycle and "Finished tasks" accept `HUMAN` rows, performed by a person before merging.
 - WI-3: "Verify blocked" covers an unmarked criterion Verify cannot observe.
+- WI-4: Verify skill observes behaviour first, records `HUMAN` for planned human checks and `Started with:`; template updated.
