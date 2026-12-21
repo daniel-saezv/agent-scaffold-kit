@@ -28,6 +28,8 @@ git config core.hooksPath .agents/rpi/hooks
 
 ## Ownership and upgrades
 
+When asked to upgrade the installed kit, read and follow the official [upgrade skill](https://github.com/daniel-saezv/agent-scaffold-kit/blob/main/skills/upgrade-rpi-kit/SKILL.md). It finds the latest published release, previews the changes for approval, and delivers a checked pull request.
+
 - **Project-owned, never overwritten or removed on upgrade:** `AGENTS.md`, `README.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
 - **`scripts/check.sh`:** runs `scripts/rpi-check.sh`, then the project checks added in its project-checks section.
 - **Seeds:** generic `AGENTS.md`, `README.md` and `scripts/check.sh` under `.agents/rpi/seeds/` are copied into a repository only where the file is absent, and never overwritten on install or upgrade.

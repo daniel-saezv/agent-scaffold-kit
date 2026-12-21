@@ -51,7 +51,7 @@ The full rules are in [`.agents/rpi/WORKFLOW.md`](.agents/rpi/WORKFLOW.md), whic
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.5.2 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.6.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
 
@@ -71,14 +71,22 @@ The project was first called `rpi-kit`; the block markers, the install skill fol
 
 ## Upgrade
 
-Clone the version you want, then run the upgrade from that checkout:
+Ask your agent from the repository you want to upgrade.
 
-```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.5.2
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.5.2
+```text
+Upgrade agent-scaffold-kit in this repository.
 ```
 
-An upgrade replaces only the files the kit owns. Your `AGENTS.md`, `README.md`, `scripts/check.sh`, and task folders stay yours.
+You can also share the [upgrade skill](skills/upgrade-rpi-kit/SKILL.md) with the agent. It finds the latest stable release, shows the proposed diff, and waits for approval before opening a checked pull request.
+
+For a manual upgrade, clone the version you want and run the preview and upgrade from that checkout.
+
+```sh
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.6.0
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.6.0
+```
+
+The agent upgrade preserves real task folders and previews any edits to the kit's marked blocks in project-owned files. The [upgrade reference](docs/UPGRADE.md) documents manual schema migrations.
 
 ## Documentation
 

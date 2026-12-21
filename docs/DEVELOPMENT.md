@@ -98,6 +98,18 @@ Agents never create, update, delete, or force-move tags or releases. A published
 
 ## Upgrading a project
 
+The [upgrade skill](../skills/upgrade-rpi-kit/SKILL.md) is a kit-only Agent Skills entry point. The exported `SETUP.md` links to it for short upgrade requests. It uses the official latest stable release, previews the full patch outside the target working tree, and replays the approved patch on a new branch in a linked worktree. The linked worktree uses the target's configured Git hooks.
+
+### Exercise the agent workflow
+
+Use a throwaway Git repository with a disposable bare remote and a default branch other than `main`. Install an older version, add a real schema-2 task with an executable file, and remove a current framework file to exercise a preview addition. Add a stale file under `docs/tasks/_template/` and use an `AGENTS.md` missing its workflow block to exercise a deletion and a marked-block addition. Commit that fixture and push only to the fixture remote.
+
+1. Follow the skill from the short prompt and the skill link. Verify the release and tag commit against the official GitHub release. Compare the dry run and full staged diff with the expected changed paths, and compare the original checkout and remote refs before and after the preview. Exercise an ambiguous reply and a decline, then confirm that both leave the target untouched.
+2. Approve a fresh preview and replay it in a linked worktree. Compare the full staged tree to the preview and compare real-task bytes and modes before and after. Run both target checks, verify the commit parent and destination ref, and confirm the configured hook runs. Use a provider stub or a disposable repository with PR support to check that the PR names the correct head and base, includes the check results, and is reused on retry.
+3. Repeat with a schema-1 task to confirm refusal before approval. Exercise a dirty original checkout, missing version marker, unavailable or mismatched release, downgrade, moved base, replay difference, failed project check, occupied remote ref, and an empty upgrade. Confirm that these cases stop before delivery or require a new preview as specified by the skill.
+
+### Manual upgrade command
+
 ```sh
 sh scripts/upgrade.sh /path/to/target-repo <version>
 ```
