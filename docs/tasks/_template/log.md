@@ -1,12 +1,3 @@
 # Log: <task title>
 
-## Entries
-
-### <YYYY-MM-DD>
-
-- Work item: <n> (<AC IDs>)
-- Implemented by: <tool> / <model>
-- Preflight:
-- Actions:
-- Deviations:
-- Check results:
+Record quoted approval and scope requests, deviations with reasons, `- Implemented by: <tool> / <model>`, `Automatic repair cycle:` markers, and plan review findings.

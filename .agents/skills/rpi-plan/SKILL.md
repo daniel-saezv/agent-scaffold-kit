@@ -28,7 +28,7 @@ description: "Run the Plan phase of the RPI workflow: write or revise docs/tasks
 7. If `type` is not `change`, add what `.agents/rpi/PROFILES.md` requires.
 8. If a planned path is framework-owned outside a dedicated workflow task ("Always" in `WORKFLOW.md`), take it out and propose a separate task.
 9. Self-review the plan with the checks below, and record the result under `## Self-review`.
-10. Log the round in `log.md`: what changed and the self-review counts.
+10. If an independent plan review ran, record its revision and findings in `log.md` (`.agents/rpi/PROFILES.md`).
 11. Close out as in "Closeout" in `WORKFLOW.md`, committing the task folder.
 12. Open a draft pull request from the task branch to the base branch, or reuse the open one. Never open a second one.
 13. If the host has no draft pull requests, mark the pull request not ready in its title.
@@ -54,5 +54,5 @@ Run them before every publication:
 - Every criterion is objectively checkable and has a unique `AC-N` ID.
 - `## Self-review` has the coverage mapping for every work item, the consistency result, and the three size counts.
 - `task.yaml` is at `plan` / `draft` with plan attribution and the draft pull request in `pull_request`.
-- Every plan round has a `log.md` entry pushed before waiting.
+- If an independent plan review ran, its revision and findings are in `log.md`.
 - `sh scripts/check.sh` exits 0, and the commits are pushed.

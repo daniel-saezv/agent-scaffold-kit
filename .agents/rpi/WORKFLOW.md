@@ -37,7 +37,7 @@ All task state lives in `docs/tasks/<id>/`, never in a tool's memory or task lis
 |---|---|---|
 | `research` / `draft` | A task was started ("Starting a task"). | `research.md` holds cited findings, overlapping work and open questions; the check passes; committed and pushed. |
 | `plan` / `draft` | Research is recorded, or skipped as allowed. | `plan.md` is written and self-reviewed; a draft pull request is open and recorded in `pull_request`; the check passes; pushed; waiting for approval. |
-| `implement` / `approved` | The plan is approved and the approval is quoted in `log.md`. | Every work item in scope is implemented and logged; the check passes; pushed to the draft pull request; Verify starts. |
+| `implement` / `approved` | The plan is approved and the approval is quoted in `log.md`. | Every work item in scope is implemented; deviations and `- Implemented by:` lines are in `log.md`; the check passes; pushed to the draft pull request; Verify starts. |
 | `verify` / `approved` | Implement pushed its work, or Verify runs again. | `verify.md` has one evidence row per criterion. All `PASS` moves on; any `FAIL` follows "Verify FAIL" in `REWORK.md`. |
 | `verify` / `verified` | Every Result is `PASS`, or Verify was skipped as allowed. | The checked state is pushed; then the evidence (or skip reason) is in the pull request, which is marked ready. Final. |
 
