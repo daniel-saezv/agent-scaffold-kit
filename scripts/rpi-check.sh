@@ -35,89 +35,118 @@ fail() {
 }
 
 # ---------------------------------------------------------------------------
+# Awk modules. Each module is a set of functions that read one line at a
+# time, so the same code serves a single-purpose run on one file and the one
+# pass that check_task makes over a whole task folder. Output records are
+# tab-separated, and their first field is a tag that no other module uses.
+# ---------------------------------------------------------------------------
+
+# Shared: strip(line, n) removes a BOM from line 1 and a trailing CR.
+# valid_date(d) is 1 for a real calendar date written YYYY-MM-DD.
+COMMON_FN='
+function strip(s, n) {
+	if (n == 1 && substr(s, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) s = substr(s, 4)
+	sub(/\r$/, "", s)
+	return s
+}
+function valid_date(d,    y, m, dd, len, max) {
+	if (d !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) return 0
+	y = substr(d, 1, 4) + 0; m = substr(d, 6, 2) + 0; dd = substr(d, 9, 2) + 0
+	if (y < 1 || m < 1 || m > 12 || dd < 1) return 0
+	split("31 28 31 30 31 30 31 31 30 31 30 31", len, " ")
+	max = len[m]
+	if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) max = 29
+	return (dd <= max)
+}
+'
+
 # Flat parser.
 # Mode "task": the whole file is a flat map. Mode "skill": the map sits
 # between a leading "---" line and a closing "---" line.
 # Prints "K<TAB>key<TAB>line<TAB>value" per mapping and
-# "E<TAB>line<TAB>rule ID<TAB>message" per syntax error.
-# ---------------------------------------------------------------------------
-FLAT_AWK='
-function out(s) { if (mode == "skill") buf[++nbuf] = s; else print s }
-function err(n, msg, id) { out(sprintf("E\t%d\t%s\t%s", n, (id == "") ? syn : id, msg)) }
-BEGIN {
+# "E<TAB>line<TAB>rule ID<TAB>message" per syntax error. flat_line returns 1
+# when a skill's frontmatter has ended and reading should stop.
+FLAT_FN='
+function flat_init(    i) {
 	syn = "RPI-FLAT-SYNTAX"
 	fm = "RPI-SKILL-FRONTMATTER"
-	bom = sprintf("%c%c%c", 239, 187, 191)
 	ctl = "["
 	for (i = 1; i < 32; i++) ctl = ctl sprintf("%c", i)
 	ctl = ctl sprintf("%c", 127) "]"
 }
-{
-	line = $0
-	if (NR == 1 && substr(line, 1, 3) == bom) line = substr(line, 4)
-	sub(/\r$/, "", line)
+function out(s) { if (mode == "skill") buf[++nbuf] = s; else print s }
+function err(n, msg, id) { out(sprintf("E\t%d\t%s\t%s", n, (id == "") ? syn : id, msg)) }
+function flat_line(line, n,    key, rest, v, c, body, q, val, after) {
+	line = strip(line, n)
 	if (mode == "skill") {
-		if (NR == 1) {
-			if (line != "---") { err(1, "missing frontmatter: first line must be ---", fm); stop = 1; exit }
-			next
+		if (n == 1) {
+			if (line != "---") { err(1, "missing frontmatter: first line must be ---", fm); stop = 1; return 1 }
+			return 0
 		}
-		if (line == "---") { closed = 1; exit }
+		if (line == "---") { closed = 1; return 1 }
 	}
-	if (line ~ ctl) { err(NR, "control character (tab or other) is not allowed"); next }
-	if (line ~ /^[ ]*$/) next
-	if (line ~ /^#/) next
-	if (line ~ /^ /) { err(NR, "indented line: nesting is not supported"); next }
-	if (line == "---" || line == "...") { err(NR, "document markers are not supported"); next }
-	if (line ~ /^-( |$)/) { err(NR, "block lists are not supported"); next }
-	if (line ~ /^\[/) { err(NR, "flow lists are not supported"); next }
-	if (line ~ /^\{/) { err(NR, "inline maps are not supported"); next }
-	if (line ~ /^[&*]/) { err(NR, "anchors and aliases are not supported"); next }
-	if (!match(line, /^[^:]*:/)) { err(NR, "expected key: \"value\""); next }
+	if (line ~ ctl) { err(n, "control character (tab or other) is not allowed"); return 0 }
+	if (line ~ /^[ ]*$/) return 0
+	if (line ~ /^#/) return 0
+	if (line ~ /^ /) { err(n, "indented line: nesting is not supported"); return 0 }
+	if (line == "---" || line == "...") { err(n, "document markers are not supported"); return 0 }
+	if (line ~ /^-( |$)/) { err(n, "block lists are not supported"); return 0 }
+	if (line ~ /^\[/) { err(n, "flow lists are not supported"); return 0 }
+	if (line ~ /^\{/) { err(n, "inline maps are not supported"); return 0 }
+	if (line ~ /^[&*]/) { err(n, "anchors and aliases are not supported"); return 0 }
+	if (!match(line, /^[^:]*:/)) { err(n, "expected key: \"value\""); return 0 }
 	key = substr(line, 1, RLENGTH - 1)
 	rest = substr(line, RLENGTH + 1)
 	if (key !~ /^[a-z][a-z0-9_]*$/) {
-		err(NR, "invalid key \"" key "\" (lowercase letter, then lowercase letters, digits, or underscores)")
-		next
+		err(n, "invalid key \"" key "\" (lowercase letter, then lowercase letters, digits, or underscores)")
+		return 0
 	}
-	if (rest == "") { err(NR, "missing value for \"" key "\" (nested mappings are not supported)"); next }
+	if (rest == "") { err(n, "missing value for \"" key "\" (nested mappings are not supported)"); return 0 }
 	if (substr(rest, 1, 1) != " " || substr(rest, 2, 1) == " ") {
-		err(NR, "expected exactly one space after the colon of \"" key "\"")
-		next
+		err(n, "expected exactly one space after the colon of \"" key "\"")
+		return 0
 	}
 	v = substr(rest, 2)
 	c = substr(v, 1, 1)
 	if (c != "\"") {
-		if (c == "\047") err(NR, "single-quoted value for \"" key "\": use double quotes")
-		else if (c == "&") err(NR, "anchors are not supported")
-		else if (c == "*") err(NR, "aliases are not supported")
-		else if (c == "|" || c == ">") err(NR, "block scalars are not supported")
-		else if (c == "[") err(NR, "flow lists are not supported")
-		else if (c == "{") err(NR, "inline maps are not supported")
-		else err(NR, "value for \"" key "\" must be double-quoted")
-		next
+		if (c == "\047") err(n, "single-quoted value for \"" key "\": use double quotes")
+		else if (c == "&") err(n, "anchors are not supported")
+		else if (c == "*") err(n, "aliases are not supported")
+		else if (c == "|" || c == ">") err(n, "block scalars are not supported")
+		else if (c == "[") err(n, "flow lists are not supported")
+		else if (c == "{") err(n, "inline maps are not supported")
+		else err(n, "value for \"" key "\" must be double-quoted")
+		return 0
 	}
 	body = substr(v, 2)
-	if (index(body, "\\")) { err(NR, "escape sequences are not supported in \"" key "\""); next }
+	if (index(body, "\\")) { err(n, "escape sequences are not supported in \"" key "\""); return 0 }
 	q = index(body, "\"")
-	if (!q) { err(NR, "unclosed double quote in \"" key "\" (multiline values are not supported)"); next }
+	if (!q) { err(n, "unclosed double quote in \"" key "\" (multiline values are not supported)"); return 0 }
 	val = substr(body, 1, q - 1)
 	after = substr(body, q + 1)
-	if (after ~ /^ +#/) { err(NR, "inline comments are not supported"); next }
-	if (after != "") { err(NR, "unexpected content after the closing quote of \"" key "\""); next }
-	if (key in seen) { err(NR, "duplicate key \"" key "\" (first on line " seen[key] ")"); next }
-	seen[key] = NR
-	out(sprintf("K\t%s\t%d\t%s", key, NR, val))
+	if (after ~ /^ +#/) { err(n, "inline comments are not supported"); return 0 }
+	if (after != "") { err(n, "unexpected content after the closing quote of \"" key "\""); return 0 }
+	if (key in seen) { err(n, "duplicate key \"" key "\" (first on line " seen[key] ")"); return 0 }
+	seen[key] = n
+	kv[key] = val
+	out(sprintf("K\t%s\t%d\t%s", key, n, val))
+	return 0
 }
-END {
-	if (mode != "skill") exit
-	if (stop) { print buf[1]; exit }
+function flat_end(nr,    i) {
+	if (mode != "skill") return
+	if (stop) { print buf[1]; return }
 	if (!closed) {
-		if (NR == 0) printf "E\t1\t%s\tmissing frontmatter: file is empty\n", fm
+		if (nr == 0) printf "E\t1\t%s\tmissing frontmatter: file is empty\n", fm
 		else printf "E\t1\t%s\tunclosed frontmatter: no closing ---\n", fm
-		exit
+		return
 	}
 	for (i = 1; i <= nbuf; i++) print buf[i]
 }
+'
+FLAT_AWK=$COMMON_FN$FLAT_FN'
+BEGIN { flat_init() }
+{ if (flat_line($0, NR)) exit }
+END { flat_end(NR) }
 '
 
 parse_flat() {
@@ -137,186 +166,194 @@ EOF
 	return "$re_bad"
 }
 
-valid_date() {
-	awk -v d="$1" 'BEGIN {
-		if (d !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) exit 1
-		y = substr(d, 1, 4) + 0; m = substr(d, 6, 2) + 0; dd = substr(d, 9, 2) + 0
-		if (y < 1 || m < 1 || m > 12 || dd < 1) exit 1
-		split("31 28 31 30 31 30 31 31 30 31 30 31", len, " ")
-		max = len[m]
-		if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) max = 29
-		exit (dd > max)
-	}'
-}
-
 has_frontmatter() {
-	awk 'NR == 1 {
-		line = $0
-		if (substr(line, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) line = substr(line, 4)
-		sub(/\r$/, "", line)
-		found = (line == "---")
-		exit
-	}
+	awk "$COMMON_FN"'NR == 1 { found = (strip($0, 1) == "---"); exit }
 	END { exit !found }' "$1"
 }
 
-# ---------------------------------------------------------------------------
-# Acceptance criteria (plan.md) and the Verify table (verify.md).
-# Prints "E<TAB>path<TAB>line<TAB>rule ID<TAB>message", "N<TAB>count" (defined ACs),
-# and, when a report is given, "P<TAB>1|0" (1 = table valid and all PASS).
-# ---------------------------------------------------------------------------
-AC_AWK='
-function err(f, n, id, msg) { printf "E\t%s\t%d\t%s\t%s\n", f, n, id, msg; vbad = (f == vrel) ? 1 : vbad }
+# Acceptance criteria (plan.md) and the Verify table (verify.md), read in
+# that order. Prints "A<TAB>path<TAB>line<TAB>rule ID<TAB>message",
+# "N<TAB>count" (defined ACs), and, when a report is given, "P<TAB>1|0"
+# (1 = table valid and all PASS).
+AC_FN='
+function ac_err(f, n, id, msg) { printf "A\t%s\t%d\t%s\t%s\n", f, n, id, msg; vbad = (f == vrel) ? 1 : vbad }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-function clean(s) {
-	if (FNR == 1 && substr(s, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) s = substr(s, 4)
-	sub(/\r$/, "", s)
-	return s
-}
-function cells(s,    n) {
+function cells(s,    n, k) {
 	s = trim(s)
 	sub(/^\|/, "", s); sub(/\|$/, "", s)
 	n = split(s, cell, "|")
 	for (k = 1; k <= n; k++) cell[k] = trim(cell[k])
 	return n
 }
-FNR == 1 { fileno++ }
-fileno == 1 {
-	line = clean($0)
-	if (line ~ /^##?[ \t]/) { in_ac = (line ~ /^## Acceptance criteria[ \t]*$/); next }
-	if (!in_ac || line !~ /^- AC-/) next
-	if (line !~ /^- AC-[1-9][0-9]*: [^[:space:]]/) { err(prel, FNR, "RPI-AC-FORMAT", "malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"); next }
-	id = line; sub(/^- /, "", id); sub(/:.*/, "", id)
-	if (id in defined) { err(prel, FNR, "RPI-AC-UNIQUE", "duplicate acceptance criterion " id " (first on line " defined[id] ")"); next }
-	defined[id] = FNR; order[++nac] = id
-	next
-}
-fileno == 2 {
-	line = clean($0)
+function ac_line(line, fnr,    id, rest, n) {
+	if (fnr == 1) acfile++
+	line = strip(line, fnr)
+	if (acfile == 1) {
+		if (line ~ /^##?[ \t]/) { in_ac = (line ~ /^## Acceptance criteria[ \t]*$/); return }
+		if (!in_ac || line !~ /^- AC-/) return
+		if (line !~ /^- AC-[1-9][0-9]*: [^[:space:]]/) { ac_err(prel, fnr, "RPI-AC-FORMAT", "malformed acceptance criterion (expected \"- AC-N: text\" with N a positive integer)"); return }
+		id = line; sub(/^- /, "", id); sub(/:.*/, "", id)
+		if (id in defined) { ac_err(prel, fnr, "RPI-AC-UNIQUE", "duplicate acceptance criterion " id " (first on line " defined[id] ")"); return }
+		defined[id] = fnr; order[++nac] = id
+		return
+	}
+	if (acfile != 2) return
 	if (state == 0) {
 		if (line ~ /^Implemented by:/) {
 			implc++
-			if (implc == 1) implfirst = FNR
-			if (implc > 1) err(vrel, FNR, "RPI-REPORT-IMPLEMENTED-BY", "duplicate \"Implemented by:\" line (first on line " implfirst ")")
+			if (implc == 1) implfirst = fnr
+			if (implc > 1) ac_err(vrel, fnr, "RPI-REPORT-IMPLEMENTED-BY", "duplicate \"Implemented by:\" line (first on line " implfirst ")")
 			rest = line
 			sub(/^Implemented by:[ \t]*/, "", rest)
-			if (trim(rest) == "") err(vrel, FNR, "RPI-REPORT-IMPLEMENTED-BY", "blank \"Implemented by:\" value")
-			next
+			if (trim(rest) == "") ac_err(vrel, fnr, "RPI-REPORT-IMPLEMENTED-BY", "blank \"Implemented by:\" value")
+			return
 		}
 		if (line ~ /^[ \t]*\|/ && cells(line) == 4 && cell[1] == "AC ID" && cell[2] == "Method" && cell[3] == "Evidence" && cell[4] == "Result") {
-			if (implc == 0) err(vrel, FNR, "RPI-REPORT-IMPLEMENTED-BY", "missing \"Implemented by:\" line before the table")
-			state = 1; hline = FNR
+			if (implc == 0) ac_err(vrel, fnr, "RPI-REPORT-IMPLEMENTED-BY", "missing \"Implemented by:\" line before the table")
+			state = 1; hline = fnr
 		}
-		next
+		return
 	}
 	if (state >= 1 && line ~ /^Implemented by:/) {
-		if (implc == 0) err(vrel, FNR, "RPI-REPORT-IMPLEMENTED-BY", "missing \"Implemented by:\" line before the table")
-		else err(vrel, FNR, "RPI-REPORT-IMPLEMENTED-BY", "duplicate \"Implemented by:\" line (first on line " implfirst ")")
-		next
+		if (implc == 0) ac_err(vrel, fnr, "RPI-REPORT-IMPLEMENTED-BY", "missing \"Implemented by:\" line before the table")
+		else ac_err(vrel, fnr, "RPI-REPORT-IMPLEMENTED-BY", "duplicate \"Implemented by:\" line (first on line " implfirst ")")
+		return
 	}
 	if (state == 1) {
-		if (line !~ /^[ \t]*\|[-:| \t]+$/ || line !~ /-/) { err(vrel, FNR, "RPI-REPORT-TABLE", "expected the table separator row after the header"); state = 3; next }
-		state = 2; next
+		if (line !~ /^[ \t]*\|[-:| \t]+$/ || line !~ /-/) { ac_err(vrel, fnr, "RPI-REPORT-TABLE", "expected the table separator row after the header"); state = 3; return }
+		state = 2; return
 	}
 	if (state == 2) {
 		if (line !~ /^[ \t]*\|/) { state = 3 }
 		else {
 			n = cells(line)
-			if (n != 4) { err(vrel, FNR, "RPI-REPORT-ROW", "row must have exactly 4 cells (encode literal pipes as &#124;)"); next }
+			if (n != 4) { ac_err(vrel, fnr, "RPI-REPORT-ROW", "row must have exactly 4 cells (encode literal pipes as &#124;)"); return }
 			id = cell[1]
-			if (id !~ /^AC-[1-9][0-9]*$/) { err(vrel, FNR, "RPI-REPORT-ROW", "invalid AC ID \"" id "\""); next }
-			if (cell[2] == "") err(vrel, FNR, "RPI-REPORT-ROW", "blank Method for " id)
-			if (cell[3] == "") err(vrel, FNR, "RPI-REPORT-ROW", "blank Evidence for " id)
+			if (id !~ /^AC-[1-9][0-9]*$/) { ac_err(vrel, fnr, "RPI-REPORT-ROW", "invalid AC ID \"" id "\""); return }
+			if (cell[2] == "") ac_err(vrel, fnr, "RPI-REPORT-ROW", "blank Method for " id)
+			if (cell[3] == "") ac_err(vrel, fnr, "RPI-REPORT-ROW", "blank Evidence for " id)
 			if (cell[4] == "FAIL") anyfail = 1
-			else if (cell[4] != "PASS") err(vrel, FNR, "RPI-REPORT-ROW", "Result for " id " must be PASS or FAIL, found \"" cell[4] "\"")
-			if (id in row) err(vrel, FNR, "RPI-REPORT-COVERAGE", "duplicate row for " id " (first on line " row[id] ")")
-			else { row[id] = FNR; rows++ }
-			next
+			else if (cell[4] != "PASS") ac_err(vrel, fnr, "RPI-REPORT-ROW", "Result for " id " must be PASS or FAIL, found \"" cell[4] "\"")
+			if (id in row) ac_err(vrel, fnr, "RPI-REPORT-COVERAGE", "duplicate row for " id " (first on line " row[id] ")")
+			else { row[id] = fnr; rows++ }
+			return
 		}
 	}
 	if (state == 3 && line ~ /^Overall verdict:/) verdict = 1
 }
-END {
+function ac_end(    i, id) {
 	printf "N\t%d\n", nac
-	if (!hasverify) exit
+	if (!hasverify) return
 	if (!hline) {
-		if (hasverify && implc == 0) err(vrel, 1, "RPI-REPORT-IMPLEMENTED-BY", "missing \"Implemented by:\" line before the table")
-		err(vrel, 1, "RPI-REPORT-TABLE", "missing table with header | AC ID | Method | Evidence | Result |")
+		if (hasverify && implc == 0) ac_err(vrel, 1, "RPI-REPORT-IMPLEMENTED-BY", "missing \"Implemented by:\" line before the table")
+		ac_err(vrel, 1, "RPI-REPORT-TABLE", "missing table with header | AC ID | Method | Evidence | Result |")
 	}
 	else {
-		if (!verdict) err(vrel, hline, "RPI-REPORT-VERDICT", "missing \"Overall verdict:\" line after the table")
-		for (i = 1; i <= nac; i++) if (!(order[i] in row)) err(vrel, hline, "RPI-REPORT-COVERAGE", "missing row for " order[i])
-		for (id in row) if (!(id in defined)) err(vrel, row[id], "RPI-REPORT-COVERAGE", id " is not defined in the plan")
+		if (!verdict) ac_err(vrel, hline, "RPI-REPORT-VERDICT", "missing \"Overall verdict:\" line after the table")
+		for (i = 1; i <= nac; i++) if (!(order[i] in row)) ac_err(vrel, hline, "RPI-REPORT-COVERAGE", "missing row for " order[i])
+		for (id in row) if (!(id in defined)) ac_err(vrel, row[id], "RPI-REPORT-COVERAGE", id " is not defined in the plan")
 	}
 	printf "P\t%d\n", (hline && !vbad && !anyfail) ? 1 : 0
 }
 '
+AC_AWK=$COMMON_FN$AC_FN'
+{ ac_line($0, FNR) }
+END { ac_end() }
+'
 
-# ---------------------------------------------------------------------------
-# Spike prototype declaration (plan.md). Tolerates optional BOM and CRLF.
-# ---------------------------------------------------------------------------
+# Spike prototype declaration (plan.md): sets spfound.
+SPIKE_FN='
+function sp_line(line, n) {
+	line = strip(line, n)
+	if (line ~ /^Prototype: none$/ || line ~ /^Prototype: disposable - [^[:space:]]/) spfound = 1
+}
+'
+
 has_spike_prototype() {
-	awk '
-	{
-		line = $0
-		if (NR == 1 && substr(line, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) line = substr(line, 4)
-		sub(/\r$/, "", line)
-		if (line ~ /^Prototype: none$/ || line ~ /^Prototype: disposable - [^[:space:]]/) {
-			found = 1
-			exit
-		}
-	}
-	END { exit !found }' "$1"
+	awk "$COMMON_FN$SPIKE_FN"'{ sp_line($0, NR); if (spfound) exit }
+	END { exit !spfound }' "$1"
 }
 
-# ---------------------------------------------------------------------------
-# Epic child tasks (plan.md).
-# Prints "E<TAB>line<TAB>rule ID<TAB>message", "C<TAB>child_id" per valid
-# unique child, and "N<TAB>count". Tolerates optional BOM and CRLF.
-# ---------------------------------------------------------------------------
-CHILD_AWK='
-function err(n, id, msg) { printf "E\t%d\t%s\t%s\n", n, id, msg }
-function clean(s) {
-	if (NR == 1 && substr(s, 1, 3) == sprintf("%c%c%c", 239, 187, 191)) s = substr(s, 4)
-	sub(/\r$/, "", s)
-	return s
-}
-function valid_ymd(d,    y, m, dd, len, max) {
-	if (d !~ /^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$/) return 0
-	y = substr(d, 1, 4) + 0; m = substr(d, 5, 2) + 0; dd = substr(d, 7, 2) + 0
-	if (y < 1 || m < 1 || m > 12 || dd < 1) return 0
-	split("31 28 31 30 31 30 31 31 30 31 30 31", len, " ")
-	max = len[m]
-	if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) max = 29
-	return (dd <= max)
-}
-{
-	line = clean($0)
-	if (line ~ /^##?[ \t]/) { in_ch = (line ~ /^## Child tasks[ \t]*$/); next }
-	if (!in_ch || line !~ /^- Child:/) next
+# Epic child tasks (plan.md) of the epic epic_id.
+# Prints "G<TAB>line<TAB>rule ID<TAB>message", "C<TAB>child_id" per valid
+# unique child, and "H<TAB>count".
+CHILD_FN='
+function ch_err(n, id, msg) { printf "G\t%d\t%s\t%s\n", n, id, msg }
+function ch_line(line, n,    cid, d) {
+	line = strip(line, n)
+	if (line ~ /^##?[ \t]/) { in_ch = (line ~ /^## Child tasks[ \t]*$/); return }
+	if (!in_ch || line !~ /^- Child:/) return
 	if (line !~ /^- Child: [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9]+(-[a-z0-9]+)*: [^[:space:]]/) {
-		err(NR, "RPI-EPIC-CHILD-FORMAT", "malformed child entry (expected \"- Child: <YYYYMMDD-slug>: <summary>\")")
-		next
+		ch_err(n, "RPI-EPIC-CHILD-FORMAT", "malformed child entry (expected \"- Child: <YYYYMMDD-slug>: <summary>\")")
+		return
 	}
 	cid = line; sub(/^- Child: /, "", cid); sub(/:.*/, "", cid)
-	if (!valid_ymd(substr(cid, 1, 8))) {
-		err(NR, "RPI-EPIC-CHILD-FORMAT", "invalid calendar date in child task ID \"" cid "\"")
-		next
+	d = substr(cid, 1, 8)
+	if (!valid_date(substr(d, 1, 4) "-" substr(d, 5, 2) "-" substr(d, 7, 2))) {
+		ch_err(n, "RPI-EPIC-CHILD-FORMAT", "invalid calendar date in child task ID \"" cid "\"")
+		return
 	}
 	if (cid == epic_id) {
-		err(NR, "RPI-EPIC-CHILD-UNIQUE", "child task \"" cid "\" must not reference the epic itself")
-		next
+		ch_err(n, "RPI-EPIC-CHILD-UNIQUE", "child task \"" cid "\" must not reference the epic itself")
+		return
 	}
-	if (cid in seen) {
-		err(NR, "RPI-EPIC-CHILD-UNIQUE", "duplicate child task \"" cid "\" (first on line " seen[cid] ")")
-		next
+	if (cid in chseen) {
+		ch_err(n, "RPI-EPIC-CHILD-UNIQUE", "duplicate child task \"" cid "\" (first on line " chseen[cid] ")")
+		return
 	}
-	seen[cid] = NR
+	chseen[cid] = n
 	nch++
 	printf "C\t%s\n", cid
 }
+'
+CHILD_AWK=$COMMON_FN$CHILD_FN'
+{ ch_line($0, NR) }
+END { printf "H\t%d\n", nch + 0 }
+'
+
+# One pass over a task folder. Operands: task.yaml (if readable) first, then
+# the folder's readable *.md files in glob order. Prints the flat parser's
+# records for task.yaml; the "A", "N" and "P" records for plan.md and
+# verify.md when acfast is 1; the "G", "C" and "H" records for plan.md; then
+# "M<TAB>x<bits>", one frontmatter bit per *.md operand, and
+# "V<TAB>name<TAB>updated<TAB>approved_at<TAB>approved_by<TAB>research line<TAB>prototype"
+# with 1 for valid or present. RPI_TASK_NAME holds the folder name.
+TASK_AWK=$COMMON_FN$FLAT_FN$AC_FN$SPIKE_FN$CHILD_FN'
+BEGIN {
+	flat_init()
+	for (i = 1; i < ARGC; i++) {
+		b = ARGV[i]
+		sub(/.*\//, "", b)
+		if (b == "task.yaml") role[ARGV[i]] = "t"
+		else {
+			role[ARGV[i]] = (b == "plan.md") ? "p" : (b == "verify.md") ? "v" : "m"
+			ord[ARGV[i]] = ++nmd
+		}
+	}
+}
+{
+	r = role[FILENAME]
+	if (r == "t") { flat_line($0, FNR); next }
+	if (FNR == 1 && strip($0, 1) == "---") hasfm[ord[FILENAME]] = 1
+	if (r == "p") {
+		if ($0 ~ /^Research: skipped - [^[:space:]]/) rline = 1
+		sp_line($0, FNR)
+		epic_id = kv["id"]
+		ch_line($0, FNR)
+	}
+	if (acfast && (r == "p" || r == "v")) ac_line($0, FNR)
+}
 END {
-	printf "N\t%d\n", nch + 0
+	if (acfast) ac_end()
+	printf "H\t%d\n", nch + 0
+	bits = "x"
+	for (i = 1; i <= nmd; i++) bits = bits ((i in hasfm) ? 1 : 0)
+	printf "M\t%s\n", bits
+	name = ENVIRON["RPI_TASK_NAME"]
+	nameok = name ~ /^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9]+(-[a-z0-9]+)*$/ &&
+		valid_date(substr(name, 1, 4) "-" substr(name, 5, 2) "-" substr(name, 7, 2))
+	approver = kv["approved_by"] ~ /^[A-Za-z0-9][A-Za-z0-9._-]* \([^()]*[^() ][^()]*\)$/
+	printf "V\t%d\t%d\t%d\t%d\t%d\t%d\n", nameok, valid_date(kv["updated"]), valid_date(kv["approved_at"]), approver, rline, spfound
 }
 '
 
@@ -454,13 +491,14 @@ EOF
 	return "$lt_bad"
 }
 
+# phase_index PHASE: sets pi to 0-3, or -1 for an unknown phase.
 phase_index() {
 	case "$1" in
-		research) echo 0 ;;
-		plan) echo 1 ;;
-		implement) echo 2 ;;
-		verify) echo 3 ;;
-		*) echo -1 ;;
+		research) pi=0 ;;
+		plan) pi=1 ;;
+		implement) pi=2 ;;
+		verify) pi=3 ;;
+		*) pi=-1 ;;
 	esac
 }
 
@@ -486,16 +524,60 @@ check_template() {
 	[ "$t_schema" = "2" ] || fail RPI-TASK-SCHEMA "$ct_rel/task.yaml: unsupported schema \"$t_schema\" (expected \"2\")"
 }
 
+# readable FILE: true for a regular file that can be read.
+readable() {
+	[ -f "$1" ] && [ -r "$1" ]
+}
+
 check_task() {
 	ck_dir=$1
 	ck_name=${ck_dir##*/}
 	ck_rel=docs/tasks/$ck_name
 	ck_yaml=$ck_rel/task.yaml
 
-	check_md_frontmatter "$ck_dir" "$ck_rel"
+	# One awk pass reads every readable file of the folder. A file that
+	# cannot be read goes to its single-purpose helper at its own step, so
+	# any error the helper prints appears where it always did.
+	ck_hasv=0
+	[ ! -f "$ck_dir/verify.md" ] || [ ! -f "$ck_dir/plan.md" ] || ck_hasv=1
+	ck_acfast=0
+	if readable "$ck_dir/plan.md" && { [ "$ck_hasv" -eq 0 ] || [ -r "$ck_dir/verify.md" ]; }; then
+		ck_acfast=1
+	fi
+	set --
+	if readable "$ck_dir/task.yaml"; then
+		set -- "$ck_dir/task.yaml"
+	fi
+	for ck_f in "$ck_dir"/*.md; do
+		if readable "$ck_f"; then
+			set -- "$@" "$ck_f"
+		fi
+	done
+	ck_all=$(RPI_TASK_NAME=$ck_name awk -v mode=task -v prel="$ck_rel/plan.md" -v hasverify="$ck_hasv" \
+		-v vrel="$ck_rel/verify.md" -v acfast="$ck_acfast" "$TASK_AWK" "$@" < /dev/null)
+	ck_bits="" ck_name_ok=0 ck_upd_ok=0 ck_appr_at_ok=0 ck_appr_ok=0 ck_rline=0 ck_proto=0
+	while IFS="$TAB" read -r ck_tag ck_a ck_b ck_c ck_d ck_e ck_g; do
+		case "$ck_tag" in
+			M) ck_bits=${ck_a#x} ;;
+			V) ck_name_ok=$ck_a ck_upd_ok=$ck_b ck_appr_at_ok=$ck_c ck_appr_ok=$ck_d ck_rline=$ck_e ck_proto=$ck_g ;;
+		esac
+	done <<EOF
+$ck_all
+EOF
 
-	if ! printf '%s\n' "$ck_name" | grep -Eq '^[0-9]{8}-[a-z0-9]+(-[a-z0-9]+)*$' ||
-		! valid_date "$(printf '%s\n' "$ck_name" | sed 's/^\(....\)\(..\)\(..\)-.*/\1-\2-\3/')"; then
+	for ck_f in "$ck_dir"/*.md; do
+		[ -f "$ck_f" ] || continue
+		if [ -r "$ck_f" ]; then
+			ck_bit=${ck_bits%"${ck_bits#?}"}
+			ck_bits=${ck_bits#?}
+			[ "$ck_bit" = 1 ] || continue
+		else
+			has_frontmatter "$ck_f" || continue
+		fi
+		fail RPI-MD-FRONTMATTER "$ck_rel/${ck_f##*/}: task Markdown must not have frontmatter (state lives in task.yaml)"
+	done
+
+	if [ "$ck_name_ok" -ne 1 ]; then
 		fail RPI-TASK-FOLDER-NAME "$ck_rel: task folder must be named YYYYMMDD-slug with a valid date and a lowercase hyphenated slug"
 	fi
 
@@ -503,7 +585,11 @@ check_task() {
 		fail RPI-TASK-STATE-FILE "$ck_rel: missing task.yaml"
 		return 0
 	fi
-	ck_out=$(parse_flat "$ck_dir/task.yaml" task)
+	if [ -r "$ck_dir/task.yaml" ]; then
+		ck_out=$ck_all
+	else
+		ck_out=$(parse_flat "$ck_dir/task.yaml" task)
+	fi
 	report_errors "$ck_out" "$ck_yaml" || return 0
 	load_task_keys "$ck_out" "$ck_yaml" || return 0
 
@@ -532,7 +618,8 @@ check_task() {
 		draft|approved|verified) ;;
 		*) fail RPI-LIFECYCLE "$ck_yaml: invalid status \"$t_status\" (expected draft, approved, or verified)"; ck_pair_ok=0 ;;
 	esac
-	ck_cur=$(phase_index "$t_phase")
+	phase_index "$t_phase"
+	ck_cur=$pi
 	if [ "$ck_cur" -lt 0 ]; then
 		fail RPI-LIFECYCLE "$ck_yaml: invalid phase \"$t_phase\" (expected research, plan, implement, or verify)"
 		ck_pair_ok=0
@@ -544,8 +631,8 @@ check_task() {
 		esac
 	fi
 
-	valid_date "$t_updated" || fail RPI-DATES "$ck_yaml: updated \"$t_updated\" is not a valid YYYY-MM-DD date"
-	if [ -n "$t_approved_at" ] && ! valid_date "$t_approved_at"; then
+	[ "$ck_upd_ok" -eq 1 ] || fail RPI-DATES "$ck_yaml: updated \"$t_updated\" is not a valid YYYY-MM-DD date"
+	if [ -n "$t_approved_at" ] && [ "$ck_appr_at_ok" -ne 1 ]; then
 		fail RPI-DATES "$ck_yaml: approved_at \"$t_approved_at\" is not a valid YYYY-MM-DD date"
 	fi
 
@@ -562,8 +649,7 @@ check_task() {
 			;;
 	esac
 
-	if [ -n "$t_approved_by" ] &&
-		! printf '%s\n' "$t_approved_by" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]* \([^()]*[^() ][^()]*\)$'; then
+	if [ -n "$t_approved_by" ] && [ "$ck_appr_ok" -ne 1 ]; then
 		fail RPI-APPROVER-FORMAT "$ck_yaml: approved_by \"$t_approved_by\" must be \"<user> (<where approved>)\", where <user> is the approver's code-host handle, e.g. \"jane.doe_2 (chat)\""
 	fi
 
@@ -593,7 +679,8 @@ check_task() {
 	# Phase attribution: required for finished phases, blank for later or skipped ones.
 	if [ "$ck_cur" -ge 0 ]; then
 		for ck_p in research plan implement verify; do
-			ck_i=$(phase_index "$ck_p")
+			phase_index "$ck_p"
+			ck_i=$pi
 			eval "ck_tool=\$t_${ck_p}_tool; ck_model=\$t_${ck_p}_model"
 			ck_skip=0
 			{ [ "$ck_p" = research ] && [ "$ck_rskip" -eq 1 ]; } && ck_skip=1
@@ -620,8 +707,11 @@ check_task() {
 	if [ "$ck_cur" -ge 2 ] && [ ! -f "$ck_dir/log.md" ]; then
 		fail RPI-DOC-LOG "$ck_rel: missing log.md (required from the implement phase on)"
 	fi
-	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ] && ! grep -Eq '^Research: skipped - [^[:space:]]' "$ck_dir/plan.md"; then
-		fail RPI-SKIP-RESEARCH-LINE "$ck_rel/plan.md: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
+	if [ "$ck_rskip" -eq 1 ] && [ -f "$ck_dir/plan.md" ]; then
+		if [ ! -r "$ck_dir/plan.md" ] && grep -Eq '^Research: skipped - [^[:space:]]' "$ck_dir/plan.md"; then
+			ck_rline=1
+		fi
+		[ "$ck_rline" -eq 1 ] || fail RPI-SKIP-RESEARCH-LINE "$ck_rel/plan.md: research is skipped, so the plan needs a line \"Research: skipped - <reason>\""
 	fi
 
 	ck_report=""
@@ -640,13 +730,15 @@ check_task() {
 	ck_acs=0
 	ck_pass=0
 	if [ -f "$ck_dir/plan.md" ]; then
-		ck_hasv=0
-		[ -z "$ck_report" ] || ck_hasv=1
-		ck_res=$(awk -v prel="$ck_rel/plan.md" -v hasverify="$ck_hasv" -v vrel="$ck_rel/verify.md" \
-			"$AC_AWK" "$ck_dir/plan.md" ${ck_report:+"$ck_report"})
+		if [ "$ck_acfast" -eq 1 ]; then
+			ck_res=$ck_all
+		else
+			ck_res=$(awk -v prel="$ck_rel/plan.md" -v hasverify="$ck_hasv" -v vrel="$ck_rel/verify.md" \
+				"$AC_AWK" "$ck_dir/plan.md" ${ck_report:+"$ck_report"})
+		fi
 		while IFS="$TAB" read -r ck_tag ck_a ck_b ck_c ck_d; do
 			case "$ck_tag" in
-				E) fail "$ck_c" "$ck_a:$ck_b: $ck_d" ;;
+				A) fail "$ck_c" "$ck_a:$ck_b: $ck_d" ;;
 				N) ck_acs=$ck_a ;;
 				P) ck_pass=$ck_a ;;
 			esac
@@ -667,8 +759,11 @@ EOF
 		if [ "$t_phase" = "verify" ] && [ ! -f "$ck_dir/report.md" ]; then
 			fail RPI-SPIKE-REPORT "$ck_rel: missing report.md (required in the verify phase for type \"spike\")"
 		fi
-		if [ -f "$ck_dir/plan.md" ] && ! has_spike_prototype "$ck_dir/plan.md"; then
-			fail RPI-SPIKE-PROTOTYPE "$ck_rel/plan.md: spike plan needs a line \"Prototype: none\" or \"Prototype: disposable - <disposition>\""
+		if [ -f "$ck_dir/plan.md" ]; then
+			if [ ! -r "$ck_dir/plan.md" ] && has_spike_prototype "$ck_dir/plan.md"; then
+				ck_proto=1
+			fi
+			[ "$ck_proto" -eq 1 ] || fail RPI-SPIKE-PROTOTYPE "$ck_rel/plan.md: spike plan needs a line \"Prototype: none\" or \"Prototype: disposable - <disposition>\""
 		fi
 	fi
 
@@ -676,13 +771,17 @@ EOF
 	if [ "$t_type" = "epic" ] && [ -f "$ck_dir/plan.md" ]; then
 		ck_ch_count=0
 		ck_ch_ids=""
-		ck_ch_res=$(awk -v epic_id="$t_id" "$CHILD_AWK" "$ck_dir/plan.md")
+		if [ -r "$ck_dir/plan.md" ]; then
+			ck_ch_res=$ck_all
+		else
+			ck_ch_res=$(awk -v epic_id="$t_id" "$CHILD_AWK" "$ck_dir/plan.md")
+		fi
 		while IFS="$TAB" read -r ck_tag ck_a ck_b ck_c; do
 			case "$ck_tag" in
-				E) fail "$ck_b" "$ck_rel/plan.md:$ck_a: $ck_c" ;;
+				G) fail "$ck_b" "$ck_rel/plan.md:$ck_a: $ck_c" ;;
 				C) ck_ch_ids=${ck_ch_ids:+$ck_ch_ids
 }$ck_a ;;
-				N) ck_ch_count=$ck_a ;;
+				H) ck_ch_count=$ck_a ;;
 			esac
 		done <<EOF
 $ck_ch_res

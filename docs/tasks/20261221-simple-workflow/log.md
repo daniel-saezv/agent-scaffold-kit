@@ -203,3 +203,22 @@
   - `docs/DEVELOPMENT.md`: takes the maintainer line budgets (`WORKFLOW.md` is 87 lines, the skills 35-58).
 - Deviations: in `docs/DEVELOPMENT.md` (a planned file) the sentence that kept "routine state syntax" in `WORKFLOW.md` now says file formats live in `CHECKER.md`, because WI-4 moved them there.
 - Checks: `grep -ciE 'YYYYMMDD|schema|framework-owned|adoption'` is 0 for the seed README. `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` exit 0.
+
+### 2026-12-21: WI-8 faster checker (AC-2, AC-3, AC-4)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions:
+  - `scripts/rpi-check.sh`: the flat parser, the acceptance-criteria and report reader, the spike prototype test and the epic child reader are now awk functions. Each is shared by its single-purpose program and by one new program, `TASK_AWK`. `check_task` runs `TASK_AWK` once per task folder over `task.yaml` and the folder's `*.md` files. That one pass also checks the folder name, the dates, `approved_by`, the frontmatter of each Markdown file and the `Research: skipped` line. Before, these took about 12 `awk`, `grep` and `sed` starts per folder. `phase_index` sets a variable instead of running in a subshell.
+  - A file the shell cannot read is left out of the pass and goes to its single-purpose helper at its own step, so the helper's error appears where it always did.
+  - Diagnostics, their order and the exit codes are unchanged. Rule IDs are not written in comments. The file grows from 29358 to 32773 bytes.
+  - `docs/tasks/20261221-simple-workflow/equivalence.sh` (new): runs `origin/main`'s checker and the working-tree checker under `sh` and `dash` on three inputs and compares exit code, stdout and stderr. The inputs are the repository, the 127-folder copy from `perf.sh`, and that copy with five injected defects (a bad flat-syntax line, an unknown key, an invalid phase/status pair, a `verify.md` outside Verify, a report missing an AC row). `SHELLS` changes the shell list.
+- Deviations: none in the planned files.
+  - Found difference, outside the plan's inputs: when a task file cannot be read, both versions exit 2. gawk's own fatal message then names a program line (`awk: cmd. line:N: fatal: cannot open file ...`), and that number differs because the program text changed. With mawk (this container's default) and busybox awk the output is byte-identical in the same cases. The checker's own diagnostics are identical with all three.
+- Checks:
+  - `sh docs/tasks/20261221-simple-workflow/equivalence.sh`: 6 of 6 comparisons identical (repository and copy exit 0; defects exit 1 with 12 stderr lines). The same holds with `SHELLS=bash` (3 of 3), and with `awk` resolved to gawk and to busybox awk.
+  - `sh scripts/test-rpi-check.sh`: 242 cases under `sh` and `dash`, 48 rules, 18 hook runs. It also passes with `awk` resolved to gawk and to busybox awk.
+  - As user `nobody`, with mawk and busybox awk, comparing `origin/main` and the new checker on the `5ecb6a2` export with one file made unreadable (`plan.md`, `verify.md`, `task.yaml`, `research.md`, `log.md`, an extra `.md`, and a spike/epic `plan.md`) gives identical exit code, stdout and stderr in every case.
+  - The `RPI-` ID set in `scripts/rpi-check.sh` equals `origin/main`'s (48 IDs). The AC-2 file diff is empty.
+  - `perf.sh` (preliminary; WI-9 repeats it): `origin/main` median 2426 ms, execve 1521 on the copy and 322 on the repository; task branch median 412 ms, execve 136 and 36.
+  - `sh scripts/check.sh`, `sh scripts/test-install.sh` (72) and `sh scripts/test-upgrade.sh` (32) exit 0.
