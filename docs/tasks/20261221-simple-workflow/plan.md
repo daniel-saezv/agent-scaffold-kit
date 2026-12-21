@@ -2,7 +2,7 @@
 
 ## Goal
 
-Rewrite the framework text so that the routine read of each phase is at most half its 0.4.4 size, without losing any rule. Rare-case rules move to files that are read only when their trigger happens. Text the checker already enforces stays in `CHECKER.md`. "What must be true" is separated from "who drives". A kit test keeps the sizes from growing back. Released as 0.5.0.
+Make the framework lighter to read without losing any rule. Rare-case rules move to files that are read only when their trigger happens. Text the checker already enforces stays in `CHECKER.md`. "What must be true" is separated from "who drives". The size of each phase's read is measured before and after. Released as 0.5.0.
 
 Decisions, taken from the human's answer "go with your recommendations" to the open questions in `research.md`:
 
@@ -16,7 +16,7 @@ Decisions, taken from the human's answer "go with your recommendations" to the o
   - `.agents/rpi/REWORK.md`: going back, scope changes, amendments, the defect loop;
   - `.agents/rpi/PROFILES.md`: `trivial`, `spike` and `epic` tasks;
   - `.agents/rpi/SETUP.md`: adoption task, hooks, framework ownership, upgrade, seeds, marked blocks.
-- **Size target and enforcement.** Each routine read set is at most 50% of its 0.4.4 bytes. The total of all framework instruction text does not grow. No line in the routine and reference files is longer than 400 characters. The new kit-only test `scripts/test-read-budget.sh` enforces all three, run from `scripts/check.sh`. It replaces the unenforced line budgets.
+- **Size.** There is no numeric target, and no test or rule enforces size. The aim is simply a lighter framework: each routine read set ends up smaller than in 0.4.4, and the total framework text does not grow. Before and after are measured with `measure-reads.sh` and logged. This follows the human's round-2 instruction (see `log.md`). The existing maintainer line budgets stay guidance only; they move from `WORKFLOW.md` to `docs/DEVELOPMENT.md`.
 - **Who drives.** One `## Who drives` section in `WORKFLOW.md` describes today's controlled mode only: who starts each phase, who grants approval, how Verify is started, and every point where work stops for a person. The autonomous driver is left to #47.
 - **History.** The finished `20261220-checker-context-budget` task was not explicitly referenced, so its Markdown is not read. The rule inventory (WI-1) is the guard against the safeguard loss that commit f070db2 repaired.
 - **Release.** 0.5.0.
@@ -52,7 +52,7 @@ This table says where each group of 0.4.4 text goes. WI-1 refines it to one row 
 | §2 Starting a new task and IDs | `WORKFLOW.md` `## Starting a task` |
 | §3 flat-subset syntax and schema `"2"` key list | `CHECKER.md`, as notes under `RPI-FLAT-SYNTAX` and `RPI-TASK-SCHEMA` |
 | §3 plan-review pair | `CHECKER.md` (already there) and `rpi-plan/SKILL.md` (optional review step) |
-| §3 maintainer line budgets | Replaced by `scripts/test-read-budget.sh`, documented in `docs/DEVELOPMENT.md` |
+| §3 maintainer line budgets | `docs/DEVELOPMENT.md`, unchanged and still guidance only |
 | §3 "read CHECKER.md only when…" | `WORKFLOW.md` `## When something else happens` |
 | §4 lifecycle table | `WORKFLOW.md` `## Lifecycle`, with entry and exit conditions, and `## Who drives` for who acts |
 | §4 verified is final; merge-strategy neutral; commit hashes informative; no Markdown from verified tasks | `WORKFLOW.md` `## Always` |
@@ -90,7 +90,7 @@ This table says where each group of 0.4.4 text goes. WI-1 refines it to one row 
    - Each states the stop points by referring to `## Who drives` in `WORKFLOW.md`.
    - Move the flat-subset syntax and schema key list into `CHECKER.md` as notes (bullets without an ID). `RPI-FLAT-SYNTAX` then refers to them instead of to `WORKFLOW.md`. No rule ID is added, removed or renamed.
    - Add the three new files to `.agents/rpi/export-paths.txt`.
-   - Files: `.agents/rpi/REWORK.md`, `.agents/rpi/PROFILES.md`, `.agents/rpi/SETUP.md`, `.agents/rpi/CHECKER.md`, `.agents/rpi/export-paths.txt`. **AC-1, AC-2, AC-6, AC-8.**
+   - Files: `.agents/rpi/REWORK.md`, `.agents/rpi/PROFILES.md`, `.agents/rpi/SETUP.md`, `.agents/rpi/CHECKER.md`, `.agents/rpi/export-paths.txt`. **AC-1, AC-2, AC-5, AC-7.**
 3. **Short `WORKFLOW.md`.** Rewrite it with these sections, in this order:
    1. `## Phases`.
    2. `## Always`: the routine invariants, each a short numbered item.
@@ -100,33 +100,30 @@ This table says where each group of 0.4.4 text goes. WI-1 refines it to one row 
    6. `## When something else happens`: a trigger → file table naming `REWORK.md`, `PROFILES.md`, `SETUP.md` and `CHECKER.md`.
    7. `## Closeout`.
    
-   Files: `.agents/rpi/WORKFLOW.md`. **AC-1, AC-3, AC-5, AC-6.**
+   Files: `.agents/rpi/WORKFLOW.md`. **AC-1, AC-3, AC-4, AC-5, AC-6.**
 4. **Short phase skills.** Rewrite the four skills.
    - Each skill has the frontmatter, `## Entry` (conditions that must hold), `## Steps`, and `## Exit` (conditions that must hold, and the outputs).
    - Each skill refers to `WORKFLOW.md` sections by their new titles.
    - No skill restates the sync handling, the adoption exception, or rare-case procedures. A skill points to the trigger table instead.
    - No skill names who acts.
-   - Files: the four `.agents/skills/rpi-*/SKILL.md`. **AC-1, AC-3, AC-6, AC-7.**
+   - Files: the four `.agents/skills/rpi-*/SKILL.md`. **AC-1, AC-3, AC-5, AC-6.**
 5. **Templates, seed and docs.**
    - `docs/tasks/_template/task.yaml`: the comment points to `CHECKER.md` for the format.
    - `docs/tasks/_template/plan.md`: the three profile comments become one pointer to `PROFILES.md`.
    - `.agents/rpi/seeds/AGENTS.md`: points to `SETUP.md` for the adoption exception.
    - `README.md`: the documentation list names the workflow entry point and the three references.
    - `docs/INSTALL.md`: "What gets installed" lists the three references.
-   - `docs/DEVELOPMENT.md`: describes the read budgets and `scripts/test-read-budget.sh`, in place of the line budgets.
-   - Files: `docs/tasks/_template/task.yaml`, `docs/tasks/_template/plan.md`, `.agents/rpi/seeds/AGENTS.md`, `README.md`, `docs/INSTALL.md`, `docs/DEVELOPMENT.md`. **AC-9.**
-6. **Read-budget test and inventory confirmation.**
-   - Add kit-only `scripts/test-read-budget.sh`, which is not exported. It is POSIX sh and takes an optional repository root.
-   - It prints the lines, words, bytes and ~tokens of each read set: the four routine sets defined as in `measure-reads.sh`, each conditional reference, and the total.
-   - It fails, naming the set or file, when a budget in AC-3 is exceeded or a checked line is longer than 400 characters.
-   - It includes its own failing cases, run on a temporary copy: an inflated routine file, and a long line.
-   - Run it from `scripts/check.sh` under `sh` and `dash`.
+   - `docs/DEVELOPMENT.md`: takes the maintainer line budgets moved out of `WORKFLOW.md`, unchanged and still guidance only.
+   - Files: `docs/tasks/_template/task.yaml`, `docs/tasks/_template/plan.md`, `.agents/rpi/seeds/AGENTS.md`, `README.md`, `docs/INSTALL.md`, `docs/DEVELOPMENT.md`. **AC-1, AC-8.**
+6. **Measurement and inventory confirmation.**
+   - Extend the task-local `measure-reads.sh` so it also reports each new reference (`REWORK.md`, `PROFILES.md`, `SETUP.md`) as a conditional read when present. Add an "All framework text" line: `AGENTS.md`, `WORKFLOW.md`, the four skills, `CHECKER.md`, the five `_template` files, and whichever of the three references exist. The routine read sets stay as defined, so before and after compare like for like.
+   - The script only reports; it fails nothing, and nothing runs it automatically.
    - Fill the inventory's confirmation column.
-   - Log the before table (`measure-reads.sh` on `origin/main`) and the after table (`scripts/test-read-budget.sh`) in `log.md`.
-   - Files: `scripts/test-read-budget.sh`, `scripts/check.sh`, `docs/tasks/20261221-simple-workflow/inventory.md`, `docs/tasks/20261221-simple-workflow/log.md`. **AC-1, AC-3, AC-4, AC-11.**
-7. **Release 0.5.0.** Set `0.5.0` in `.agents/rpi/VERSION`, the `Pinned version:` line of `skills/install-rpi-kit/SKILL.md`, and the three version mentions in `README.md`. Files: `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md`, `README.md`. **AC-10.**
+   - Log a before/after table in `log.md`: before is the script run on an export of `origin/main`, after is the script run on the task branch.
+   - Files: `docs/tasks/20261221-simple-workflow/measure-reads.sh`, `docs/tasks/20261221-simple-workflow/inventory.md`, `docs/tasks/20261221-simple-workflow/log.md`. **AC-1, AC-3, AC-10.**
+7. **Release 0.5.0.** Set `0.5.0` in `.agents/rpi/VERSION`, the `Pinned version:` line of `skills/install-rpi-kit/SKILL.md`, and the three version mentions in `README.md`. Files: `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md`, `README.md`. **AC-9.**
 
-AC-12 (all checks pass) applies to the result of every work item.
+AC-11 (all checks pass) applies to the result of every work item.
 
 ## Acceptance criteria
 
@@ -138,18 +135,14 @@ AC-12 (all checks pass) applies to the result of every work item.
 - AC-2: The checker is unchanged.
   - `git diff origin/main -- scripts/rpi-check.sh scripts/test-rpi-check.sh .agents/rpi/task-schemas.txt docs/tasks/_template/research.md docs/tasks/_template/log.md docs/tasks/_template/verify.md` is empty.
   - The set of rule IDs that start a bullet in `.agents/rpi/CHECKER.md` equals that set on `origin/main`.
-- AC-3: `sh scripts/test-read-budget.sh` and `dash scripts/test-read-budget.sh` exit 0 on the task branch and check:
-  - routine read sets at most Research 9780, Plan 12506, Implement 11526 and Verify 12058 bytes (50% of 0.4.4);
-  - the total of `AGENTS.md`, `WORKFLOW.md`, the four skills, `REWORK.md`, `PROFILES.md`, `SETUP.md`, `CHECKER.md` and the five `_template` files at most 57147 bytes;
-  - no line over 400 characters in `WORKFLOW.md`, the four skills, `REWORK.md`, `PROFILES.md` and `SETUP.md`.
-- AC-4: The guard works and runs on every check.
-  - `scripts/test-read-budget.sh` exits non-zero and names the offending set or file when run against a copy of the task branch where a routine file is inflated past its budget, and when a line of 401 characters is added.
-  - `scripts/check.sh` runs it under both `sh` and `dash`.
-- AC-5: `.agents/rpi/WORKFLOW.md` has exactly these `##` sections in order: `Phases`, `Always`, `Lifecycle`, `Who drives`, `Starting a task`, `When something else happens`, `Closeout`.
+- AC-3: The framework is lighter.
+  - On the task branch, `sh docs/tasks/20261221-simple-workflow/measure-reads.sh` reports fewer bytes than the same script on an export of `origin/main` for each of the Research, Plan, Implement and Verify routine read sets.
+  - Its "All framework text" line is no larger than on `origin/main`.
+- AC-4: `.agents/rpi/WORKFLOW.md` has exactly these `##` sections in order: `Phases`, `Always`, `Lifecycle`, `Who drives`, `Starting a task`, `When something else happens`, `Closeout`.
   - The `Lifecycle` table has one row for each of the five valid `phase` / `status` pairs, with entry and exit conditions.
   - The trigger table names `REWORK.md`, `PROFILES.md`, `SETUP.md` and `CHECKER.md`, each with its trigger.
   - `git diff origin/main -- scripts/install.sh scripts/upgrade.sh` is empty, so the read-first sentence still names `WORKFLOW.md`.
-- AC-6: Who acts is stated only in `## Who drives`.
+- AC-5: Who acts is stated only in `## Who drives`.
   - `grep -ciE 'human|subagent|sub-agent'` returns 0 for each of the four `.agents/skills/rpi-*/SKILL.md`, `.agents/rpi/REWORK.md` and `.agents/rpi/PROFILES.md`.
   - `## Who drives` in `WORKFLOW.md` states:
     - who starts each phase;
@@ -157,31 +150,32 @@ AC-12 (all checks pass) applies to the result of every work item.
     - how Verify starts: in a fresh subagent context, or by a person in a new session using an exact prompt given there;
     - non-interactive mode;
     - each stop point: after Research, after the plan is published, Verify blocked, repair cap reached, plan change needed, a request during Implement that changes or may change the plan, and push or pull request failure.
-- AC-7: Each `.agents/skills/rpi-*/SKILL.md` has the `## Entry`, `## Steps` and `## Exit` headings.
+- AC-6: Each `.agents/skills/rpi-*/SKILL.md` has the `## Entry`, `## Steps` and `## Exit` headings.
   - Every quoted section citation (`"<title>" section`) in the skills and the new references names an existing heading of the cited file.
   - `grep -c 'BASE_SYNC='` returns 0 for each skill; the sync handling is stated once in `WORKFLOW.md`.
   - `grep -ci 'adoption'` returns 0 for each skill.
-- AC-8: The new references ship with the kit.
+- AC-7: The new references ship with the kit.
   - `.agents/rpi/export-paths.txt` lists `.agents/rpi/REWORK.md`, `.agents/rpi/PROFILES.md` and `.agents/rpi/SETUP.md`.
   - `sh scripts/install.sh --yes <empty temp dir>` installs all three.
   - `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` exit 0.
-- AC-9: The pointers and docs are updated.
+- AC-8: The pointers and docs are updated.
   - `docs/tasks/_template/task.yaml` points to `CHECKER.md` for the format.
   - `docs/tasks/_template/plan.md` points to `PROFILES.md` for profile lines.
   - `.agents/rpi/seeds/AGENTS.md` points to `SETUP.md` for the adoption exception.
   - The `README.md` documentation list and the `docs/INSTALL.md` "What gets installed" list name the three references.
-  - `docs/DEVELOPMENT.md` describes `scripts/test-read-budget.sh` and no longer states the 160-line and 80-line budgets.
-- AC-10: `0.5.0` is in `.agents/rpi/VERSION`, in `Pinned version:` in `skills/install-rpi-kit/SKILL.md`, and in all three version mentions in `README.md`. `sh scripts/release-check.sh validate` exits 0.
-- AC-11: `docs/tasks/20261221-simple-workflow/log.md` has a before/after table of bytes and ~tokens for the Research, Plan, Implement and Verify routine reads, and for each conditional reference.
-  - The before figures equal the output of `sh docs/tasks/20261221-simple-workflow/measure-reads.sh` on an export of `origin/main`.
-  - The after figures equal the output of `sh scripts/test-read-budget.sh` on the verified revision.
-- AC-12: `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` all exit 0.
+  - `docs/DEVELOPMENT.md` states the maintainer line budgets that `.agents/rpi/WORKFLOW.md` no longer contains.
+- AC-9: `0.5.0` is in `.agents/rpi/VERSION`, in `Pinned version:` in `skills/install-rpi-kit/SKILL.md`, and in all three version mentions in `README.md`. `sh scripts/release-check.sh validate` exits 0.
+- AC-10: `docs/tasks/20261221-simple-workflow/log.md` has a before/after table of bytes and ~tokens for the Research, Plan, Implement and Verify routine reads, each conditional reference, and all framework text.
+  - The before figures equal `measure-reads.sh` output on an export of `origin/main`.
+  - The after figures equal its output on the verified revision.
+- AC-11: `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` all exit 0.
 
 ## Risks and out of scope
 
 Risks:
 
-- **The 50% target may conflict with keeping every rule.** If a rule cannot fit, Implement does not cut it. It stops, and the scope-change route raises the budget or retires the rule with a stated reason, for fresh approval.
+- **Lighter must not mean fewer rules.** No rule is cut to save size. Retiring a rule takes the scope-change route, for fresh approval.
+- **Without an enforced budget, the text can grow back in later tasks.** This was accepted by the human in round 2.
 - **A shortening can drop a safeguard**, as in the precedent fixed by commit f070db2. AC-1 checks every rule one by one.
 - **Adopters with open tasks** get new text mid-task on upgrade. Their rules, states and checker are unchanged (AC-2), so in-flight tasks remain valid.
 - **Issues #47, #45, #38 and #34** will need to work against the new structure.
@@ -194,10 +188,11 @@ Out of scope:
 - Research guidance content (#45).
 - The product rename (#34).
 - Shortening `CHECKER.md` lines.
+- Any enforced size budget, size test or numeric size target.
 
 ## Self-review
 
-Plan round 1, 2026-12-21.
+Plan round 2, 2026-12-21. Rewritten in place before approval, after the human removed the 50% target and the budget test.
 
 - **Dependencies:** each work item depends only on earlier ones.
   - WI-1 needs only `origin/main`.
@@ -208,47 +203,49 @@ Plan round 1, 2026-12-21.
   - WI-7 is last.
   
   No item depends on a later one. Pass.
-- **Non-circular ACs:** no AC depends on its own verification, on Verify running, or on the pull request becoming ready. AC-11 compares logged figures with commands the verifier reruns. Pass.
+- **Non-circular ACs:** no AC depends on its own verification, on Verify running, or on the pull request becoming ready. AC-3 and AC-10 use a script the verifier reruns. Pass.
 - **Coverage:** each work item's requirements and the ACs that cover them.
   - WI-1:
     - inventory rows → AC-1
   - WI-2:
     - REWORK, PROFILES and SETUP contents → AC-1
-    - stop points refer to Who drives → AC-6
+    - stop points refer to Who drives → AC-5
     - syntax and schema detail into CHECKER, with IDs unchanged → AC-1, AC-2
-    - export-paths → AC-8
+    - export-paths → AC-7
   - WI-3:
-    - section order, lifecycle table, trigger table → AC-5
-    - Who drives content → AC-6
-    - sync handling stated once → AC-7
-    - budgets and line length → AC-3
+    - section order, lifecycle table, trigger table → AC-4
+    - Who drives content → AC-5
+    - sync handling stated once → AC-6
+    - lighter → AC-3
     - rules present → AC-1
   - WI-4:
-    - Entry, Steps and Exit headings, citations, no sync or adoption text → AC-7
-    - no actor words → AC-6
-    - budgets → AC-3
+    - Entry, Steps and Exit headings, citations, no sync or adoption text → AC-6
+    - no actor words → AC-5
+    - lighter → AC-3
     - rules present → AC-1
   - WI-5:
-    - template, seed and doc pointers → AC-9
+    - template, seed and doc pointers, line budgets moved to DEVELOPMENT → AC-8
+    - moved rules present → AC-1
   - WI-6:
-    - the test's budgets and line length → AC-3
-    - its failing cases and the `check.sh` wiring → AC-4
+    - measurement script extended → AC-3, AC-10
     - inventory confirmation → AC-1
-    - before/after log → AC-11
+    - before/after log → AC-10
   - WI-7:
-    - version → AC-10
-  - AC-12 applies to all work items. Every AC is covered by at least one work item.
+    - version → AC-9
+  - AC-11 applies to all work items. Every AC is covered by at least one work item.
   
   Pass.
-- **Consistency:** all 66 pairs of the 12 ACs were checked, and each AC was checked against the work items and the Goal decisions. No conflicts were found.
-  - AC-2 (`_template` research, log and verify unchanged) does not conflict with AC-9, which edits only the `task.yaml` and `plan.md` templates. AC-2 does not cover those two, and neither is read by the checker beyond syntax and schema.
-  - AC-3's 57147-byte total and AC-1's "every rule present" can be met together, because the research measured about 8 KB of duplication and checker restatement.
-  - AC-5 keeps the `Lifecycle` heading that `RPI-LIFECYCLE` refers to.
-  - AC-6's word ban does not apply to `WORKFLOW.md` or `SETUP.md`, which keeps it consistent with AC-5 and AC-9.
+- **Consistency:** all 55 pairs of the 11 ACs were checked, and each AC was checked against the work items and the Goal decisions. No conflicts were found.
+  - AC-2 (`_template` research, log and verify unchanged) does not conflict with AC-8, which edits only the `task.yaml` and `plan.md` templates.
+  - AC-3 (lighter) and AC-1 (every rule present) can be met together, because the research measured about 8 KB of duplicated and checker-restated text.
+  - AC-3 adds a comparison but no numeric target and no test, which matches the Goal's size decision.
+  - AC-4 keeps the `Lifecycle` heading that `RPI-LIFECYCLE` refers to.
+  - AC-5's word ban does not apply to `WORKFLOW.md` or `SETUP.md`, which keeps it consistent with AC-4 and AC-8.
+  - AC-8 moves the line budgets unchanged, which is consistent with "behaviour unchanged".
 - **Amendment:** not applicable (never approved).
-- **Size:** 7 work items, 21 distinct repository files (17 framework, kit and doc files, plus `inventory.md`, `log.md`, `task.yaml` and `plan.md` in the task folder, counted once), 12 ACs.
-  - The changes are mostly a rewrite of documentation plus one small test script, so one Implement session is feasible.
-  - If the session runs short, split at WI-4/WI-5, with one work item per session.
+- **Size:** 7 work items, 21 distinct repository files, 11 ACs.
+  - The 21 files are 18 framework, kit and doc files, plus `inventory.md`, `measure-reads.sh` and `log.md` in the task folder.
+  - The changes are mostly a documentation rewrite, so one Implement session is feasible. If the session runs short, split at WI-4/WI-5.
   
   Pass.
 
