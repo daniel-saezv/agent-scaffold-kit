@@ -41,7 +41,7 @@ One command runs every check, and must pass before a pull request can be merged:
 sh scripts/check.sh
 ```
 
-CI runs it, with the release tags fetched, in the `Checks` job. The `Release guard` job runs `scripts/release-check.sh`, which requires a new `WF_VERSION` whenever `.agents/wf.sh` or `seeds/` changes. Both jobs must be required status checks on `main` (**Settings → Rules → Rulesets**), and Actions must be allowed to run on pull requests opened by agents.
+CI runs it, with the release tags fetched, in the `Checks` job. The `Release guard` job runs `scripts/release-check.sh`, which requires a new `WF_VERSION` whenever `.agents/wf.sh` or `seeds/` changes. Both jobs must be required status checks on `main` (**Settings → Rules → Rulesets**), with **Require branches to be up to date before merging**, and Actions must be allowed to run on pull requests opened by agents.
 
 ## Releasing
 

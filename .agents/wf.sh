@@ -5,12 +5,13 @@
 #   sh .agents/wf.sh new <slug>                     start a task (Research)
 #   sh .agents/wf.sh next [<id>]                    what the current step needs
 #   sh .agents/wf.sh done [<id>]                    check the step, record it, move on
+#                                                   (verified: check again before landing)
 #   sh .agents/wf.sh approve [<id>] --by <who> --quote <words>
 #   sh .agents/wf.sh approve [<id>] --auto          approve under recorded autonomy
 #   sh .agents/wf.sh autonomy [<id>] --by <who> --quote <words> [--merge]
 #   sh .agents/wf.sh replan [<id>] --reason <why>   reopen the plan (needs a new approval)
 #   sh .agents/wf.sh reverify [<id>]                reopen a verified task after a failed check
-#   sh .agents/wf.sh status                         unfinished tasks on every branch
+#   sh .agents/wf.sh status                         tasks not yet on the default branch
 #   sh .agents/wf.sh check                          validate every task record (for CI)
 #   sh .agents/wf.sh version
 #
@@ -23,7 +24,7 @@
 # MIT License. The full notice is at the end of this file.
 set -eu
 
-WF_VERSION=0.8.1
+WF_VERSION=0.9.0
 TASKS=docs/tasks
 WF="sh .agents/wf.sh"
 
@@ -145,8 +146,56 @@ find_commit() { # find_commit <git log option>: the last commit of the task's st
 }
 entered() { find_commit "-G^phase=$1\$"; } # the commit that moved the task to its current phase
 
+find_verified() { # sets from: the commit the verifier judges
+	first=$(entered verify); from=$(git show "HEAD:$s" | sed -n 's/^verify_from=//p')
+	[ -n "$from" ] || from=$first # 0.8.0 did not push it
+	git merge-base --is-ancestor "$from" HEAD 2>/dev/null || die "this branch no longer has the commit verification started from ($from); restore its history, or run $WF replan --reason \"<why>\""
+}
+
 merge_base() { # where the task's branch left the default one; else where the task started
 	git merge-base HEAD "origin/$base" 2>/dev/null || git merge-base HEAD "$base" 2>/dev/null || find_commit --diff-filter=A
+}
+
+fetch_all() { # every branch of origin, forgetting the deleted ones
+	GIT_TERMINAL_PROMPT=0 git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*' 2>/dev/null
+}
+
+find_tip() { # sets tip and its short name: the default branch as it is now, else as this clone last saw it
+	tip= name=$base note=
+	[ -n "$base" ] || return 0
+	if git remote get-url origin >/dev/null 2>&1; then
+		GIT_TERMINAL_PROMPT=0 git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" 2>/dev/null ||
+			note="note: $base could not be fetched from origin; this uses what this clone last saw of it"
+		if has_ref "remotes/origin/$base"; then tip=refs/remotes/origin/$base name=origin/$base; return 0; fi
+	fi
+	if has_ref "heads/$base"; then tip=refs/heads/$base; fi
+}
+tip_is_in() { # this branch has all the default branch has
+	[ -n "$tip" ] || return 0
+	# A shallow clone may lack the commit where they parted.
+	if [ "$(git rev-parse --is-shallow-repository)" = true ] && ! git merge-base "$tip" HEAD >/dev/null; then git fetch -q --unshallow origin >/dev/null 2>&1 || true; fi
+	git merge-base --is-ancestor "$tip" HEAD 2>/dev/null
+}
+landed() { # the default branch holds this verified task, however it was merged
+	[ -n "$tip" ] && [ "$(get "$s" phase)" = verified ] && [ "$(git show "$tip:$s" 2>/dev/null)" = "$(git show "HEAD:$s")" ]
+}
+
+bring_in() { # bring_in [<command to run first>]: merge what the default branch has and this one lacks
+	[ -z "$note" ] || echo "$note"
+	if tip_is_in; then return 0; fi
+	commit "wf: $id notes"
+	if out=$(git merge -q --no-ff --no-edit -m "Merge $name into $cur" "$tip" 2>&1); then
+		echo "$name had moved; it is now merged into this branch"
+		return 0
+	fi
+	files=$(git diff --name-only --diff-filter=U)
+	git merge --abort >/dev/null 2>&1 || true
+	[ -n "$files" ] || die "cannot merge $name into this branch:
+$out"
+	die "$name now conflicts with this task in:
+$files
+Bring it in yourself: ${1:-}git merge $name
+Resolve it so that both changes keep working, commit, then run $WF done"
 }
 
 changed() { # changed <commit> <own files>: other files that differ from it, committed or not
@@ -155,6 +204,12 @@ changed() { # changed <commit> <own files>: other files that differ from it, com
 	[ "$(git show "$1:.agents/wf.sh" 2>/dev/null | sed -n 's/^WF_VERSION=//p')" = "$WF_VERSION" ] || own="$own|^\.agents/wf\.sh$"
 	files=$(git diff --name-only "$1" HEAD && git status --porcelain | cut -c4-) || die "cannot compare the task with commit $1"
 	echo "$files" | grep -Ev "$own|^$" | sort -u || true
+}
+
+no_pending() {
+	pending=$(git status --porcelain | grep -v " $dir/" || true)
+	[ -z "$pending" ] || die "commit your changes first:
+$pending"
 }
 
 no_code() { # no_code <phase> <its name>: refuse code changed in a phase that changes none
@@ -166,7 +221,7 @@ no_code() { # no_code <phase> <its name>: refuse code changed in a phase that ch
 $other"
 }
 
-cited_paths() { # path-like words in a file
+cited_paths() { # path-like words in a file (-: standard input)
 	awk '{
 		gsub(/[`()<>,;"\047]/, " "); gsub(/\[/, " "); gsub(/\]/, " ")
 		n = split($0, w)
@@ -202,6 +257,10 @@ commit_push() { # commit_push <message>
 research_skeleton() { printf '# Research: %s\n\n## Request\n\n## Findings\n\n## Options\n\n## Open questions\n' "$1"; }
 plan_skeleton() { printf '# Plan: %s\n\n## Changes\n\n## Acceptance criteria\n\n- AC-1:\n\n## Risks and out of scope\n' "$1"; }
 
+project_checks() { # sets out; fails when they fail
+	[ ! -f scripts/check.sh ] || out=$(sh scripts/check.sh 2>&1)
+}
+
 start_message() { echo "Verify task $1: run \"$WF next $1\" and follow it as the verifier."; }
 started_with() { # the message after "Started with:" in a report; it may span lines
 	awk '/^\|/ || /^Verdict:/ { exit } /^```[a-z]*$/ { next } sub(/^Started with:/, "") { on = 1 } on' "$1"
@@ -222,11 +281,13 @@ guide() { # guide <id>
 	id=$1 dir=$TASKS/$1 s=$TASKS/$1/status
 	phase=$(get "$s" phase) mode=$(get "$s" mode) base=$(get "$s" base) f=$(get "$s" failures)
 	header "$id"
+	case $phase in plan|approval|verified) find_tip ;; esac
+	case $phase in plan|approval) overlaps ;; esac
 	case $phase in
 	research) cat <<EOF
 RESEARCH: understand the request before planning. Change no code.
 - If the person's own message grants autonomy (or merging), record it first: $WF autonomy --by "<who>" --quote "<their words>" [--merge]
-- Run $WF status to see other open tasks; note any that touch the same files.
+- Run $WF status and note any open task for the same request.
 - Read the code, tests and docs the request touches. Run the program to see what it does now; reproduce the problem if it is a defect.
 - Write $dir/research.md: the request word for word; findings citing file paths; who depends on the current behaviour; constraints and baseline measurements; earlier decisions in this area; outside sources with links when the answer is not in the repository; options with trade-offs; questions only the person can answer.
 - If one of those questions blocks the plan: commit and push research.md, then STOP and ask it.
@@ -287,6 +348,22 @@ next: $WF done (verifier only)
 EOF
 	;;
 	verified)
+		if landed; then
+			echo "LANDED: this task is on $base. Nothing is left to do."
+			echo "next: report to the person"
+			return
+		fi
+		[ -z "$note" ] || echo "$note"
+		news=
+		if ! tip_is_in; then news="$name has moved since"
+		elif ! (find_verified && [ -z "$(changed "$from" "^$dir/verify\.md$|^$s$")" ]) 2>/dev/null; then news="this branch has changed since"
+		fi
+		if [ -n "$news" ]; then
+			echo "VERIFIED, but $news. Before anything else, run $WF done: it brings $name in, repeats the project checks and says whether a new verification is needed."
+			echo "next: $WF done (if you are the verifier, report this instead)"
+			return
+		fi
+		overlaps
 		cat <<EOF
 VERIFIED: finish the pull request, in this order:
 1. Put the table from $dir/verify.md, and any HUMAN rows for the person to check, in the pull request description.
@@ -294,10 +371,10 @@ VERIFIED: finish the pull request, in this order:
 3. Read what the hosting platform reports for it (checks, merge blockers). If a check fails because of this task's code, run $WF reverify, fix the code, commit, and run $WF done.
 EOF
 		if [ "$mode" = auto ] && [ "$(get "$s" merge)" = yes ]; then
-			echo "4. Merge permission is recorded: when the checks pass and $dir/verify.md has no HUMAN rows, merge the pull request. Otherwise report to the person and wait."
+			echo "4. Merge permission is recorded. When the checks pass and $dir/verify.md has no HUMAN rows, run $WF next again, since $base may have moved: if it prints this same list, merge the pull request at once. Otherwise report to the person and wait."
 			echo "next: merge when the checks pass"
 		else
-			echo "4. Report the verdict and the pull request to the person. Merging is theirs."
+			echo "4. Report the verdict and the pull request to the person. Merging is theirs; right before it, $WF next says whether $base has moved."
 			echo "next: report to the person"
 		fi
 	;;
@@ -371,6 +448,11 @@ check_task() { # check_task <id>: print problems; return 1 if any
 	return $bad
 }
 
+is_taken() { # is_taken <id>: a branch, here or on origin, has that task or its name
+	if has_ref "heads/task/$1" || has_ref "remotes/origin/task/$1"; then return 0; fi
+	git for-each-ref --format="%(refname):$TASKS/$1/status" refs/heads refs/remotes | git cat-file --batch-check | grep -qv ' missing$'
+}
+
 cmd_new() {
 	slug=${1:-}
 	echo "$slug" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' || die "give a short slug of lowercase words joined by hyphens, e.g. $WF new add-top-command"
@@ -382,23 +464,28 @@ $dirty"
 	if [ -n "$open" ] && [ "$cur" != "$base" ] && [ "$(get "$TASKS/$open/status" phase)" != verified ]; then
 		die "task $open is still open on branch $cur; finish it first ($WF next)"
 	fi
+	fetched=; if fetch_all; then fetched=1; fi
 	id=$(date +%Y%m%d)-$slug
-	n=2; while [ -e "$TASKS/$id" ] || has_ref "heads/task/$id"; do id=$(date +%Y%m%d)-$slug-$n; n=$((n + 1)); done
+	n=2; while [ -e "$TASKS/$id" ] || is_taken "$id"; do id=$(date +%Y%m%d)-$slug-$n; n=$((n + 1)); done
 	# Not knowing the default branch, take the current one for it.
 	[ -n "$base" ] || [ "$cur" = HEAD ] || base=$cur
 	if [ "$cur" = "$base" ] || [ "$cur" = HEAD ]; then
 		# A host-assigned or person-named branch is used as it is; on the default branch or a detached HEAD, make one.
 		branch=task/$id start=HEAD
-		if [ "$cur" != HEAD ] && git fetch -q origin "$base" 2>/dev/null; then start=FETCH_HEAD; fi
-		git checkout -q -b "$branch" "$start" || die "cannot create branch $branch"
+		if [ "$cur" != HEAD ] && [ -n "$fetched" ] && has_ref "remotes/origin/$base"; then start=refs/remotes/origin/$base; fi
+		git checkout -q --no-track -b "$branch" "$start" || die "cannot create branch $branch"
 	else
 		branch=$cur
+		# Without commits of its own it can start from the default branch as it is now.
+		if [ -n "$fetched" ] && [ -n "$base" ] && git merge-base --is-ancestor HEAD "refs/remotes/origin/$base" 2>/dev/null; then
+			git merge -q --ff-only "refs/remotes/origin/$base" >/dev/null || die "cannot update $cur to origin/$base"
+		fi
 	fi
 	dir=$TASKS/$id
 	mkdir -p "$dir"
 	printf 'phase=research\nmode=human\nmerge=no\nbase=%s\nbranch=%s\nstarted=%s\napproved_by=\napproved_at=\napproval=\nplan_sha=\nautonomy_by=\nautonomy=\nfailures=0\nfail_at=\nverify_from=\n' "$base" "$branch" "$(now)" > "$dir/status"
 	research_skeleton "$id" > "$dir/research.md"
-	git add -A -- "$dir" && git commit -q -m "wf: start $id" -- "$dir"
+	case $(commit_push "wf: start $id") in "push: failed"*) echo "note: the new task could not be pushed, so other sessions do not see it yet" ;; esac
 	guide "$id"
 }
 
@@ -427,24 +514,20 @@ cmd_done() {
 		die "the plan is waiting for the person's approval; record it with: $WF approve --by \"<name>\" --quote \"<their words>\"" ;;
 	implement)
 		[ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || die "plan.md changed after approval: run $WF replan --reason \"<why>\""
-		pending=$(git status --porcelain | grep -v " $dir/" || true)
-		[ -z "$pending" ] || die "commit your changes first:
-$pending"
+		no_pending
 		from=$(merge_base)
 		[ -n "$(changed "$from" "^$dir/")" ] || die "no changes outside $dir yet"
 		if [ -n "$(get "$s" fail_at)" ] || [ "$(get "$s" failures)" != 0 ]; then # a repair
 			from=$(entered implement)
 			[ -n "$(changed "$from" "^$dir/")" ] || die "nothing changed outside $dir since the task came back to implementation; fix the code first"
 		fi
-		if [ -f scripts/check.sh ]; then
-			out=$(sh scripts/check.sh 2>&1) || die "the project checks fail (sh scripts/check.sh):
+		# What is checked and verified is what will land.
+		find_tip; bring_in
+		project_checks || die "the project checks fail (sh scripts/check.sh):
 $(echo "$out" | tail -n 20)"
-		fi
 		start_verification "wf: $id implemented" ;;
 	verify)
-		first=$(entered verify); from=$(get "$s" verify_from)
-		[ -n "$from" ] || from=$first # 0.8.0 did not push it
-		git merge-base --is-ancestor "$from" HEAD 2>/dev/null || die "this branch no longer has the commit verification started from ($from); restore its history, or run $WF replan --reason \"<why>\""
+		find_verified
 		other=$(changed "$from" "^$dir/verify\.md$|^$s$")
 		[ -z "$other" ] || die "the verifier changes nothing but $dir/verify.md; changed:
 $other"
@@ -470,9 +553,38 @@ $problems"
 			put "$s" fail_at "$(git rev-parse HEAD)"
 			commit_push "wf: $id verification failed ($f)"
 		fi ;;
-	verified|blocked) ;;
+	verified)
+		find_tip
+		if ! landed; then check_again; fi ;;
+	blocked) ;;
 	esac
 	guide "$id"
+}
+
+check_again() { # before a verified task lands: judge it together with what the default branch has now
+	no_pending
+	[ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || die "plan.md changed after approval: run $WF replan --reason \"<why>\""
+	find_verified; was=$(git rev-parse HEAD)
+	# The files of the task: as verified, and as they are now.
+	ours=$(git diff --name-only --no-renames "$(git merge-base "$from" "${tip:-$from}" || echo "$from")" "$from")
+	bring_in "$WF reverify && "
+	since=$(changed "$from" "^$dir/verify\.md$|^$s$")
+	if [ -z "$since" ] && [ "$(git rev-parse HEAD)" = "$was" ]; then return 0; fi
+	ours=$(echo "$ours"; changed "$(merge_base)" "^$dir/")
+	both=$(echo "$since" | grep -v "^$dir/" | grep -Fx -e "$(echo "$ours" | grep .)" || true)
+	put "$s" verify_from "$(git rev-parse HEAD)"
+	if ! project_checks; then
+		put "$s" verify_from "$from"
+		die "the project checks fail on this task together with what $name has now (sh scripts/check.sh):
+$(echo "$out" | tail -n 20)
+If the code must change, run $WF reverify, fix it, commit, and run $WF done"
+	fi
+	if [ -n "$both" ]; then
+		start_verification "wf: $id up to date with $name"
+		echo "These files of the task changed since it was verified, so the result needs a new verification: $(some_of "$both")"
+	else
+		commit_push "wf: $id up to date with $name"
+	fi
 }
 
 cmd_approve() {
@@ -535,19 +647,72 @@ cmd_reverify() {
 	guide "$id"
 }
 
-open_tasks() { # unfinished tasks on every local and remote branch, one line each
-	GIT_TERMINAL_PROMPT=0 git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 2>/dev/null || true
-	git for-each-ref --format='%(refname)' refs/heads refs/remotes | while read -r ref; do
-		case $ref in */HEAD) continue ;; esac
-		git ls-tree -r --name-only "$ref" -- "$TASKS/" 2>/dev/null | grep '/status$' | while read -r p; do
-			st=$(git show "$ref:$p" 2>/dev/null) || continue
-			ph=$(echo "$st" | sed -n 's/^phase=//p')
-			[ "$ph" = verified ] && continue
-			br=$(echo "$st" | sed -n 's/^branch=//p')
-			if [ "$br" = HEAD ]; then br=${ref#refs/heads/}; br=${br#refs/remotes/origin/}; fi
-			printf 'task=%s phase=%s mode=%s branch=%s\n' "$(basename "$(dirname "$p")")" "$ph" "$(echo "$st" | sed -n 's/^mode=//p')" "$br"
+records() { # tasks that are not on the default branch yet, the last one to move first: id phase mode last branch ref
+	refs=$(TZ=UTC git for-each-ref --sort=-committerdate --format='%(refname) %(committerdate:format-local:%Y-%m-%dT%H:%MZ) %(upstream)' refs/heads refs/remotes | grep -v '^refs/remotes/[^ ]*/HEAD ')
+	{ echo "$refs" | sed 's/^/REF /'
+	  echo "$refs" | cut -d' ' -f1 | xargs sh -c 'git -c grep.lineNumber=false -c grep.column=false grep --no-color -E "^(phase|mode|base|branch|verify_from)=" "$@" -- "$0"' "$TASKS/*/status"
+	} | awk -v skip="$(( ${#TASKS} + 2 ))" '
+		$1 == "REF" { last[$2] = $3; up[$2] = $4; next }
+		/^refs\// {
+			i = index($0, ":"); ref = substr($0, 1, i - 1); rest = substr($0, i + 1)
+			i = index(rest, ":"); t = substr(rest, skip, i - skip); sub(/\/status$/, "", t); kv = substr(rest, i + 1)
+			i = index(kv, "="); k = substr(kv, 1, i - 1)
+			if (!((ref, t) in has)) { has[ref, t] = 1; n++; R[n] = ref; T[n] = t }
+			if (!((ref, t, k) in F)) F[ref, t, k] = substr(kv, i + 1)
+		}
+		END {
+			for (i = 1; i <= n; i++) {
+				ref = R[i]; t = T[i]
+				if (up[ref] != "" && !(up[ref] in last)) continue # its branch was deleted on origin
+				b = ref; if (!sub(/^refs\/heads\//, "", b)) sub(/^refs\/remotes\/[^\/]*\//, "", b)
+				own = F[ref, t, "branch"] == b || F[ref, t, "branch"] == "HEAD"
+				if (F[ref, t, "branch"] == "HEAD") F[ref, t, "branch"] = b
+				if (!(t in best)) { m++; order[m] = t } else if (!own || mine[t]) continue
+				best[t] = ref; mine[t] = own
+			}
+			for (i = 1; i <= m; i++) {
+				t = order[i]; ref = best[t]; p = F[ref, t, "phase"]
+				d = "refs/remotes/origin/" F[ref, t, "base"]; if (!(d in last)) d = "refs/heads/" F[ref, t, "base"]
+				# On the default branch already, unless its own branch reopened it since.
+				if (F[d, t, "phase"] == "verified" && (!mine[t] || (p == "verified" && F[ref, t, "verify_from"] == F[d, t, "verify_from"]))) continue
+				print t, p, F[ref, t, "mode"], last[ref], F[ref, t, "branch"], ref
+			}
+		}'
+}
+open_tasks() {
+	if git remote get-url origin >/dev/null 2>&1; then
+		fetch_all || echo "note: origin could not be reached; this is what this clone last saw" >&2
+	fi
+	records | awk '{ printf "task=%s phase=%s mode=%s last=%s branch=%s\n", $1, $2, $3, $4, $5 }'
+}
+
+touches() { # touches <ref> <task> <phase>: files the task changed on that ref, or its plan names
+	git diff --name-only --no-renames "$tip...$1" 2>/dev/null || true
+	case $3 in verify|verified|blocked) return 0 ;; plan) git show "$1:$TASKS/$2/research.md" 2>/dev/null | cited_paths - ;; esac
+	git show "$1:$TASKS/$2/plan.md" 2>/dev/null | awk '/^## Acceptance criteria/ { exit } { print }' | cited_paths -
+}
+some_of() { # some_of <lines>: the first four, on one line
+	echo "$1" | awk 'NR <= 4 { l = l (NR > 1 ? ", " : "") $0 } END { print l (NR > 4 ? " and " NR - 4 " more" : "") }'
+}
+overlaps() { # other open tasks that touch the same files as this one; nothing when there are none
+	[ -n "$tip" ] || return 0
+	fetch_all || true
+	ours=$(touches HEAD "$id" "$phase" | sort -u | while read -r p; do
+		# A path, not just a word with a slash or a dot.
+		case $p in "$TASKS"/*) ;; */*.*) echo "$p" ;; *) [ ! -f "$p" ] || echo "$p" ;; esac
+	done)
+	[ -n "$ours" ] || return 0
+	records | { n=0
+		while read -r t ph md at br ref; do
+			[ "$t" != "$id" ] || continue
+			[ "$ph" != plan ] || ph=planning
+			both=$(touches "$ref" "$t" "$ph" | sort -u | grep -Fx -e "$ours") || continue
+			n=$((n + 1)); [ "$n" -le 3 ] || continue
+			echo "Overlap: open task $t ($ph, branch $br) also touches $(some_of "$both").$([ "$phase" != plan ] || echo " Read its plan before writing yours: git show ${ref#refs/*/}:$TASKS/$t/plan.md")"
 		done
-	done | awk '{ split($1, a, "="); if (!seen[a[2]]++) print }'
+		[ "$n" -le 3 ] || echo "$((n - 3)) more open tasks overlap."
+		[ "$n" = 0 ] || echo "Overlap is allowed. Whichever lands second brings the other in, and takes the next number if both need a new version or number."
+	}
 }
 cmd_status() {
 	out=$(open_tasks)
@@ -599,7 +764,7 @@ reverify) cmd_reverify "$@" ;;
 status) cmd_status ;;
 check) cmd_check ;;
 version) echo "agent-scaffold-kit $WF_VERSION" ;;
-help|-h|--help) sed -n '2,22p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+help|-h|--help) sed -n '2,23p' "$SELF" | sed 's/^# \{0,1\}//' ;;
 *) die "unknown command '$cmd' (new, next, done, approve, autonomy, replan, reverify, status, check, version)" ;;
 esac
 exit 0
