@@ -1,83 +1,99 @@
-# rpi-kit
+# agent-scaffold-kit
 
-A vendor-neutral **Research → Plan → Implement → Verify** (RPI) workflow scaffold for repositories where humans and coding agents collaborate through plain files in git.
+A vendor-neutral **Research → Plan → Implement → Verify** (RPI) workflow for repositories where people and coding agents work together. It is a set of plain files and POSIX shell scripts that you install into your own repository.
 
-Everything works by reading and writing files inside the repository—no vendor-specific configs, databases, or external dependencies.
+## Why agent-scaffold-kit
 
-## Install
+Coding agents write code quickly, and that creates three recurring problems:
 
-Run the dependency-free POSIX `sh` installer against a new or existing directory:
+- **Work starts before anyone agrees on it.** The agent picks an approach and the first thing a person sees is a finished diff.
+- **"Done" is the agent's own claim.** The session that wrote the code also declares that it works.
+- **Context lives in one tool.** The reasoning sits in a chat or in a tool's private memory, so another person, another agent, or the same agent tomorrow starts from nothing.
 
-```sh
-sh scripts/install.sh /path/to/your-repo
+agent-scaffold-kit answers them with one small process kept in git: an agent researches, writes a plan, waits for a person to approve it, implements only that plan, and a separate session verifies the result against the plan's acceptance criteria.
+
+## What you get
+
+- **An approval gate.** Nothing is implemented until a person approves the plan by name.
+- **Independent verification.** A fresh session checks every acceptance criterion and records the evidence. It never fixes code.
+- **State in plain files.** Each task lives in `docs/tasks/<id>/`, so any person or agent can read where it stands and continue.
+- **No lock-in.** It works with any agent that reads `AGENTS.md`. There are no tool-specific configuration files.
+- **An offline checker.** `scripts/rpi-check.sh` validates task state, and a `pre-push` hook blocks direct pushes to the base branch.
+- **No dependencies.** It needs only POSIX `sh` and git.
+- **Safe install and upgrade.** Existing files are never overwritten, and edits to your own files happen only with your consent.
+
+## How it works
+
+Every task moves through four phases, each with its own file:
+
+| Phase | What happens | Result |
+|---|---|---|
+| Research | The agent explores read-only and records findings and overlapping work. | `research.md` |
+| Plan | The agent writes work items and acceptance criteria, opens a draft pull request, and waits. | `plan.md` |
+| Implement | After you approve the plan by name, the agent implements it and logs each work item. | code and `log.md` |
+| Verify | A separate session checks each criterion; the pull request becomes ready only if all pass. | `verify.md` |
+
+A task folder looks like this:
+
+```text
+docs/tasks/20260114-add-login/
+  task.yaml     phase, status, approval, branch, pull request
+  research.md   findings and open questions
+  plan.md       work items and acceptance criteria
+  log.md        what was done, and every deviation
+  verify.md     evidence for each acceptance criterion
 ```
 
-The installer:
+The full rules are in [`.agents/rpi/WORKFLOW.md`](.agents/rpi/WORKFLOW.md), which is also the file your agent reads first.
 
-1. Copies every framework-owned path listed in `.agents/rpi/export-paths.txt` into the target directory.
-2. Copies the generic project seeds from `.agents/rpi/seeds/` (`AGENTS.md`, `README.md`, and executable `scripts/check.sh`).
-3. **Never overwrites existing files.** Pre-existing files at either seed or framework paths are skipped and reported.
-4. When the target is a git repository, sets `core.hooksPath` to `.agents/rpi/hooks` if it is unset (or already set to `.agents/rpi/hooks`). If another `core.hooksPath` is already configured, or the target is not a git repository, it prints a warning and leaves git config unchanged.
+## Quick start
 
-### Repositories that already have an agent setup
+Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-sh scripts/install.sh --dry-run /path/to/your-repo   # report the plan, change nothing
-sh scripts/install.sh /path/to/your-repo              # asks once (default no) when run in a terminal
-sh scripts/install.sh --yes /path/to/your-repo        # consent to edits without a terminal
+git clone --depth 1 --branch v0.4.3 https://github.com/daniel-saezv/agent-scaffold-kit.git
+sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
 
-- **Instruction files.** Existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, `CONVENTIONS.md`, `.cursor/rules/*.md|*.mdc`, and `.github/instructions/*.instructions.md` each get a block between `<!-- rpi-kit:begin read-first -->` and `<!-- rpi-kit:end read-first -->` that points to `.agents/rpi/WORKFLOW.md`. Tool-specific files are never created. A symlinked file is edited once through its target. A file that already mentions `.agents/rpi/WORKFLOW.md` is left alone.
-- **`scripts/check.sh`.** An existing shell script gets a block between `# rpi-kit:begin run-check` and `# rpi-kit:end run-check` that runs `scripts/rpi-check.sh` (before a final `exit`, otherwise at the end). Scripts that are not shell scripts, have CRLF line endings, or already mention `rpi-check.sh` are reported (with manual instructions) and not edited.
-- **Consent.** The installer prints a summary of every planned edit to an existing file first. In a terminal it asks once (default no). Without a terminal it edits nothing existing unless `--yes` is passed, and reports the pending edits. New files never need consent.
-- **Conflicts.** If `rpi-research`, `rpi-plan`, `rpi-implement`, or `rpi-verify` already exists under `.agents/skills/` or `.claude/skills/` with different content, the installer refuses and changes nothing.
-- **Hooks.** If another hook manager is detected (`core.hooksPath` already set in any git config scope, an executable or symlinked real hook under the active hooks directory, husky, lefthook, pre-commit, simple-git-hooks), git config is left unchanged. Default `.sample` hook files do not block setup. The installer reports that the framework hooks are not active; chain them by calling `sh .agents/rpi/hooks/pre-push "$@"` from your existing pre-push hook (stdin must reach it), or at least run `sh scripts/rpi-check.sh`.
-- **Idempotent and removable.** Rerunning changes nothing; upgrade reports the blocks and refuses on malformed markers. To remove a block, delete the lines from its begin marker through its end marker, for example `sed '/rpi-kit:begin read-first/,/rpi-kit:end read-first/d' FILE > FILE.new && mv FILE.new FILE` (use `run-check` for `scripts/check.sh`). A file that had no final newline gets its last line ended by the installer, so removal restores it plus that one final newline.
-- **Next step.** The installer lists the instruction files it found and recommends making the install the first commit of the adoption task on the same branch and draft pull request to reconcile them with `.agents/rpi/WORKFLOW.md` and make all checks pass.
+The installer copies the workflow files, adds `AGENTS.md`, `README.md`, and `scripts/check.sh` only where they are missing, and prints what it did. If your repository already has agent instructions or a `scripts/check.sh`, run it with `--dry-run` first; it changes existing files only with your consent.
 
-`scripts/install.sh` never upgrades; use the upgrade command below.
+Then commit the result on a branch and give your agent its first task:
 
-### Install with an agent
+```text
+Read AGENTS.md. New task: <what you want done>
+```
 
-`skills/install-rpi-kit/SKILL.md` is a self-contained skill in Agent Skills format that lets you ask any coding agent to install rpi-kit into the repository it is working in. Either copy the `skills/install-rpi-kit/` folder into your tool's user-level skills directory (for example `~/.claude/skills/` or `~/.agents/skills/`), or point the agent at the file in a kit checkout and ask it to follow it.
+The first task after an install is the adoption task, which reconciles your existing agent instructions with the workflow.
 
-The skill fetches the pinned kit version (`Pinned version:` in the skill, tag `v<version>`), refuses if the fetched `.agents/rpi/VERSION` differs, and stops on a dirty working tree or an existing install (use the upgrade command instead). It creates a new branch `rpi-kit/install-<version>` from the base branch, runs the installer dry-run, shows you the summary, and waits for your explicit approval before anything is installed or any existing file is edited. After approval it installs, runs `sh scripts/rpi-check.sh` (without gating on project checks), commits as the first commit of the adoption task, pushes only the new branch, and opens a draft pull request to the base branch; it never commits or pushes to the base branch. If you decline, it installs nothing and deletes the branch. Reconciling existing agent instructions and making all project checks pass belong to the adoption task on that same branch and draft pull request (it is the only task that may close Research, Plan, or Implement while project checks fail; `rpi-check.sh` must always pass, and its Verify requires every check in `sh scripts/check.sh` to pass).
+You can also let an agent do the installation: point it at `skills/install-rpi-kit/SKILL.md`. It shows you a dry run, asks for approval, and opens a draft pull request.
 
-The skill lives only in the kit and is not installed into adopting repositories.
+The project was first called `rpi-kit`; the block markers, the install skill folder, and release titles still carry that name.
 
 ## Upgrade
 
-Check out the rpi-kit version you want to pin, then preview or run the upgrade from that checkout:
+Clone the version you want, then run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.4.2
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.4.2
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.4.3
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.4.3
 ```
 
-The version argument must equal the checkout's `.agents/rpi/VERSION`. The upgrade replaces only the framework-owned paths in `.agents/rpi/export-paths.txt` (files the new version no longer ships inside those paths are removed) and records the installed version in `.agents/rpi/VERSION`. `--dry-run` changes nothing. Existing project-owned files are changed only with `--yes` or an affirmative terminal `[y/N]` prompt: missing canonical `read-first` and `run-check` blocks are added, outdated block bodies are replaced, matching blocks and `rpi-check.sh`/`WORKFLOW.md` references are left alone, and malformed markers refuse the upgrade. Same-version reruns apply consented marked-block edits without replacing framework files. `AGENTS.md`, `README.md`, `scripts/check.sh`, real `docs/tasks/<id>/` folders, seeds, and git config are otherwise never touched wholesale.
+An upgrade replaces only the files the kit owns. Your `AGENTS.md`, `README.md`, `scripts/check.sh`, and task folders stay yours.
 
-Version 0.2.0 upgrades schema-1 task states to schema 2, adding blank `plan_review_tool` and `plan_review_model` fields while preserving prior state. It stages migrations before writing and records the installed version only after task states migrate. It refuses, changing nothing, when the target has no installed framework, the pinned version is malformed or does not match the checkout, the installed version is newer (downgrade), a framework-owned or real task path is a symlink, or any real task has a missing or unsupported `schema` (supported values are listed in `.agents/rpi/task-schemas.txt`). Repeating a completed upgrade is a no-op.
+## Documentation
 
-## What gets installed
+- [Installing](docs/INSTALL.md): every installer option, existing agent setups, hooks, and the agent install skill.
+- [Upgrading](docs/UPGRADE.md): what an upgrade changes and when it refuses.
+- [Workflow rules](.agents/rpi/WORKFLOW.md): phases, task state, approval, and ownership.
+- [Development guide](docs/DEVELOPMENT.md): how the kit itself is built, tested, and released.
 
-- **Framework-owned runtime:** `.agents/rpi/WORKFLOW.md`, `CHECKER.md`, `VERSION`, `task-schemas.txt`, `export-paths.txt`, `hooks/pre-push`, the four `rpi-*` skills, `docs/tasks/_template/`, and `scripts/rpi-check.sh`.
-- **Seeds copied when absent (project-owned thereafter):** `AGENTS.md`, `README.md`, and `scripts/check.sh`.
+## Getting help and contributing
 
-## Workflow at a glance
+- Report a bug or ask a question in [GitHub Issues](https://github.com/daniel-saezv/agent-scaffold-kit/issues).
+- To propose a change, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+- Report a vulnerability privately, as described in [SECURITY.md](SECURITY.md).
+- Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Task state lives under `docs/tasks/<id>/`, with `task.yaml` as the only structured state file and prose-only Markdown (`research.md`, `plan.md`, `log.md`, `verify.md`):
+## License
 
-1. **Research (`research` / `draft`)** — explore read-only, record findings and overlapping work.
-2. **Plan (`plan` / `draft`)** — write `plan.md`, open a draft pull request, wait for explicit named approval.
-3. **Implement (`implement` / `approved`)** — record approval, sync with base, implement planned files, push to the draft PR.
-4. **Verify (`verify` / `approved` → `verified`)** — independently verify each acceptance criterion and mark the PR ready only when every criterion passes.
-
-Run `sh scripts/check.sh` before finishing any phase or opening a pull request.
-
-## Git hooks and host enforcement
-
-The framework-owned `pre-push` hook at `.agents/rpi/hooks/pre-push` blocks direct pushes (including deletions) to the resolved remote base branch and runs `sh scripts/rpi-check.sh` on all other pushes. Client-side hooks can be bypassed (for example with `--no-verify`). Host enforcement such as branch protection or required CI is optional and never assumed.
-
-## Contributing
-
-Contributor notes and verification commands for developing rpi-kit itself live in `docs/DEVELOPMENT.md`.
+agent-scaffold-kit is released under the [MIT License](LICENSE).
