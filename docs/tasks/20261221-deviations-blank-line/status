@@ -1,0 +1,15 @@
+phase=research
+mode=human
+merge=no
+base=main
+branch=task/20261221-deviations-blank-line
+started=2026-12-21T22:05Z
+approved_by=
+approved_at=
+approval=
+plan_sha=
+autonomy_by=
+autonomy=
+failures=0
+fail_at=
+verify_from=
