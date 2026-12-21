@@ -152,7 +152,7 @@ if [ "$LEGACY" -eq 1 ]; then
 		[ -f "$y" ] || continue
 		t=$(basename "$(dirname "$y")")
 		[ "$t" != _template ] || continue
-		st=$(tr -d '\r' < "$y" | sed -n 's/^status: *"\([a-z]*\)".*/\1/p' | sed -n 1p)
+		st=$(tr -d '\r' < "$y" | sed -n 's/^status:[[:space:]]*"\{0,1\}\([a-z_]*\)"\{0,1\}[[:space:]]*$/\1/p' | sed -n 1p)
 		[ "$st" = verified ] || problem "docs/tasks/$t is an unfinished task (status \"$st\"); finish it with the installed version, or delete it, before upgrading"
 	done
 	hp=$(git -C "$TARGET" config --get core.hooksPath 2>/dev/null || true)
@@ -177,6 +177,7 @@ fi
 } > "$WORK/candidates"
 while IFS= read -r f; do
 	[ -f "$TARGET/$f" ] || continue
+	case $f in *[[:space:]]*) note "$f has a space in its name; add this line to it by hand: $POINTER"; continue ;; esac
 	if [ -L "$TARGET/$f" ]; then note "$f is a symlink; it was left alone (its target gets the block if it is an instruction file)"; continue; fi
 	if [ "$f" = AGENTS.md ]; then want=$CORE kind=workflow; else want=$POINTER kind=pointer; fi
 	case $(block_state "$TARGET/$f" "$RF_BEGIN" "$RF_END") in
