@@ -75,3 +75,12 @@
 - Actions: added `CONTRIBUTING.md` covering issues for bugs and questions, issue before pull request, the RPI workflow with a human-approved plan, the four check commands, the pointer to `docs/DEVELOPMENT.md`, and the MIT license for contributions.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` passed.
+
+### 2026-12-21 (Work item 5)
+
+- Work item: 5 (AC-6, AC-9, AC-11)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: added `SECURITY.md`: the latest release is the supported version, reports go through the private "Report a vulnerability" form on the Security tab, never public issues, and what the reporter can expect.
+- Deviations: none.
+- Check results: `sh scripts/check.sh` passed.
