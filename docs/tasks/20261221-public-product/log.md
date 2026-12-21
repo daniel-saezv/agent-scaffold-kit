@@ -102,3 +102,12 @@
 - Actions: added the issue forms `bug_report.yml` (kit version, command or phase, expected and actual behavior, shell and OS, optional coding agent) and `feature_request.yml` (problem, proposed change, optional alternatives), and `config.yml` with blank issues enabled and a contact link to the security policy page. All three parse as YAML.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` passed.
+
+### 2026-12-21 (Work item 8)
+
+- Work item: 8 (AC-9, AC-11, AC-12, AC-13)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: in `docs/DEVELOPMENT.md`, replaced the product name in prose (identifiers unchanged), added the pointer to `CONTRIBUTING.md`, listed the new kit-only files as not exported, added the note that `.agents/rpi/LICENSE` must stay identical to the root `LICENSE`, and extended release step 2 to name the quick-start clone command.
+- Deviations: none. The note says `scripts/test-install.sh` fails when the two license files differ; that assertion arrives with work item 9.
+- Check results: `sh scripts/check.sh` passed.
