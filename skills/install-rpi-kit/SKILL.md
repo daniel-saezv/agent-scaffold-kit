@@ -5,7 +5,7 @@ description: "Install the rpi-kit Research, Plan, Implement, Verify workflow int
 
 # Install rpi-kit
 
-Pinned version: 0.5.1
+Pinned version: 0.5.2
 
 Default source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v<version>`.
 

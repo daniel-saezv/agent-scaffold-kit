@@ -34,17 +34,19 @@ description: "Run the Verify phase of the RPI workflow: independently check each
    - the synced revision, as an informative reference only;
    - one `Implemented by:` line with every distinct pair from the `log.md` lines, in first-appearance order, separated by `; ` (for older entries without the line, the tool and model the entry names, or `unknown`);
    - one `| AC ID | Method | Evidence | Result |` row per criterion;
-   - `Overall verdict:`, `PASS` only if every Result is `PASS`.
+   - `Overall verdict:`, `PASS` only if every Result is `PASS`;
+   - `Remote observation:` recording what was observed for the pull request after the last push (or pending before the final push).
 9. If every Result is `PASS`:
-   - set `status: "verified"`, run the check, commit and push;
-   - only after that push, put the evidence table in the pull request description and mark the pull request ready.
+   - keeping `status: "approved"`, put the evidence table in the pull request description and observe what the hosting platform reports ("Remote result" in `REWORK.md`). If the platform only runs checks once a pull request is no longer a draft, mark the pull request ready first;
+   - if the observed remote result fails, requires a human, or is unobservable, do not set `status: "verified"` and route it via "Remote result" in `REWORK.md` (returning a ready pull request to draft when going back);
+   - otherwise set `status: "verified"`, update `Remote observation:` if needed, run the check, commit and push; mark the pull request ready if it is still a draft, then observe the remote result of that final push ("Remote result" in `REWORK.md`) before finishing. Never fix code, commits, settings, or pull requests.
 10. If any Result is `FAIL`, follow "Verify FAIL" in `REWORK.md`.
-11. Report the verdict, the commit hashes (informative only) and the push outcome, then stop.
+11. Report the verdict, the remote observation, the commit hashes (informative only) and the push outcome, then stop.
 
 ## Exit
 
-- No code or plan content was changed by this phase.
-- `status: "verified"` only when every Result is `PASS`, or Verify was skipped as `.agents/rpi/PROFILES.md` allows.
+- No code, config, or plan content was changed by this phase.
+- `status: "verified"` only when every Result is `PASS` (or Verify was skipped as `.agents/rpi/PROFILES.md` allows) and no remote failure, human blocker, or unobservable state stops it.
 - The results bind to the synced revision recorded in `verify.md`. Any later code change needs a new Verify.
 - `sh scripts/check.sh` exits 0 at every pushed commit.
-- On success, the evidence table is in the pull request description and the pull request is ready; Verify is the only phase that marks it ready.
+- On success, the evidence table is in the pull request description, the pull request is ready, and the remote result of the last push has been observed; Verify is the only phase that marks it ready.
