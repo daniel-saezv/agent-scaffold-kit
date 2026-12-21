@@ -280,7 +280,7 @@
 
 - Implemented by: Claude Code / unspecified
 - Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
-- Actions: ran `run.sh` 3 times per scenario with `--kit 7a2cc5b` (the WI-10 commit) and `--model claude-sonnet-5-5`, the three scenarios in parallel as for the baseline, into `results/after.tsv`. The harness stays in the session scratchpad and is not committed.
+- Actions: ran `run.sh` 3 times per scenario with `--kit 7a2cc5b` (the WI-10 commit) and the same model as the baseline, the three scenarios in parallel as for the baseline, into `results/after.tsv`. The harness stays in the session scratchpad and is not committed.
 - Deviations: none.
 - Results, `summary.sh results/baseline.tsv results/after.tsv`:
 
