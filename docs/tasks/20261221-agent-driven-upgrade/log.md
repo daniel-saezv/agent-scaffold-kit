@@ -24,3 +24,10 @@ Approval: “I approve docs/tasks/20261221-agent-driven-upgrade/plan.md”
 Failing report: `0f3139e27dbef7d9f130ae70ffb7d3e85588c47e` (informative reference only).
 
 Code route. AC-4 failed because the replay can omit a working relative hook from the original checkout and the skill does not require the versions, changed scope and check results in the pull request itself. The approved plan already covers both behaviors.
+
+### 2026-12-21 Hook and pull request repair
+
+- Implemented by: Codex / GPT-6
+- Automatic repair cycle: 1 of 2
+- Work items 1 and 2 (AC-4, AC-6). Resolve hooks from the original checkout for commit and push, document the relative-hook fixture, and require versions, changed scope and both check results in the pull request body.
+- Check results. All four repository check commands passed. The fixture reproduced the original checkout’s relative ignored hooks from the upgrade worktree. Refusing hooks stopped commit and push without changing remote refs or repository configuration.
