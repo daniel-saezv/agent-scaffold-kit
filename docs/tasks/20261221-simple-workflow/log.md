@@ -167,3 +167,15 @@
   - `.agents/rpi/export-paths.txt`: added the three references.
 - Deviations: none. Until WI-5 and WI-6, `WORKFLOW.md` and the skills still hold their 0.4.4 copies of these rules.
 - Checks: `grep -ciE 'human|subagent|sub-agent'` is 0 for `REWORK.md` and `PROFILES.md`. The documented ID set equals `origin/main`'s. `sh scripts/check.sh` exit 0; `sh scripts/test-rpi-check.sh` exit 0 (242 cases under `sh` and `dash`, 48 rules covered); `sh scripts/test-install.sh` exit 0 (72 cases); `sh scripts/test-upgrade.sh` exit 0 (32 cases).
+
+### 2026-12-21: WI-5 short WORKFLOW.md (AC-1, AC-5, AC-6, AC-7, AC-9, AC-10)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: rewrote `.agents/rpi/WORKFLOW.md` with `## Phases`, `## Always`, `## Lifecycle`, `## Who drives`, `## Starting a task`, `## When something else happens` and `## Closeout`, in that order. 14467 to 8194 bytes.
+  - `## Always` states the sync handling once, including the Verify-only blocking on `indeterminate` and the Implement-only merge of a moved base.
+  - `## Lifecycle` has one row per valid pair, with entry and exit conditions and no actor.
+  - `## Who drives` holds every actor statement: who starts each phase, how approval is given and recorded, how Verify starts (fresh subagent context, or the exact new-session prompt), non-interactive mode, and the eight stop points.
+  - The trigger table names `REWORK.md`, `PROFILES.md`, `SETUP.md` and `CHECKER.md` with their triggers.
+- Deviations: 0.4.4 did not say whether Plan follows Research without a new request. "Who drives" now says Plan follows in the same session unless an open question needs the person's answer. This matches what every 0.4.4 baseline E1 run did (research and plan in the first turn) and gives AC-7 its "after Research" stop point.
+- Checks: section order as AC-6 requires; the words `spike`, `epic`, `trivial`, `adoption` appear only in the trigger section; no format words. All four suites exit 0 (see WI-6).
