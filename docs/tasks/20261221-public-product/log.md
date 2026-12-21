@@ -84,3 +84,12 @@
 - Actions: added `SECURITY.md`: the latest release is the supported version, reports go through the private "Report a vulnerability" form on the Security tab, never public issues, and what the reporter can expect.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` passed.
+
+### 2026-12-21 (Work item 6)
+
+- Work item: 6 (AC-7)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: added `CODE_OF_CONDUCT.md` from the Contributor Covenant 2.1 source (`content/version/2/1/code_of_conduct.md` in `EthicalSource/contributor_covenant`, branch `release`), without its site front matter, and replaced `[INSERT CONTACT METHOD]` with `https://github.com/daniel-saezv`.
+- Deviations: none. The human supplied no other contact before approval.
+- Check results: `sh scripts/check.sh` passed.
