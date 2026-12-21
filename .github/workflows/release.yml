@@ -1,4 +1,4 @@
-name: Publish rpi-kit release
+name: Publish release
 
 on:
   push:
@@ -17,12 +17,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Run deduplicated checks
-        run: |
-          sh scripts/check.sh
-          sh scripts/test-rpi-check.sh
-          sh scripts/test-install.sh
-          sh scripts/test-upgrade.sh
+      - name: Run all checks
+        run: sh scripts/check.sh
       - name: Publish changed version if needed
         env:
           GH_TOKEN: ${{ github.token }}

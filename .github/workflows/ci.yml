@@ -1,6 +1,5 @@
-# CI workflow for rpi-kit's own repository only.
-# Intentionally NOT exported (omitted from .agents/rpi/export-paths.txt).
-# Designed to back required status checks on `main` (see docs/DEVELOPMENT.md).
+# CI for agent-scaffold-kit's own repository (not installed into other repositories).
+# Its two jobs back the required status checks on `main` (see CONTRIBUTING.md).
 
 name: CI
 
@@ -39,9 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run deduplicated checks
-        run: |
-          sh scripts/check.sh
-          sh scripts/test-rpi-check.sh
-          sh scripts/test-install.sh
-          sh scripts/test-upgrade.sh
+        with:
+          fetch-depth: 0 # the upgrade tests install old releases from their tags
+      - name: Run all checks
+        run: sh scripts/check.sh
