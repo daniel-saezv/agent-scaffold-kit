@@ -36,3 +36,4 @@ Approval: daniel-saezv in the chat of this session, replying "Approve the plan" 
 
 - Implemented by: claude-code / claude-opus-5-5
 - WI-1: checker accepts `HUMAN` only for criteria marked `Human check (<reason>): `; tests added under `sh` and `dash`.
+- WI-2: one fixed Verify instruction in "Who drives"; lifecycle and "Finished tasks" accept `HUMAN` rows, performed by a person before merging.
