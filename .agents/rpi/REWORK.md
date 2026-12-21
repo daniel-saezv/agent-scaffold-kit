@@ -73,7 +73,7 @@ Repair only behaviour the approved plan requires. A plan change or a blocker sto
 
 ## Verify blocked
 
-Verify is blocked when data it needs cannot be obtained: the remote or the pull request host fails, the sync check reports `indeterminate`, or a command cannot run for a reason outside the task.
+Verify is blocked when data it needs cannot be obtained: the remote or the pull request host fails, the sync check reports `indeterminate`, a command cannot run for a reason outside the task, or a criterion the plan does not mark `Human check (<reason>): ` cannot be observed in this environment (never record it as `HUMAN`).
 
 1. Retry the failing operation once.
 2. If it still fails, write no verdict and no `verify.md`, and change neither `task.yaml` nor the pull request.

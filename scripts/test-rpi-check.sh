@@ -667,7 +667,7 @@ run_case 1 "[RPI-LIFECYCLE] $yaml_rel: invalid phase \"review\" (expected resear
 start_case verified-implement implement/approved
 set_state status verified
 run_case 1 "[RPI-LIFECYCLE] $yaml_rel: invalid phase/status pair \"implement / verified\"" \
-	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS or HUMAN (or a valid trivial skip)"
 start_case approved-plan implement/approved
 set_state phase plan
 set_state implement_tool ''
@@ -878,7 +878,7 @@ run_case 0 RPI-REPORT-TABLE RPI-REPORT-COVERAGE
 start_case invalid-report-verified
 edit_line "$report" 7 '| AC-1 | Run first check |   | PASS |'
 run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: blank Evidence for AC-1" \
-	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS or HUMAN (or a valid trivial skip)"
 start_case missing-ac-row verify/approved
 edit_line "$report" 8
 run_case 1 "[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-2"
@@ -896,10 +896,10 @@ edit_line "$report" 8
 run_case 1 "[RPI-REPORT-COVERAGE] $verify_rel:5: missing row for AC-2"
 start_case verified-result-fail
 edit_line "$report" 7 '| AC-1 | Look for PASS | PASS appeared | FAIL |'
-run_case 1 "[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+run_case 1 "[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS or HUMAN (or a valid trivial skip)"
 start_case unknown-result verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check | Output matches | pending |'
-run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: Result for AC-1 must be PASS or FAIL, found \"pending\""
+run_case 1 "[RPI-REPORT-ROW] $verify_rel:7: Result for AC-1 must be PASS, FAIL or HUMAN, found \"pending\""
 start_case pass-with-fail-in-other-cells
 edit_line "$report" 7 '| AC-1 | Look for FAIL | FAIL appeared as expected | PASS |'
 run_case 0 RPI-REPORT-ROW RPI-VERIFIED-PASS
@@ -907,6 +907,28 @@ start_case approved-result-fail verify/approved
 edit_line "$report" 7 '| AC-1 | Run first check | Output differed | FAIL |'
 edit_line "$report" 10 'Overall verdict: FAIL'
 run_case 0 RPI-REPORT-ROW
+start_case verified-human-marked
+edit_line "$plan" 6 '- AC-2: Human check (needs a physical keyboard): Pressing F2 opens the panel.'
+edit_line "$report" 8 '| AC-2 | Press F2 on a physical keyboard; the panel opens | Not observable here | HUMAN |'
+run_case 0 RPI-REPORT-HUMAN RPI-REPORT-ROW RPI-VERIFIED-PASS
+start_case human-not-marked
+edit_line "$report" 8 '| AC-2 | Press F2 on a physical keyboard; the panel opens | Not observable here | HUMAN |'
+run_case 1 "[RPI-REPORT-HUMAN] $verify_rel:8: Result HUMAN for AC-2 needs its plan.md criterion to start with \"Human check (<reason>): \"" \
+	"[RPI-VERIFIED-PASS] $yaml_rel: status \"verified\" requires a valid verify.md whose every Result is PASS or HUMAN (or a valid trivial skip)"
+for human_plan in blank-reason space-reason missing-text not-at-start; do
+	start_case "human-marker-$human_plan" verify/approved
+	case $human_plan in
+		blank-reason) edit_line "$plan" 6 '- AC-2: Human check (): Pressing F2 opens the panel.' ;;
+		space-reason) edit_line "$plan" 6 '- AC-2: Human check (  ): Pressing F2 opens the panel.' ;;
+		missing-text) edit_line "$plan" 6 '- AC-2: Human check (needs a physical keyboard): ' ;;
+		not-at-start) edit_line "$plan" 6 '- AC-2: Pressing F2 opens the panel. Human check (needs a physical keyboard): yes' ;;
+	esac
+	edit_line "$report" 8 '| AC-2 | Press F2; the panel opens | Not observable here | HUMAN |'
+	run_case 1 "[RPI-REPORT-HUMAN] $verify_rel:8: Result HUMAN for AC-2 needs its plan.md criterion to start with \"Human check (<reason>): \""
+done
+start_case human-marked-observed-pass
+edit_line "$plan" 6 '- AC-2: Human check (needs a physical keyboard): Pressing F2 opens the panel.'
+run_case 0 RPI-REPORT-HUMAN RPI-VERIFIED-PASS
 
 # Required scaffold files, skill metadata, and failure accumulation.
 for scaffold_file in AGENTS.md README.md scripts/check.sh scripts/rpi-check.sh .agents/rpi/WORKFLOW.md .agents/rpi/CHECKER.md .agents/rpi/hooks/pre-push; do

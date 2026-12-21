@@ -83,11 +83,13 @@ Retired rule IDs: none.
 
 - `RPI-REPORT-IMPLEMENTED-BY` Exactly one line starts with `Implemented by:` before the evidence table, with a nonblank value.
 - `RPI-REPORT-TABLE` The first table with the header `| AC ID | Method | Evidence | Result |` (cells trimmed) is the evidence table. The next line is a separator of `|`, `-`, `:`, spaces and tabs with at least one `-`. Rows run until the first line not starting with `|` (leading spaces and tabs ignored, here and in the header).
-- `RPI-REPORT-ROW` Each row has exactly 4 cells (write a literal pipe as `&#124;`), an `AC-N` ID, and nonblank Method and Evidence. The trimmed Result is exactly `PASS` or `FAIL`; these words elsewhere are ignored.
+- `RPI-REPORT-ROW` Each row has exactly 4 cells (write a literal pipe as `&#124;`), an `AC-N` ID, and nonblank Method and Evidence. The trimmed Result is exactly `PASS`, `FAIL` or `HUMAN`; these words elsewhere are ignored.
+- `RPI-REPORT-HUMAN` A `HUMAN` row is allowed only for a criterion whose text in `plan.md` starts with `Human check (<reason>): ` followed by nonblank text, where the reason is nonblank and has no parentheses: `- AC-N: Human check (<reason>): <behaviour>`.
 - `RPI-REPORT-COVERAGE` Exactly one row per criterion in `plan.md`, and no row for an undefined ID.
 - `RPI-REPORT-VERDICT` A line starting with `Overall verdict:` follows the table.
 - Note: the value after `Overall verdict:` is not checked.
-- `RPI-VERIFIED-PASS` `status: "verified"` needs a report that passes all these rules with every Result `PASS`, or a valid `trivial` Verify skip.
+- `RPI-VERIFIED-PASS` `status: "verified"` needs a report that passes all these rules with every Result `PASS` or `HUMAN`, or a valid `trivial` Verify skip.
+- Note: a `HUMAN` row is a check the approved plan leaves to a person, performed before merging; it is never `PASS`.
 
 **Spike profile**
 

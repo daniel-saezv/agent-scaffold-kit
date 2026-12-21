@@ -31,7 +31,7 @@ Every task moves through four phases, each with its own file:
 | Research | The agent explores read-only and records findings and overlapping work. | `research.md` |
 | Plan | The agent writes work items and acceptance criteria, opens a draft pull request, and waits. | `plan.md` |
 | Implement | After you approve the plan by name, the agent implements it and records deviations and attribution. | code and `log.md` |
-| Verify | A separate session checks each criterion; the pull request becomes ready only if all pass. | `verify.md` |
+| Verify | A separate session checks each criterion; the pull request becomes ready only if each one passes or is a human check the plan left to a person before merging. | `verify.md` |
 
 A task folder looks like this:
 
@@ -51,7 +51,7 @@ The full rules are in [`.agents/rpi/WORKFLOW.md`](.agents/rpi/WORKFLOW.md), whic
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.6.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.7.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
 
@@ -82,8 +82,8 @@ You can also share the [upgrade skill](skills/upgrade-rpi-kit/SKILL.md) with the
 For a manual upgrade, clone the version you want and run the preview and upgrade from that checkout.
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.6.0
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.6.0
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.7.0
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.7.0
 ```
 
 The agent upgrade preserves real task folders and previews any edits to the kit's marked blocks in project-owned files. The [upgrade reference](docs/UPGRADE.md) documents manual schema migrations.

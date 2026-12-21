@@ -174,7 +174,7 @@ has_frontmatter() {
 # Acceptance criteria (plan.md) and the Verify table (verify.md), read in
 # that order. Prints "A<TAB>path<TAB>line<TAB>rule ID<TAB>message",
 # "N<TAB>count" (defined ACs), and, when a report is given, "P<TAB>1|0"
-# (1 = table valid and all PASS).
+# (1 = table valid and every Result PASS or HUMAN).
 AC_FN='
 function ac_err(f, n, id, msg) { printf "A\t%s\t%d\t%s\t%s\n", f, n, id, msg; vbad = (f == vrel) ? 1 : vbad }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
@@ -195,6 +195,8 @@ function ac_line(line, fnr,    id, rest, n) {
 		id = line; sub(/^- /, "", id); sub(/:.*/, "", id)
 		if (id in defined) { ac_err(prel, fnr, "RPI-AC-UNIQUE", "duplicate acceptance criterion " id " (first on line " defined[id] ")"); return }
 		defined[id] = fnr; order[++nac] = id
+		rest = line; sub(/^- AC-[1-9][0-9]*: /, "", rest)
+		if (rest ~ /^Human check \([^)]*[^ \t)][^)]*\): [^[:space:]]/) human[id] = 1
 		return
 	}
 	if (acfile != 2) return
@@ -233,7 +235,8 @@ function ac_line(line, fnr,    id, rest, n) {
 			if (cell[2] == "") ac_err(vrel, fnr, "RPI-REPORT-ROW", "blank Method for " id)
 			if (cell[3] == "") ac_err(vrel, fnr, "RPI-REPORT-ROW", "blank Evidence for " id)
 			if (cell[4] == "FAIL") anyfail = 1
-			else if (cell[4] != "PASS") ac_err(vrel, fnr, "RPI-REPORT-ROW", "Result for " id " must be PASS or FAIL, found \"" cell[4] "\"")
+			else if (cell[4] == "HUMAN") { if ((id in defined) && !(id in human)) ac_err(vrel, fnr, "RPI-REPORT-HUMAN", "Result HUMAN for " id " needs its plan.md criterion to start with \"Human check (<reason>): \"") }
+			else if (cell[4] != "PASS") ac_err(vrel, fnr, "RPI-REPORT-ROW", "Result for " id " must be PASS, FAIL or HUMAN, found \"" cell[4] "\"")
 			if (id in row) ac_err(vrel, fnr, "RPI-REPORT-COVERAGE", "duplicate row for " id " (first on line " row[id] ")")
 			else { row[id] = fnr; rows++ }
 			return
@@ -751,7 +754,7 @@ EOF
 	fi
 
 	if [ "$t_status" = verified ] && [ "$ck_vskip" -eq 0 ] && [ "$ck_pass" -ne 1 ]; then
-		fail RPI-VERIFIED-PASS "$ck_yaml: status \"verified\" requires a valid verify.md whose every Result is PASS (or a valid trivial skip)"
+		fail RPI-VERIFIED-PASS "$ck_yaml: status \"verified\" requires a valid verify.md whose every Result is PASS or HUMAN (or a valid trivial skip)"
 	fi
 
 	# Spike profile checks.
