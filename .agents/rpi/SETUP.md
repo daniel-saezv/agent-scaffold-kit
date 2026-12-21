@@ -29,6 +29,7 @@ git config core.hooksPath .agents/rpi/hooks
 ## Ownership and upgrades
 
 - **Project-owned, never overwritten or removed on upgrade:** `AGENTS.md`, `README.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
+- **`scripts/check.sh`:** runs `scripts/rpi-check.sh`, then the project checks added in its project-checks section.
 - **Seeds:** generic `AGENTS.md`, `README.md` and `scripts/check.sh` under `.agents/rpi/seeds/` are copied into a repository only where the file is absent, and never overwritten on install or upgrade.
 - **Marked blocks:** the installer and the upgrader edit project-owned files only between `rpi-kit:begin <name>` and `rpi-kit:end <name>` markers: `read-first` in agent instruction files, `run-check` in `scripts/check.sh`.
   - Edits need consent: `--dry-run` previews, `--yes` approves, otherwise a terminal asks once.

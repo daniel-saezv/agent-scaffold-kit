@@ -222,3 +222,48 @@
   - The `RPI-` ID set in `scripts/rpi-check.sh` equals `origin/main`'s (48 IDs). The AC-2 file diff is empty.
   - `perf.sh` (preliminary; WI-9 repeats it): `origin/main` median 2426 ms, execve 1521 on the copy and 322 on the repository; task branch median 412 ms, execve 136 and 36.
   - `sh scripts/check.sh`, `sh scripts/test-install.sh` (72) and `sh scripts/test-upgrade.sh` (32) exit 0.
+
+### 2026-12-21: WI-9 measurement and inventory confirmation (AC-1, AC-4, AC-5, AC-17)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions:
+  - `measure-reads.sh` now also reports each reference (or "absent"), `CHECKER.md`, both seeds, the two template files AC-5 names, the longest line of `WORKFLOW.md` and of each skill, and an "All framework text" total: `AGENTS.md`, `WORKFLOW.md`, the four skills, `CHECKER.md`, the five template files, both seeds and whichever references exist. The routine read sets are unchanged, so before and after compare like for like.
+  - Inventory: three reviewers in fresh contexts checked rows 1-100, 101-200 and 201-304 against the destinations on the task branch, giving a file and line for each row. I spot-checked their citations and filled the Confirmed column with `yes` and the line. The legend says how to read it.
+  - The review found three rules not stated at their destination, and I added them:
+    - Rows 159 and 199: `BASE_SYNC=in_sync` (nothing to merge, continue) was only implied. One bullet was added to "Always" (sync) in `WORKFLOW.md`, which is now 88 lines.
+    - Row 302: that `scripts/check.sh` runs `rpi-check.sh` before the project checks was not stated. One bullet was added to "Ownership and upgrades" in `SETUP.md`, and the row's destination now names it instead of the seed `AGENTS.md`, which stays unchanged.
+  - Rows 129 and 184 are stated partly in a second place, and their destinations now name both: `PROFILES.md` for review evidence, `WORKFLOW.md` "Who drives" for following the recorded route.
+- Deviations: `WORKFLOW.md` and `SETUP.md` are WI-4/WI-5 files, edited here to fix the three gaps the confirmation found (AC-1).
+- Text, `measure-reads.sh` on an export of `origin/main` (087f873) and on the task branch:
+
+  | Figure | 0.4.4 bytes | Task branch bytes | Change |
+  |---|---|---|---|
+  | Research (routine) | 19560 | 11651 | -40% |
+  | Plan (routine) | 25012 | 13526 | -46% |
+  | Implement (routine) | 23052 | 11977 | -48% |
+  | Verify (routine) | 24117 | 12756 | -47% |
+  | + checker diagnostics (`CHECKER.md`) | 10326 | 10016 | -3% |
+  | + scope change (plan skill) | 9313 | 4265 | -54% |
+  | Full task, all phases | 46821 | 23605 | -50% |
+  | `REWORK.md` | absent | 6060 | new |
+  | `PROFILES.md` | absent | 3101 | new |
+  | `SETUP.md` | absent | 2897 | new |
+  | `seeds/README.md` | 3955 | 590 | -85% |
+  | `seeds/AGENTS.md` | 536 | 534 | -2 bytes |
+  | `_template/plan.md` | 613 | 380 | -38% |
+  | `_template/task.yaml` | 616 | 605 | -2% |
+  | All framework text | 61638 | 46803 | -24% |
+
+  Longest lines (characters), 0.4.4 to task branch: `WORKFLOW.md` 753 to 502, research 706 to 284, plan 724 to 309, implement 886 to 285, verify 727 to 337. In lines: Research 236 to 170, Plan 273 to 192, Implement 229 to 158, Verify 244 to 161, all framework text 629 to 683 (more, shorter lines).
+- Scripts, `perf.sh` back to back on an otherwise idle machine (load average 0.33), 127-folder copy, 5 runs each:
+
+  | Figure | `origin/main` (087f873) | Task branch | Change |
+  |---|---|---|---|
+  | Median time (ms) | 2373 | 373 | -84% |
+  | Runs (ms) | 2370 2213 2597 2373 2408 | 373 436 369 367 405 | |
+  | execve, copy | 1521 | 136 | -91% |
+  | execve, repository | 322 | 36 | -89% |
+  | Exit status on the copy | 0 | 0 | same |
+
+- Checks: every Confirmed cell is filled with `yes`. `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh` (242 cases, 48 rules), `sh scripts/test-install.sh` (72) and `sh scripts/test-upgrade.sh` (32) exit 0.

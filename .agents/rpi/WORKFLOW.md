@@ -18,6 +18,7 @@ All task state lives in `docs/tasks/<id>/`, never in a tool's memory or task lis
 - **Preflight.** Before any phase or revision, run `git status`. If anything is staged, unstaged or untracked, report the paths and wait without changing them.
 - **Sync.** An existing task works on its `task_branch`. Run `sh scripts/rpi-sync-check.sh --base <base_branch> --task <task_branch>` and act on its output:
   - `indeterminate` (`TASK_REMOTE` or `BASE_SYNC`): report its `*_REASON` and never claim the branch is out of sync. In Verify it blocks ("Verify blocked" in `REWORK.md`); elsewhere it does not block.
+  - `BASE_SYNC=in_sync`: nothing to merge; continue, in Verify too.
   - `BASE_SYNC=moved`: when `CHANGED_FILE` lists a planned file, inspect `git diff "$MERGE_BASE..$BASE_OID" -- <planned files>`. If the change affects the plan's work items or criteria, take "Plan route" in `REWORK.md`.
   - `BASE_SYNC=moved` without such an effect: Implement merges `FETCH_HEAD` and runs the check; Verify stops without changing files and reports that Implement should merge. A moved base is never a failed verification.
   - Never rebase or force-push an open task branch. This does not restrict how the pull request is merged.
