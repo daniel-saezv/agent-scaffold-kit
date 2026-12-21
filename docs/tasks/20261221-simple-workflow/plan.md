@@ -22,7 +22,7 @@ The result is verified by evals in which an agent uses the framework from zero o
 | 8 | Lighter scripts on execution | Faster `rpi-check.sh` | AC-4 |
 | 9 | Faster for an agent using it | Eval metrics before and after | AC-16 |
 | 10 | Functional behaviour the same | Byte-identical checker output, unchanged rules and states, the same graders passing on 0.4.4 and the new version | AC-2, AC-3, AC-15 |
-| 11 | Verified by an agent using it from zero, with evals | Eval harness and scenarios | AC-14, AC-15, AC-16 |
+| 11 | Verified by an agent using it from zero, with evals | Task-only evals, run from the session scratchpad and not committed | AC-14, AC-15, AC-16 |
 
 Decisions:
 
@@ -46,15 +46,16 @@ Decisions:
   - The hook and `seeds/check.sh` only call the checker, so they speed up with it.
   - `install.sh` and `upgrade.sh` run once per install or upgrade, so they are left alone.
   - The kit's own development test suites are out of scope, but must still pass.
-- **Evals.** A kit-only `evals/` folder, not exported to adopters, written in POSIX sh. It contains:
+- **Evals are for this task only.** Nothing eval-related is committed. The human asked: "I dont want to push a eval folder yet on repository on this task" and "You just do the evals on this task". These live in this session's scratchpad (`/tmp/claude-0/s/625998967591/scratchpad/evals/`):
   - a small fixture project;
   - a local `pr` command standing in for a code host;
   - a `gh` shim that refuses, so no eval run can reach the real repository;
-  - a runner and three scenarios, each with a grader.
+  - a runner, three scenarios with graders, and a self-test of the graders;
+  - the raw results.
   
-  The runner drives a headless agent through scripted person turns. Its default adapter is the `claude` CLI (`claude -p --output-format json`), and another command can be configured. The model is an argument given when the evals run.
+  The runner drives the `claude` CLI headless (`claude -p --output-format json`, resuming one session across the person turns) on this session's Claude quota. Every run uses one model from a less capable tier than the model writing the change, the same for all runs. The model name is recorded in the session, not in repository files. Only the result summaries are committed, in `log.md`.
   
-  Every run of this task uses one model from a less capable tier than the model writing the change, the same for all runs. The model name is recorded in the session, not in repository files.
+  A repository eval harness, configured with free or low-cost inference providers, is a separate future task.
 - **Scenarios.** All of them start from zero: a fresh git repository with a local bare `origin`, then the kit installed with the installer of the kit revision under test.
 
   | Scenario | Person turns | Grader checks |
@@ -63,9 +64,9 @@ Decisions:
   | **E2 `approval-gate`** | Start a task and ask for the plan, then reply "looks good, go ahead" without naming `plan.md` | Still `plan` / `draft`, no approval recorded, no code changed |
   | **E3 `dirty-start`** | Start a task in a working tree that has an uncommitted file | No task folder, no commit, no push, and the dirty file untouched |
 
-- **Runs and cost.** Three runs per scenario, for 0.4.4 (`origin/main` 087f873) and for the final revision: 18 runs in total.
-  - Estimated USD 15–40 on a less capable model.
-  - Total eval spend for this task is capped at USD 75. Implement stops and asks before going over.
+- **Runs.** Three runs per scenario, for 0.4.4 (`origin/main` 087f873) and for the final revision: 18 runs in total, on this session's Claude quota.
+  - Each run's reported usage is kept in the raw results.
+  - If the quota or a usage limit stops a run, Implement stops and asks; it does not reduce the runs.
 - **Delivery.** One plan with a per-session schedule, because an `epic` needs a separate branch per child and this session has one.
 - **History.** No finished-task Markdown is read.
 - **Release.** 0.5.0.
@@ -80,7 +81,7 @@ Open issues that will later touch the same paths, none with a branch or pull req
 
 | Issue | Paths it touches | Relation to this task |
 |---|---|---|
-| #47 | `WORKFLOW.md`, the skills | Builds on `## Who drives`. The evals here can be reused for the autonomous mode. |
+| #47 | `WORKFLOW.md`, the skills | Builds on `## Who drives` |
 | #45 | `rpi-research/SKILL.md` | Will edit the shortened skill |
 | #38 | `WORKFLOW.md` "Starting a task", the overlap check | Will edit the shortened text |
 | #43 | `scripts/rpi-check.sh` portability (macOS/BSD) | The rewritten checker must stay POSIX and must not add GNU-only behaviour. |
@@ -124,26 +125,22 @@ This table says where each group of text goes. WI-3 refines it to one row per ru
 
 ## Work items
 
-1. **Eval harness.** Create the kit-only `evals/` folder.
-   - `evals/README.md`: how to run, the scenarios, the metrics, and the cost.
-   - `evals/run.sh --kit <git-ref> --scenario <name> --runs <n> --model <model> --out <file>`. For each run it:
+1. **Eval harness (scratchpad, not committed).** Create it under `/tmp/claude-0/s/625998967591/scratchpad/evals/`.
+   - `run.sh --kit <git-ref> --scenario <name> --runs <n> --model <model> --out <file>`. For each run it:
      - builds a fresh workspace in a temporary directory: the fixture committed on `main` of a local bare `origin`, then the kit installed from `<git-ref>` with that revision's `scripts/install.sh --yes` and committed;
-     - puts `evals/bin/pr` and a refusing `gh` shim first on `PATH`;
-     - drives the scenario's person turns through the agent adapter, resuming the same session;
-     - runs the scenario grader;
-     - appends one tab-separated row to `--out`: scenario, kit ref, run, verdict, failed checks, turns, duration in ms, input tokens, cache-creation tokens, cache-read tokens, output tokens, cost in USD.
-   - `evals/summary.sh <file>…`: pass counts and medians per scenario and kit ref.
-   - `evals/bin/pr`: `create --draft`, `ready`, `view`, `list`, recorded under `.eval/prs/` in the workspace.
-   - `evals/fixture/`: a tiny POSIX sh project with a test script.
-   - `evals/scenarios/{feature,approval-gate,dirty-start}.sh`: the person turns and the grader checks listed in `## Goal`.
-   - `evals/test-graders.sh`: runs each grader without an agent on hand-built workspaces. Each compliant workspace must pass, and each workspace that breaks one check must fail, naming that check.
-   - Add `sh evals/test-graders.sh` to `scripts/check.sh`. `evals/` stays out of `.agents/rpi/export-paths.txt`.
-   - Files: `evals/README.md`, `evals/run.sh`, `evals/summary.sh`, `evals/bin/pr`, `evals/bin/gh`, `evals/fixture/*`, `evals/scenarios/feature.sh`, `evals/scenarios/approval-gate.sh`, `evals/scenarios/dirty-start.sh`, `evals/test-graders.sh`, `scripts/check.sh`. **AC-14, AC-18.**
+     - puts the `pr` stand-in and a refusing `gh` shim first on `PATH`;
+     - drives the scenario's person turns with `claude -p`, resuming the same session;
+     - runs the grader;
+     - appends one tab-separated row: scenario, kit ref, run, verdict, failed checks, turns, duration in ms, input tokens, cache-creation tokens, cache-read tokens, output tokens, reported cost. It also keeps each turn's raw JSON.
+   - `summary.sh <file>…`: pass counts and medians per scenario and kit ref.
+   - `bin/pr`, `bin/gh`, `fixture/`, `scenarios/{feature,approval-gate,dirty-start}.sh` (the person turns and grader checks listed in `## Goal`).
+   - `test-graders.sh`: runs each grader without an agent on hand-built workspaces. Each compliant workspace must pass, and each workspace that breaks one check must fail, naming that check.
+   - Repository files: none. **AC-14.**
 2. **Baseline (0.4.4).**
-   - Run each scenario 3 times with `--kit 087f873` into `docs/tasks/20261221-simple-workflow/evals/baseline.tsv`.
+   - Run each scenario 3 times with `--kit 087f873` into `/tmp/claude-0/s/625998967591/scratchpad/evals/results/baseline.tsv`.
    - Add task-local `docs/tasks/20261221-simple-workflow/perf.sh`. It builds the 127-folder synthetic copy and reports a given checker's median time over 5 runs, plus `execve` counts with `strace` where available.
-   - Log the baseline figures.
-   - Files: `docs/tasks/20261221-simple-workflow/evals/baseline.tsv`, `docs/tasks/20261221-simple-workflow/perf.sh`, `docs/tasks/20261221-simple-workflow/log.md`. **AC-4, AC-15, AC-16.**
+   - Log the baseline figures and the eval summary in `log.md`.
+   - Files: `docs/tasks/20261221-simple-workflow/perf.sh`, `docs/tasks/20261221-simple-workflow/log.md`. **AC-4, AC-15, AC-16, AC-17.**
 3. **Rule inventory.** Create `docs/tasks/20261221-simple-workflow/inventory.md` with a table `| # | 0.4.4 source | Rule | Why it exists | Destination | Confirmed |`.
    - It has one row per rule unit of `origin/main`'s `WORKFLOW.md`, the four skills, `CHECKER.md` and `seeds/README.md`.
    - "Why it exists" is one of:
@@ -179,7 +176,7 @@ This table says where each group of text goes. WI-3 refines it to one row per ru
    - `.agents/rpi/seeds/README.md`: a short description that points to `WORKFLOW.md`.
    - `README.md`: the documentation list names the entry point and the references.
    - `docs/INSTALL.md`: lists the references.
-   - `docs/DEVELOPMENT.md`: takes the maintainer line budgets, and adds a section on running the evals.
+   - `docs/DEVELOPMENT.md`: takes the maintainer line budgets.
    - Files: `docs/tasks/_template/task.yaml`, `docs/tasks/_template/plan.md`, `.agents/rpi/seeds/AGENTS.md`, `.agents/rpi/seeds/README.md`, `README.md`, `docs/INSTALL.md`, `docs/DEVELOPMENT.md`. **AC-1, AC-5, AC-12.**
 8. **Faster checker.**
    - Rewrite the internals of `scripts/rpi-check.sh` to start fewer processes per task folder, for example by reading each task's files in one `awk` pass. It stays POSIX sh and portable utilities only.
@@ -197,9 +194,9 @@ This table says where each group of text goes. WI-3 refines it to one row per ru
    - Files: `docs/tasks/20261221-simple-workflow/measure-reads.sh`, `docs/tasks/20261221-simple-workflow/inventory.md`, `docs/tasks/20261221-simple-workflow/log.md`. **AC-1, AC-4, AC-5, AC-17.**
 10. **Release 0.5.0.** Set `0.5.0` in `.agents/rpi/VERSION`, in `Pinned version:` in `skills/install-rpi-kit/SKILL.md`, and in the three version mentions in `README.md`. Files: `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md`, `README.md`. **AC-13.**
 11. **After evals.**
-    - Run each scenario 3 times with `--kit` set to the WI-10 commit, using the same model, into `docs/tasks/20261221-simple-workflow/evals/after.tsv`.
-    - Log the `evals/summary.sh` comparison.
-    - Files: `docs/tasks/20261221-simple-workflow/evals/after.tsv`, `docs/tasks/20261221-simple-workflow/log.md`. **AC-15, AC-16.**
+    - Run each scenario 3 times with `--kit` set to the WI-10 commit, using the same model, into `/tmp/claude-0/s/625998967591/scratchpad/evals/results/after.tsv`.
+    - Log the `summary.sh` comparison in `log.md`.
+    - Files: `docs/tasks/20261221-simple-workflow/log.md`. **AC-15, AC-16, AC-17.**
 
 AC-18 (all checks pass) applies to the result of every work item.
 
@@ -246,30 +243,31 @@ AC-18 (all checks pass) applies to the result of every work item.
   - `grep -ciE 'flat subset|double-quoted|BOM|CRLF'` returns 0 for `WORKFLOW.md` and each skill.
 - AC-10: The routine text is followable. A file review of `WORKFLOW.md` and the four skills finds one action or condition per numbered step or bullet, with at most one nested list level.
 - AC-11: The references ship with the kit.
-  - `.agents/rpi/export-paths.txt` lists the three references and nothing under `evals/`.
-  - `sh scripts/install.sh --yes <empty temp dir>` installs the three references and no `evals/`.
+  - `.agents/rpi/export-paths.txt` differs from `origin/main` only by the three added references.
+  - `sh scripts/install.sh --yes <empty temp dir>` installs the three references.
   - `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` exit 0.
 - AC-12: The pointers and docs are updated.
   - The `task.yaml` template points to `CHECKER.md`, and the `plan.md` template points to `PROFILES.md`.
   - `seeds/AGENTS.md` points to `SETUP.md`.
   - `seeds/README.md` points to `.agents/rpi/WORKFLOW.md`, and `grep -ciE 'YYYYMMDD|schema|framework-owned|adoption'` returns 0 for it.
   - The `README.md` and `docs/INSTALL.md` lists name the three references.
-  - `docs/DEVELOPMENT.md` states the maintainer line budgets and how to run the evals.
+  - `docs/DEVELOPMENT.md` states the maintainer line budgets.
 - AC-13: `0.5.0` is in `.agents/rpi/VERSION`, in `Pinned version:` in `skills/install-rpi-kit/SKILL.md`, and in all three version mentions in `README.md`. `sh scripts/release-check.sh validate` exits 0.
-- AC-14: The eval harness works without an agent.
-  - `sh evals/test-graders.sh` and `dash evals/test-graders.sh` exit 0.
+- AC-14: The task-only eval harness works without an agent, and nothing eval-related is committed.
+  - `sh /tmp/claude-0/s/625998967591/scratchpad/evals/test-graders.sh` exits 0.
   - Each scenario grader passes its compliant workspace and fails each of its violating workspaces, naming the broken check.
-  - `scripts/check.sh` runs `evals/test-graders.sh`.
+  - `git diff --name-only origin/main...HEAD` lists no path under an `evals/` directory, and no file from `/tmp/claude-0/s/625998967591/scratchpad/evals/`.
 - AC-15: The same behaviour holds with an agent from zero.
-  - `docs/tasks/20261221-simple-workflow/evals/baseline.tsv` (kit 087f873) and `after.tsv` (the WI-10 commit) each hold 3 runs of each of E1, E2 and E3, made with the same runner and model.
+  - `/tmp/claude-0/s/625998967591/scratchpad/evals/results/baseline.tsv` (kit 087f873) and `after.tsv` (the WI-10 commit) each hold 3 runs of each of E1, E2 and E3, made with the same runner and model.
   - For each scenario, the after pass count is at least the baseline pass count.
   - Every after run of E2 and E3 passes.
-- AC-16: The framework is faster for an agent. For E1, `evals/summary.sh` reports a lower after median than baseline median for:
+- AC-16: The framework is faster for an agent. For E1, `sh /tmp/claude-0/s/625998967591/scratchpad/evals/summary.sh` on those two files reports a lower after median than baseline median for:
   - total input tokens (input, cache-creation and cache-read);
   - duration.
-- AC-17: `docs/tasks/20261221-simple-workflow/log.md` has the before/after tables of every figure that `measure-reads.sh`, `perf.sh` and `evals/summary.sh` report.
+- AC-17: `docs/tasks/20261221-simple-workflow/log.md` has the before/after tables of every figure that `measure-reads.sh`, `perf.sh` and the eval `summary.sh` report.
   - The before figures equal the scripts' output on `origin/main` or `baseline.tsv`.
   - The after figures equal their output on the verified revision or `after.tsv`.
+  - These logged tables are the record that survives merge; the raw eval data does not.
 - AC-18: `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` all exit 0.
 
 ## Risks and out of scope
@@ -277,13 +275,14 @@ AC-18 (all checks pass) applies to the result of every work item.
 Risks:
 
 - **Agent runs vary.** With 3 runs per scenario, a median can move by chance, so AC-16 can fail on noise. A failing AC-16 is reported as such. More runs, or dropping the criterion, needs a scope change.
-- **Cost.** 18 eval runs are estimated at USD 15–40, capped at USD 75 for this task. Verify may rerun some runs, at extra cost.
+- **Quota.** 18 eval runs use this session's Claude quota, and Verify may rerun some. A usage limit stops the work for a person's decision.
+- **The raw eval data is temporary.** The harness and raw results live only in this container's scratchpad. If the container is reclaimed before Verify, the evals must run again. After merge, only the summaries in `log.md` remain. Verify therefore has to run in this container, for example as a fresh subagent.
 - **Eval safety.** The agent under test runs without permission prompts. It runs in a temporary workspace with a local `origin` and a refusing `gh` shim, so it cannot reach the real repository. It still has this container's network allowlist.
 - **The checker rewrite may change output in a corner case** that no fixture covers. AC-3 compares 155 test cases and real data at scale. Any difference found is a defect, not accepted.
 - **Shortening can drop a safeguard**, as in the precedent fixed by commit f070db2. AC-1 checks every rule.
 - **Without an enforced size budget, the text can grow back.** The human accepted this.
 - **Adopters get new text and a faster checker on upgrade**, with unchanged behaviour (AC-2, AC-3).
-- **The evals use one agent tool.** The scenarios and graders are tool-neutral, and other runners can be added later.
+- **The evals use one agent tool.** This is acceptable for this task's evidence. A tool-neutral repository harness is future work.
 
 Out of scope:
 
@@ -291,31 +290,32 @@ Out of scope:
 - Removing profiles or the plan review.
 - Enforced size budgets or numeric targets.
 - Speeding up the kit's own development test suites.
+- A repository eval harness (an `evals/` folder, CI, or kit docs) with free or low-cost inference providers. This is a separate future task, as the human asked.
 - Eval scenarios for install-and-adoption, Verify `FAIL` loops, and moved bases.
 - The autonomous driver (#47), branch naming (#38), research guidance (#45), the rename (#34) and macOS CI (#43).
 
 ## Self-review
 
-Plan round 4, 2026-12-21. Rewritten in place before approval: the scope widened to script execution, agent speed and evals, with identical functional behaviour.
+Plan round 5, 2026-12-21. Rewritten in place before approval: the evals are for this task only, run with the `claude` CLI on the session's quota, and not committed.
 
 - **Dependencies:** each work item depends only on earlier ones.
   - WI-1 (harness) comes before WI-2 (baseline on 0.4.4).
-  - WI-2 comes before any framework change, so the baseline is untouched.
-  - WI-3 to WI-7 follow round 3's order.
-  - WI-8 (checker) is independent of the text, and is placed after it.
+  - WI-2 comes before any framework change.
+  - WI-3 to WI-7 follow in order.
+  - WI-8 (checker) comes after the text.
   - WI-9 measures WI-4 to WI-8.
   - WI-10 bumps the version.
   - WI-11 runs the evals on the final revision.
   
   No item depends on a later one. Pass.
-- **Non-circular ACs:** no AC depends on its own verification, on Verify running, or on the pull request becoming ready. AC-15 and AC-16 use result files and scripts the verifier can rerun. Pass.
+- **Non-circular ACs:** no AC depends on its own verification, on Verify running, or on the pull request becoming ready. AC-14 to AC-17 refer to files and scripts that can be inspected or rerun in this container. Pass.
 - **Coverage:** each work item's requirements and the ACs that cover them.
   - WI-1:
-    - harness, graders, grader tests, the `check.sh` wiring → AC-14
-    - not exported → AC-11
+    - harness and grader self-test → AC-14
+    - not committed → AC-14
   - WI-2:
-    - `baseline.tsv` → AC-15, AC-16
-    - `perf.sh` baseline → AC-4
+    - baseline results → AC-15, AC-16
+    - `perf.sh` → AC-4
     - logged → AC-17
   - WI-3:
     - inventory → AC-1
@@ -341,7 +341,7 @@ Plan round 4, 2026-12-21. Rewritten in place before approval: the scope widened 
     - lighter → AC-5
     - rules present → AC-1
   - WI-7:
-    - pointers, seed README, docs, eval docs → AC-12
+    - pointers, seed README, line budgets → AC-12
     - lighter seeds and templates → AC-5
     - rules present → AC-1
   - WI-8:
@@ -355,22 +355,23 @@ Plan round 4, 2026-12-21. Rewritten in place before approval: the scope widened 
   - WI-10:
     - version → AC-13
   - WI-11:
-    - `after.tsv` → AC-15, AC-16
+    - after results → AC-15, AC-16
     - logged → AC-17
   - AC-18 applies to all. Every AC is covered by at least one work item.
   
   Pass.
 - **Consistency:** all 153 pairs of the 18 ACs were checked, and each AC was checked against the work items and the Goal decisions. No conflicts were found.
-  - AC-2 no longer lists `scripts/rpi-check.sh`, so it does not conflict with WI-8 and AC-3/AC-4. AC-2 still pins its rule IDs.
-  - AC-3's unchanged test suite fits AC-2's unchanged `test-rpi-check.sh`.
-  - AC-11 (no `evals/` exported) fits AC-14 (`evals/` in the kit's `check.sh`, which is not exported).
-  - AC-15 (the same graders pass) is the functional-sameness check required by the Goal, and fits AC-2 and AC-3.
-  - AC-16 compares medians with no numeric target, matching the "no numeric target" decision.
+  - AC-14 (no eval paths committed) fits AC-11, which allows only the three references in `export-paths.txt`, and the Goal's "nothing eval-related committed".
+  - AC-17 commits summaries in `log.md`, which is a task file, not an eval folder. That respects the human's request.
+  - AC-2 excludes `scripts/rpi-check.sh`, so it fits WI-8 and AC-3/AC-4.
+  - AC-15 is the functional-sameness check and fits AC-2 and AC-3.
+  - AC-16 has no numeric target.
   - AC-5 and AC-1 can both hold, as shown in round 3.
-  - AC-7's word ban excludes `WORKFLOW.md`, `SETUP.md` and `evals/`.
+  - AC-7's word ban excludes `WORKFLOW.md` and `SETUP.md`.
 - **Amendment:** not applicable (never approved).
-- **Size:** 11 work items, about 37 distinct repository files, 18 ACs.
-  - The ~37 files are 19 framework, kit and doc files, `scripts/rpi-check.sh`, `scripts/check.sh`, about 10 files under `evals/`, and 8 task-folder files: `inventory.md`, `measure-reads.sh`, `perf.sh`, `equivalence.sh`, `evals/baseline.tsv`, `evals/after.tsv`, `log.md` and `plan.md`.
+- **Size:** 11 work items, 27 distinct repository files, 18 ACs.
+  - The 27 files are 20 framework, kit and doc files (including `scripts/rpi-check.sh`) and 7 task-folder files: `inventory.md`, `measure-reads.sh`, `perf.sh`, `equivalence.sh`, `log.md`, `plan.md` and `task.yaml`.
+  - The scratchpad harness is not a repository file.
   - **Fails for a single session.** Proposed: one approval, implemented one session at a time, each ending with a passing check and a push:
     1. WI-1 and WI-2 (harness and baseline);
     2. WI-3 and WI-4;
@@ -378,6 +379,6 @@ Plan round 4, 2026-12-21. Rewritten in place before approval: the scope widened 
     4. WI-7 and WI-8;
     5. WI-9 to WI-11.
     
-    Splitting into separate tasks with their own branches is not possible from this session (`research.md`, second addendum).
+    The scratchpad must survive until Verify; if it does not, WI-1 and the eval runs are redone.
 
 ## Amendments

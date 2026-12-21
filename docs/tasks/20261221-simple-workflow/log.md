@@ -74,3 +74,21 @@
   - 18 ACs: new AC-3 (equivalence), AC-4 (faster checker), AC-14 (graders), AC-15 (same behaviour with an agent from zero), AC-16 (faster for an agent).
 - Self-review: dependencies pass; non-circular pass; coverage mapped for WI-1 to WI-11 (pass); consistency 153 pairs of 18 ACs checked, 0 conflicts. Size: 11 work items, about 37 files, 18 ACs. It fails for a single session; one approval with five sessions is proposed.
 - Independent plan review: not requested.
+
+### 2026-12-21: Plan round 5 (scope change before approval)
+
+- Trigger (quoted human requests):
+  - "Use the eval only here for this task using claude cuota usage, the evals configured in repository can be done on another task with configured free or lightcost providers for inference"
+  - "I dont want to push a eval folder yet on repository on this task"
+  - "You just do the evals on this task"
+- Preflight: clean working tree. Sync check reported `TASK_REMOTE=in_sync` and `BASE_SYNC=in_sync`. Overlap recheck: the only open pull request is #48. The checker scans only top-level `*.md` in a task folder (`scripts/rpi-check.sh:468`).
+- Research impact: none.
+- Changes, rewritten in place (never approved):
+  - The eval harness, fixture, graders and raw results move to this session's scratchpad (`/tmp/claude-0/s/625998967591/scratchpad/evals/`) and are never committed. Only eval summaries are committed, in `log.md`.
+  - The runner uses the `claude` CLI on the session's Claude quota.
+  - Removed: the `evals/` folder, the `scripts/check.sh` wiring and the eval section of `docs/DEVELOPMENT.md`.
+  - Replaced the USD cap with: stop and ask if a usage limit is hit.
+  - AC-14 now also requires that no eval path is committed.
+  - The repository eval harness with free or low-cost providers is listed as a separate future task.
+- Self-review: dependencies pass; non-circular pass; coverage mapped for WI-1 to WI-11 (pass); consistency 153 pairs of 18 ACs checked, 0 conflicts. Size: 11 work items, 27 repository files, 18 ACs. It fails for a single session; one approval with five sessions is proposed.
+- Independent plan review: not requested.
