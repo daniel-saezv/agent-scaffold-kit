@@ -207,6 +207,25 @@ for shell in sh dash; do
 	assert_contains "same version ($shell)" "$(cat "$suite/out")" "nothing changed"
 	assert_eq "same version unchanged ($shell)" "$(snapshot "$suite/same-$shell")" "$same_before"
 
+	# AC-3/AC-7: dry-run changes nothing; same-version reruns apply consented marked-block edits.
+	cases=$((cases + 1))
+	new_project "dry-block-$shell" 0.0.1
+	target="$suite/dry-block-$shell"
+	before=$(snapshot "$target")
+	"$shell" "$upgrader" --dry-run "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "upgrade dry-run ($shell)" "expected exit 0"
+	assert_eq "upgrade dry-run unchanged ($shell)" "$(snapshot "$target")" "$before"
+	assert_contains "upgrade dry-run plan ($shell)" "$(cat "$suite/out")" "Dry run: nothing changed"
+
+	cases=$((cases + 1))
+	new_project "same-block-$shell" "$version"
+	target="$suite/same-block-$shell"
+	printf 'old rules\n<!-- rpi-kit:begin read-first -->\nold text\n<!-- rpi-kit:end read-first -->\n' > "$target/AGENTS.md"
+	printf '#!/bin/sh\nold check\n# rpi-kit:begin run-check\nold body\n# rpi-kit:end run-check\nexit 0\n' > "$target/scripts/check.sh"
+	"$shell" "$upgrader" --yes "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "same-version block rerun ($shell)" "expected exit 0"
+	grep -Fq 'Before doing anything else, read .agents/rpi/WORKFLOW.md.' "$target/AGENTS.md" || fail_case "same-version read-first ($shell)" "read-first block was not updated"
+	grep -Fq 'sh "$(dirname -- "$0")/rpi-check.sh"' "$target/scripts/check.sh" || fail_case "same-version run-check ($shell)" "run-check block was not updated"
+	assert_contains "same-version rerun framework ($shell)" "$(cat "$suite/out")" "no framework replacements or migrations"
+
 	# Symlinked task paths must be refused before any framework replacement.
 	cases=$((cases + 1))
 	new_project "task-symlink-$shell" 0.0.1
@@ -231,7 +250,7 @@ for shell in sh dash; do
 	grep -q 'rpi-kit:begin read-first' "$target/CLAUDE.md" || fail_case "blocks setup ($shell)" "fixture has no block"
 	claude_before=$(cksum < "$target/CLAUDE.md")
 	"$shell" "$upgrader" "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "blocks upgrade ($shell)" "upgrader exited non-zero: $(cat "$suite/err")"
-	assert_contains "blocks reported ($shell)" "$(cat "$suite/out")" "block present (kept as is): CLAUDE.md read-first"
+	assert_contains "blocks reported ($shell)" "$(cat "$suite/out")" "present: CLAUDE.md read-first"
 	assert_eq "blocks unchanged ($shell)" "$(cksum < "$target/CLAUDE.md")" "$claude_before"
 	new_project "badblocks-$shell" 0.0.1
 	target="$suite/badblocks-$shell"
