@@ -25,3 +25,14 @@ What changed (never approved, so rewritten in place as "Plan route" in `.agents/
 - `research.md`: dated addendum on the checker rules, linking `HUMAN` to the plan, finished-report validity, "Verify blocked" and the release steps.
 - `plan.md`: replaced the stop-and-new-session human check with a `HUMAN` Result marked by the plan (`Human check (<reason>): `) and allowed by the checker (new `RPI-REPORT-HUMAN`, widened `RPI-REPORT-ROW` and `RPI-VERIFIED-PASS`); added the `0.7.0` release; work items 5 -> 7, files 7 -> 13, criteria 9 -> 12; risks and self-review redone. The fixed instruction and `Started with:` are unchanged.
 - Overlap recheck: only this task's pull request (#58) is open.
+
+## Approval (2026-12-21)
+
+Approval: daniel-saezv in the chat of this session, replying "Approve the plan" to the question "Approve docs/tasks/20261221-verify-observed-behaviour/plan.md?", for plan revision 1 (commit 9df037e).
+
+> Approve the plan
+
+## Implement (2026-12-21)
+
+- Implemented by: claude-code / claude-opus-5-5
+- WI-1: checker accepts `HUMAN` only for criteria marked `Human check (<reason>): `; tests added under `sh` and `dash`.
