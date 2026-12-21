@@ -14,7 +14,9 @@ List overlapping paths and open tasks or pull requests, or `none`.
 
 ## Acceptance criteria
 
-- AC-1: <objectively checkable criterion>
+- AC-1: <observable behaviour: doing X shows Y>
+
+<!-- A criterion this environment cannot observe: - AC-N: Human check (<reason>): <behaviour>. Running the app, commands or scripts, or calling the code is never a reason. -->
 
 ## Risks and out of scope
 
