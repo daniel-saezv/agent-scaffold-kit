@@ -42,3 +42,18 @@
 - Research impact: no research impact.
 - What changed: Added `## Amendments` subsection `2026-12-21: Bump kit version for framework-owned changes` (WI-2 touching `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md`, and `README.md`) and `AC-3` to `docs/tasks/20261221-template-without-verify/plan.md`. Self-review counts: 2 work items, 5 files, 3 ACs.
 - Check results: `sh scripts/check.sh` passed (exit 0).
+
+### 2026-12-21 (Approval of amended plan)
+
+- Approval: "I approve the plan" (in response to the prompt naming the amended `docs/tasks/20261221-template-without-verify/plan.md`)
+- Approved by: `daniel-saezv (chat)` on `2026-12-21`.
+
+### 2026-12-21 (WI-2)
+
+- Work item: WI-2 (AC-3)
+- Implemented by: GitHub Copilot CLI / gemini-helium
+- Preflight: Clean worktree on `task/20261221-template-without-verify` (`38cb047`).
+- Sync: `sh scripts/rpi-sync-check.sh --base main --task task/20261221-template-without-verify` returned `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`, `BASE_OID=58c24424a1c943bfd506d45714f8775db8690764`.
+- Actions: Bumped version from `0.4.3` to `0.4.4` in `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md` (`Pinned version:`), and `README.md` (`--branch v0.4.4` and both `scripts/upgrade.sh` examples). Set `task.yaml` to `implement` / `approved` with attribution.
+- Deviations: None.
+- Check results: `sh scripts/release-check.sh validate`, `sh scripts/release-check.sh framework 58c24424a1c943bfd506d45714f8775db8690764`, `sh scripts/check.sh`, and `sh scripts/test-install.sh` (72 cases) all passed (exit 0).
