@@ -235,3 +235,59 @@ The check ran on 2026-12-21 against `origin` and found no conflicting branches o
 5. **Who drives.** Should this task include a "Who drives" section that describes today's human-driven mode only, leaving the autonomous driver to #47?
 6. **History.** May the plan read the targeted failure records of the finished `20261220-checker-context-budget` task? These would be its failing Verify evidence in `log.md`, to see exactly which safeguards its verifier missed. `WORKFLOW.md:69` forbids loading verified task Markdown unless the human explicitly references the task. The commit diff (f070db2) gives the outline without it.
 7. **Version.** Release as 0.5.0 (minor: what every agent reads changes; no schema or checker change)?
+
+## Addendum (2026-12-21): the whole framework, not only the workflow and skills
+
+The human widened the scope: "make all the framework more lightweight, with all the constraints specified on the issue (not the 50%)". They also chose to keep `trivial`, `spike`, `epic` and the optional plan review, moving their rules out of the routine reads instead of removing them.
+
+**Framework-owned text beyond `WORKFLOW.md` and the skills** (bytes from `wc -c`):
+
+| File | Bytes | Read by |
+|---|---|---|
+| `.agents/rpi/CHECKER.md` | 10326 | Agents fixing a checker failure. 9 of its lines are over 300 characters. |
+| `.agents/rpi/seeds/README.md` | 3955 | People, and agents in an adopting project (it says "Read `AGENTS.md` and `.agents/rpi/WORKFLOW.md`"). |
+| `.agents/rpi/seeds/AGENTS.md` | 536 | Agents in an adopting project |
+| `docs/tasks/_template/*` | 2046 in total | Agents, every task |
+| `.agents/rpi/hooks/pre-push` | 1568 | Code, not instruction text |
+| `scripts/rpi-check.sh` | 29358 | Code, not instruction text |
+| `scripts/rpi-sync-check.sh` | 5670 | Code, not instruction text |
+| `scripts/test-rpi-check.sh` | 53704 | Code, not instruction text |
+
+**The seed README restates the workflow, and has drifted.** Adopters get `.agents/rpi/seeds/README.md` as their `README.md` when they have none.
+
+- It repeats the phases, task IDs, ownership and the adoption exception.
+- It still says to copy all of `docs/tasks/_template/`, which is the step that issue #37 fixed (`seeds/README.md:20`).
+- It describes the 0.2.0 schema migration (`:22`).
+- It lists `scripts/test-rpi-check.sh` as framework-owned and replaced on upgrade (`:28`), but that script is not exported (`.agents/rpi/export-paths.txt`).
+
+This is the cost of duplication: copies drift. A README that points to `WORKFLOW.md` instead of restating it removes that risk.
+
+**Checker diagnostics already state the fix.** A sample run on a deliberately broken copy printed lines such as:
+
+```text
+FAIL: [RPI-APPROVER-FORMAT] …: approved_by "x" must be "<user> (<where approved>)", … e.g. "jane.doe_2 (chat)"
+FAIL: [RPI-VERIFY-PHASE-ONLY] …: verify.md is only allowed in the verify phase
+FAIL: [RPI-REPORT-COVERAGE] …/verify.md:8: missing row for AC-2
+```
+
+The format rules therefore need no long explanation in the routine text. `CHECKER.md` can stay the place where they are described, briefly.
+
+**Feature usage.** These counts come from `task.yaml` fields only, without reading verified Markdown. All 26 task folders here have:
+
+- `type: "change"`;
+- blank `research_skipped_reason` and `verify_skipped_reason`;
+- blank `plan_review_tool`.
+
+The `trivial`, `spike` and `epic` profiles and the optional plan review were never used here. Adopters may use them. As decided, they stay working and move to on-demand text.
+
+**The code stays out of scope.** The checker scripts and the hook are code that agents run, not text they read routinely. With every rule kept and the diagnostics already self-explanatory, changing that code would add risk without making anything lighter to read.
+
+**The issue's constraints, as checkable outcomes:**
+
+1. **Simple but still preventing seen failures:** every rule is kept and placed once.
+2. **Followable by less capable models:** one action or condition per step, with at most one level of nesting, in the routine files.
+3. **Every rule earns its place:** each inventory row names why the rule exists. That is a seen failure from §4, a core guarantee (approval gate, independent Verify, base-branch safety, files-only state), or a checker rule.
+4. **Rare cases read only when they apply:** the trigger table plus the references.
+5. **No long explanations of what the checker enforces:** the format details live only in `CHECKER.md`.
+6. **What from who:** the `## Who drives` section.
+7. **Measured before and after:** `measure-reads.sh`, extended to every framework text file.
