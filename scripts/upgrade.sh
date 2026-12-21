@@ -189,6 +189,7 @@ RF_END='<!-- rpi-kit:end read-first -->'
 RC_BEGIN='# rpi-kit:begin run-check'
 RC_END='# rpi-kit:end run-check'
 RF_TEXT='Before doing anything else, read .agents/rpi/WORKFLOW.md. Do not edit files or run git commands until you have read it.'
+RC_TEXT='sh "$(dirname -- "$0")/rpi-check.sh" "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)" || { printf '"'"'FAIL: workflow check: scripts/rpi-check.sh\n'"'"' >&2; exit 1; }'
 
 read_block_body() {
 	rb_file=$1
@@ -268,7 +269,7 @@ if [ -f "$TARGET/scripts/check.sh" ]; then
 		present)
 			body="$STAGE/run-check-body"
 			read_block_body "$TARGET/scripts/check.sh" "$RC_BEGIN" "$RC_END" "$body"
-			if grep -q -F 'sh "$(dirname -- "$0")/rpi-check.sh"' "$body"; then
+			if [ "$(cat "$body")" = "$RC_TEXT" ]; then
 				emit_block run-check scripts/check.sh present
 			else
 				emit_block run-check scripts/check.sh update
@@ -445,8 +446,7 @@ apply_run_check_block() {
 	ar_file=$TARGET/scripts/check.sh
 	ar_new="$STAGE/run-check.new"
 	if [ "$ar_action" = update ]; then
-		RC_BODY='sh "$(dirname -- "$0")/rpi-check.sh" "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)" || { printf '"'"'FAIL: workflow check: scripts/rpi-check.sh\n'"'"' >&2; exit 1; }'
-		awk -v b="$RC_BEGIN" -v e="$RC_END" -v text="$RC_BODY" '
+		awk -v b="$RC_BEGIN" -v e="$RC_END" -v text="$RC_TEXT" '
 			index($0,b) { print; print text; skip=1; next }
 			index($0,e) { print; skip=0; next }
 			!skip { print }

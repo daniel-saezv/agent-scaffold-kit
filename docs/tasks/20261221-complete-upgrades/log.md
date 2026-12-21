@@ -48,6 +48,16 @@
 - Deviations: none.
 - Check results: `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh`, and `sh scripts/test-upgrade.sh` all passed.
 
+### 2026-12-21 (Automatic repair cycle)
+
+- Work item: defect repair for AC-5 and AC-10
+- Implemented by: GitHub Copilot CLI / gemini-helium
+- Automatic repair cycle: 1 of 2
+- Preflight: task branch is `implement` / `approved`; Verify found AC-5 and AC-10 failing against the unchanged approved plan.
+- Actions: changed `scripts/upgrade.sh` to compare a run-check block against the exact canonical `RC_TEXT`, and corrected `docs/DEVELOPMENT.md` so upgrade no longer is described as never rewriting marked blocks.
+- Deviations: no plan or acceptance-criteria edits.
+- Check results: `sh scripts/check.sh` and `sh scripts/test-upgrade.sh` passed.
+
 ### 2026-12-21 (plan draft)
 
 - Work item: plan (draft)
