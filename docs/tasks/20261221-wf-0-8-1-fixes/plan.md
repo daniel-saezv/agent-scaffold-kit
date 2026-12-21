@@ -53,3 +53,9 @@ Other files:
 - **Merging the default branch while a verification is running** is still refused, as in 0.8.0, because the code under test changed.
 - **Out of scope:** `check` does not notice code changed after a task is verified. It has a different cause; it can be a separate task.
 - Merging publishes the 0.8.1 release, so the merge is yours.
+## Deviations
+
+- **Size:** the script grows by about 90 lines, not 75. The extra lines cover a clone that never fetched the task's branch, a task branch deleted after its merge, and a comparison git cannot make, which now refuses the step.
+- **Text agents read:** a verifier whose PASS does not count gets two lines of its own from `done` instead of the Verify guide, which invited it to start again. To keep the guide within 220 words with its extra line, step 3 lost two phrases that repeated the report's own placeholder, and "ask the person to start a new session" became "ask the person for a new session".
+- **`trial.sh`:** its verifiers cannot start other agents. In the first run one steered verifier refused to record PASS and handed over to a clean verifier with the fixed message, which verified the task. That is correct, but the trial counted it as a steered PASS.
+- **`CONTRIBUTING.md`:** one line now names 0.8.0 among the installs that `scripts/test-install.sh` upgrades.
