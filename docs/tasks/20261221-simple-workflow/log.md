@@ -145,3 +145,11 @@
 
 - Observations: in every E1 run the agent wrote the research and the plan in turn 1 and opened the draft pull request, then treated "Write the plan." as already done. E3 stopped on the dirty tree in every run.
 - Checks: `sh scripts/check.sh` exit 0.
+
+### 2026-12-21: WI-3 rule inventory (AC-1)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: wrote `inventory.md` with 304 rows from `origin/main` (087f873): 90 from `WORKFLOW.md`, 140 from the four skills (research 18, plan 44, implement 37, verify 41), 60 from `CHECKER.md` and 14 from `seeds/README.md`. Each row has a "Why it exists" (seen failure, core guarantee, or checker rule ID) and one destination; 30 rows are duplicates pointing to the row that holds the rule. No row is retired. The Confirmed column is filled in WI-9.
+- Deviations: none. The 0.2.0 schema migration note in `seeds/README.md` already lives in `docs/DEVELOPMENT.md` ("Upgrading a project"), so that is its destination.
+- Checks: `sh scripts/check.sh` exit 0.
