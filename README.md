@@ -84,7 +84,8 @@ An upgrade replaces only the files the kit owns. Your `AGENTS.md`, `README.md`, 
 
 - [Installing](docs/INSTALL.md): every installer option, existing agent setups, hooks, and the agent install skill.
 - [Upgrading](docs/UPGRADE.md): what an upgrade changes and when it refuses.
-- [Workflow rules](.agents/rpi/WORKFLOW.md): phases, task state, approval, and ownership.
+- [Workflow rules](.agents/rpi/WORKFLOW.md): the entry point your agent reads first: phases, the rules that always apply, the lifecycle, and who drives each step.
+- On-demand references, read only when they apply: [REWORK.md](.agents/rpi/REWORK.md) (going back, failed or blocked Verify, plan changes), [PROFILES.md](.agents/rpi/PROFILES.md) (`trivial`, `spike` and `epic` tasks, plan review), [SETUP.md](.agents/rpi/SETUP.md) (adoption task, hooks, upgrades), and [CHECKER.md](.agents/rpi/CHECKER.md) (checker rules and file formats).
 - [Development guide](docs/DEVELOPMENT.md): how the kit itself is built, tested, and released.
 
 ## Getting help and contributing

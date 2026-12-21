@@ -188,3 +188,18 @@
   - Compound steps were split so each numbered step holds one action or condition; nested lists go one level deep.
 - Deviations: none.
 - Checks: for each skill, `grep -ciE 'human|subagent|sub-agent'`, `grep -c 'BASE_SYNC='`, `grep -ciE 'spike|epic|trivial|adoption'` and `grep -ciE 'flat subset|double-quoted|BOM|CRLF'` are 0; every quoted citation in the skills and references names an existing heading. `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh` (242 cases, 48 rules), `sh scripts/test-install.sh` (72) and `sh scripts/test-upgrade.sh` (32) exit 0.
+
+### 2026-12-21: WI-7 templates, seeds and docs (AC-1, AC-5, AC-12)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions:
+  - `docs/tasks/_template/task.yaml`: the comment points to `CHECKER.md` (616 to 605 bytes).
+  - `docs/tasks/_template/plan.md`: the three profile comments became one pointer to `PROFILES.md` (613 to 380 bytes).
+  - `.agents/rpi/seeds/AGENTS.md`: the check exception points to `SETUP.md`.
+  - `.agents/rpi/seeds/README.md`: a short description that points to `WORKFLOW.md` (3955 to 590 bytes); its rule copies are covered by inventory rows 291-304.
+  - `README.md`: the documentation list names `WORKFLOW.md` as the entry point and the four references.
+  - `docs/INSTALL.md`: "What gets installed" lists the three new references.
+  - `docs/DEVELOPMENT.md`: takes the maintainer line budgets (`WORKFLOW.md` is 87 lines, the skills 35-58).
+- Deviations: in `docs/DEVELOPMENT.md` (a planned file) the sentence that kept "routine state syntax" in `WORKFLOW.md` now says file formats live in `CHECKER.md`, because WI-4 moved them there.
+- Checks: `grep -ciE 'YYYYMMDD|schema|framework-owned|adoption'` is 0 for the seed README. `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh` and `sh scripts/test-upgrade.sh` exit 0.

@@ -25,6 +25,8 @@ Modify framework-owned files only in a dedicated workflow task, following `.agen
 - `scripts/rpi-check.sh`
 - `scripts/test-rpi-check.sh`
 
+Keep `.agents/rpi/WORKFLOW.md` to at most 160 physical lines and each `.agents/skills/rpi-*/SKILL.md` to at most 80 physical lines, including frontmatter and blank lines. These budgets are guidance only. Rare cases belong in the on-demand references (`REWORK.md`, `PROFILES.md`, `SETUP.md`) and file formats in `CHECKER.md`, so the routine reads stay short.
+
 Before finishing any phase or opening a pull request, run the four deduplicated verification commands:
 
 ```sh
@@ -51,7 +53,7 @@ Repository ruleset and Actions settings APIs return HTTP `403` to agents, so a h
 
 ### Checker rule IDs
 
-Every rule that `scripts/rpi-check.sh` enforces has a stable ID (`RPI-...`). The ID is printed in each rule's diagnostics as `FAIL: [<ID>] ...` and documented at the start of the rule's bullet in `.agents/rpi/CHECKER.md`. Add or change detailed rules only in that reference; keep routine state syntax and lifecycle instructions in `.agents/rpi/WORKFLOW.md`. Adding a rule to `scripts/rpi-check.sh` requires all of the following:
+Every rule that `scripts/rpi-check.sh` enforces has a stable ID (`RPI-...`). The ID is printed in each rule's diagnostics as `FAIL: [<ID>] ...` and documented at the start of the rule's bullet in `.agents/rpi/CHECKER.md`. Add or change detailed rules and file formats only in that reference; keep the lifecycle and routine instructions in `.agents/rpi/WORKFLOW.md`. Adding a rule to `scripts/rpi-check.sh` requires all of the following:
 
 - a new ID passed to `fail` (or to the awk `err` helpers), never a renamed or reused one;
 - a bullet for it in `.agents/rpi/CHECKER.md` starting with the ID in backticks;
