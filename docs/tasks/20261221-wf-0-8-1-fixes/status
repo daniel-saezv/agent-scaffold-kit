@@ -1,4 +1,4 @@
-phase=verify
+phase=verified
 mode=human
 merge=no
 base=main
