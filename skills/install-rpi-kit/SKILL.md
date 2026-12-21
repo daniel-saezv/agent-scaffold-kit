@@ -5,7 +5,7 @@ description: "Install the rpi-kit Research, Plan, Implement, Verify workflow int
 
 # Install rpi-kit
 
-Pinned version: 0.5.2
+Pinned version: 0.6.0
 
 Default source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v<version>`.
 
@@ -19,7 +19,7 @@ Default source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v
 ## Steps
 
 1. **Fetch the pinned kit.** Create an empty temporary directory outside the target. Default to `git clone --depth 1 --branch v<version> <source> <kit>`; for a named full commit hash, clone normally and detach at that hash, asking for the version to hold. A named local checkout is acceptable only as a clone. Stop if the tag or expected version is missing or mismatches `.agents/rpi/VERSION`.
-2. **Preflight the target.** It must be a git repository, have a clean working tree, and have a resolvable `origin` base branch. Record the starting branch. If an existing `.agents/rpi/VERSION` is present, report the installed version and direct the human to `sh scripts/upgrade.sh <target> <version>` run from the pinned kit checkout; stop without changing the target.
+2. **Preflight the target.** It must be a git repository, have a clean working tree, and have a resolvable `origin` base branch. Record the starting branch. If `.agents/rpi/VERSION` is present, report the installed version and link to the [upgrade skill](https://github.com/daniel-saezv/agent-scaffold-kit/blob/main/skills/upgrade-rpi-kit/SKILL.md). Stop the install with the target unchanged.
 3. **Create and fetch.** Fetch the resolved base branch and create `rpi-kit/install-<version>` from `FETCH_HEAD`. Stop if the branch name already exists.
 4. **Dry-run.** Run `sh <kit>/scripts/install.sh --dry-run <target>` and show the complete output. Any non-zero exit is a refusal.
 5. **Ask for one explicit approval.** Ask: "Install rpi-kit <version> into <target> as summarized above, including every listed existing-file edit and local git hook setting?" Wait. This is the only approval step.

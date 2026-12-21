@@ -1,8 +1,20 @@
 # Upgrading agent-scaffold-kit
 
-This is the full reference for `scripts/upgrade.sh`. Installation is described in [INSTALL.md](INSTALL.md).
+To set up the kit for the first time, see [INSTALL.md](INSTALL.md).
 
-## Upgrade
+## Ask an agent
+
+From the repository you want to upgrade, ask your agent:
+
+```text
+Upgrade agent-scaffold-kit in this repository.
+```
+
+You can also give it the [upgrade skill](../skills/upgrade-rpi-kit/SKILL.md). The agent reads the installed version, finds the latest stable GitHub Release, shows the complete proposed diff, and waits for your approval. After approval, it runs the workflow and project checks and opens a pull request from an upgrade branch.
+
+The agent stops if the preview would modify an existing task. If you need a supported legacy task schema migration, use the manual upgrade below and review the task changes separately.
+
+## Manual upgrade
 
 Check out the agent-scaffold-kit version you want to pin, then preview or run the upgrade from that checkout:
 
