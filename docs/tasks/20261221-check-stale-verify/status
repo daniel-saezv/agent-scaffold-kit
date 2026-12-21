@@ -1,4 +1,4 @@
-phase=implement
+phase=verify
 mode=auto
 merge=no
 base=main
@@ -12,4 +12,4 @@ autonomy_by=user
 autonomy=Work in autonomous mode
 failures=0
 fail_at=
-verify_from=
+verify_from=80a154593fb7341d6d44ab2440c166210d9065c8
