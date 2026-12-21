@@ -25,3 +25,20 @@
 - Actions: Updated `.agents/rpi/WORKFLOW.md` section 2 step 2 and `.agents/skills/rpi-research/SKILL.md` step 2 to instruct copying `task.yaml`, `research.md`, `plan.md`, and `log.md` from `docs/tasks/_template/` and leaving `verify.md` out until Verify, when it is created from the template. Set `task.yaml` to `implement` / `approved` with attribution.
 - Deviations: None.
 - Check results: `sh scripts/check.sh` passed (exit 0).
+
+### 2026-12-21 (Prior verification preserved before plan amendment)
+
+- Verifier: GitHub Copilot CLI / unknown. Session: separate session; shares tool (`GitHub Copilot CLI`) with the WI-1 implementer (verifier model unavailable).
+- Informative revision: `0b460556f9c6885e4354de97b11cbdae79c0e150` (verify commit `71ab236`).
+- Evidence table:
+  - AC-1: File review and branch diff -> `.agents/rpi/WORKFLOW.md:21` and `.agents/skills/rpi-research/SKILL.md:17` instruct copying `task.yaml`, `research.md`, `plan.md`, and `log.md` and leaving `verify.md` out until Verify -> `PASS`.
+  - AC-2: File review, `sh scripts/check.sh`, and temporary Research-phase probe task without `verify.md` -> `sh scripts/check.sh` exited 0 and probe passed `sh scripts/rpi-check.sh` -> `PASS`.
+- Overall verdict: `PASS`.
+- Route/reason: Returned to `plan` / `draft` because CI `Release guard` failed (`release-check: framework-owned changes require a .agents/rpi/VERSION bump`); the approved plan did not include bumping `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md`, and `README.md`. Restored PR #44 to draft, cleared approval and implement/verify attribution, and removed `verify.md`.
+
+### 2026-12-21 (Plan amendment round)
+
+- Trigger: User reported `"Ci is failing"`; CI `Release guard` failed on PR #44 (run `50786768875`, job `156728075188`) with `release-check: framework-owned changes require a .agents/rpi/VERSION bump`.
+- Research impact: no research impact.
+- What changed: Added `## Amendments` subsection `2026-12-21: Bump kit version for framework-owned changes` (WI-2 touching `.agents/rpi/VERSION`, `skills/install-rpi-kit/SKILL.md`, and `README.md`) and `AC-3` to `docs/tasks/20261221-template-without-verify/plan.md`. Self-review counts: 2 work items, 5 files, 3 ACs.
+- Check results: `sh scripts/check.sh` passed (exit 0).
