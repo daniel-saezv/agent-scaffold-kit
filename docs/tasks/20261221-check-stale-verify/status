@@ -1,0 +1,15 @@
+phase=verify
+mode=auto
+merge=no
+base=main
+branch=task/20261221-check-stale-verify
+started=2026-12-21T22:07Z
+approved_by=self (autonomy granted by user)
+approved_at=2026-12-21T22:08Z
+approval=(approved under the recorded autonomy)
+plan_sha=a10030d2b6335d45f34903f8595e728704135eec
+autonomy_by=user
+autonomy=Work in autonomous mode
+failures=0
+fail_at=
+verify_from=80a154593fb7341d6d44ab2440c166210d9065c8
