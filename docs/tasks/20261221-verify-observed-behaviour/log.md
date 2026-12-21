@@ -41,3 +41,4 @@ Approval: daniel-saezv in the chat of this session, replying "Approve the plan" 
 - WI-4: Verify skill observes behaviour first, records `HUMAN` for planned human checks and `Started with:`; template updated.
 - WI-5: Plan skill and template require observable criteria, the human-check form and an Observable self-review check.
 - WI-6: Implement starts Verify with the fixed instruction, adding nothing.
+- WI-7: version 0.7.0 in `VERSION`, the install skill pin and the README clone and upgrade examples; README Verify row mentions human checks. No deviations from the approved plan.
