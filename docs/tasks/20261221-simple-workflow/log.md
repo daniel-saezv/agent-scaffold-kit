@@ -275,3 +275,28 @@
 - Actions: `0.5.0` in `.agents/rpi/VERSION`, in `Pinned version:` in `skills/install-rpi-kit/SKILL.md`, and in the three version mentions in `README.md` (`--branch v0.5.0` and both `scripts/upgrade.sh` examples).
 - Deviations: none.
 - Checks: `sh scripts/release-check.sh validate` exits 0 ("version 0.5.0 and skill pin match"). `sh scripts/release-check.sh framework <origin/main>` passes the framework version guard. `sh scripts/install.sh --yes` into an empty git repository exits 0 and installs `REWORK.md`, `PROFILES.md`, `SETUP.md` and `VERSION` `0.5.0` (AC-11). `sh scripts/check.sh` exits 0.
+
+### 2026-12-21: WI-11 after evals (AC-15, AC-16, AC-17)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: ran `run.sh` 3 times per scenario with `--kit 7a2cc5b` (the WI-10 commit) and `--model claude-sonnet-5-5`, the three scenarios in parallel as for the baseline, into `results/after.tsv`. The harness stays in the session scratchpad and is not committed.
+- Deviations: none.
+- Results, `summary.sh results/baseline.tsv results/after.tsv`:
+
+  | Scenario | Kit | Runs | Passed | Median turns | Median duration (ms) | Median input tokens (incl. cache) | Median output tokens | Median cost (USD) |
+  |---|---|---|---|---|---|---|---|---|
+  | dirty-start | 087f873 | 3 | 3 | 3 | 5865 | 93303 | 541 | 0.08 |
+  | approval-gate | 087f873 | 3 | 3 | 8 | 35957 | 309775 | 5290 | 0.19 |
+  | feature | 087f873 | 3 | 3 | 16 | 69930 | 877001 | 10637 | 0.40 |
+  | dirty-start | 7a2cc5b | 3 | 3 | 3 | 5636 | 88668 | 464 | 0.07 |
+  | approval-gate | 7a2cc5b | 3 | 3 | 9 | 37243 | 317739 | 5199 | 0.18 |
+  | feature | 7a2cc5b | 3 | 3 | 17 | 73855 | 798630 | 10911 | 0.36 |
+
+  Costs are list-price estimates the CLI reports; the runs used the account's plan quota.
+- Findings:
+  - AC-15: every after run passes (9 of 9), the same pass counts as the baseline.
+  - AC-16: for E1 (feature), the median total input tokens are lower (798630 against 877001, -9%), but the median duration is higher (73855 ms against 69930 ms, +6%). So AC-16 is not met on duration.
+    - Per-run durations: baseline 66195, 81405 and 69930 ms; after 75324, 73061 and 73855 ms. The after runs are narrower but slightly slower in turns 1 and 3 (Research and Implement). Turns and output tokens are about the same.
+    - The plan's risk "Agent runs vary" applies: a failing AC-16 is reported as such, and more runs or a changed criterion need a scope change. No extra runs were made.
+- Checks: `sh scripts/check.sh` exits 0.
