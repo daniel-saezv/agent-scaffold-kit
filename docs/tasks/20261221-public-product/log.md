@@ -48,3 +48,12 @@
 - Actions: added `LICENSE` with the standard MIT License text and the line `Copyright (c) 2026 Daniel Saez Vilarrubia`.
 - Deviations: none.
 - Check results: `sh scripts/check.sh` passed.
+
+### 2026-12-21 (Work item 2)
+
+- Work item: 2 (AC-4, AC-11)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: generated `docs/INSTALL.md` and `docs/UPGRADE.md` from the base `README.md` text (lines 9-46, 61-64, and 77-79 into the install reference; lines 50-59 into the upgrade reference), replaced the product name in prose, kept identifiers, and used `<version>` in the upgrade examples. Each file got a title, a short introduction with links, and the install reference a pointer to `UPGRADE.md` after the sentence that mentions "the upgrade command below".
+- Deviations: none.
+- Check results: `sh scripts/check.sh` passed.
