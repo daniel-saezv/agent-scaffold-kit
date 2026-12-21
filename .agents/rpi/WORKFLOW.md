@@ -18,7 +18,7 @@ For the full verification procedure, read `.agents/skills/rpi-verify/SKILL.md`.
 ## 2. Starting a new task and IDs
 
 1. Resolve the remote base branch with `git ls-remote --symref origin HEAD`; do not assume `main`. A different target branch is allowed only if the human names it explicitly in the chat, and it must be recorded in `plan.md`.
-2. Copy `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens.
+2. Copy `task.yaml`, `research.md`, `plan.md`, and `log.md` from `docs/tasks/_template/` to `docs/tasks/<YYYYMMDD-slug>/` using today's date and a lowercase alphanumeric slug separated by single hyphens. Leave `verify.md` out until Verify, when it is created from `docs/tasks/_template/verify.md`.
 3. On a collision, pick a new short random suffix. Never derive IDs sequentially from other tasks. There is no task registry.
 4. Create the task branch `task/<id>` from the up-to-date base branch at task start. On adoption, start the adoption task on the install branch (install is its first commit) and reuse its draft PR.
 5. Record `base_branch` and `task_branch` in `task.yaml`. `task_branch` is not validated against `id`.
