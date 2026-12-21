@@ -66,6 +66,8 @@ Maintainers should keep `WORKFLOW.md` to at most 160 physical lines and each `.a
 
 `verified` is the final task-branch status. A `verified` task merged to the base branch is complete by definition after review/QA and merge; there is no `done` status and no post-merge bookkeeping PR.
 
+Starting a new task or checking overlap does not load Markdown files from `verified` task folders; check only `task.yaml` `status` to identify open tasks, unless the human explicitly references a finished task or an `epic` inspects its listed children.
+
 The RPI workflow works with merge commits, squash merges, and rebase merges. Anything needed after merge must live in files under `docs/tasks/<id>/` rather than only in git history. Commit hashes are informative references only.
 
 Task profiles (`type`): `change` is the standard lifecycle. `trivial` is the only profile that may skip Research or Verify (with nonblank `*_skipped_reason`). `spike` keeps the standard lifecycle, declares `Prototype: none` or `Prototype: disposable - <disposition>` in `plan.md`, delivers `docs/tasks/<id>/report.md`, and makes no production edits outside `docs/tasks/<id>/` (only `docs/tasks/<id>/prototype/` if disposable). `epic` keeps the standard lifecycle, decomposes work under `## Child tasks` (`- Child: <YYYYMMDD-slug>: <summary>`, no nested epics), runs each child on its own branch/PR/Verify, and reaches `verified` only when every listed child is `verified` (non-`epic`, non-skipped `verify.md`, distinct `task_branch` and `pull_request`).
