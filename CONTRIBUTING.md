@@ -23,7 +23,7 @@ What is in the repository:
 | `.agents/wf.sh` | The whole framework: the steps, their checks and the guidance `next` prints. Its `WF_VERSION` line is the kit version. It is also the copy this repository runs. |
 | `seeds/` | What install writes into a repository. The Workflow block of `seeds/AGENTS.md` must equal the one in this repository's `AGENTS.md`. |
 | `scripts/install.sh`, `scripts/upgrade.sh` | Install and upgrade the kit in another repository. Not installed. |
-| `scripts/test-*.sh` | The tests. `test-wf.sh` drives the workflow end to end in temporary repositories; `test-install.sh` installs, and upgrades real 0.7.0 and 0.4.4 installs built from their tags; `test-release-check.sh` covers the release guard. |
+| `scripts/test-*.sh` | The tests. `test-wf.sh` drives the workflow end to end in temporary repositories; `test-install.sh` installs, and upgrades real 0.8.0, 0.7.0 and 0.4.4 installs built from their tags; `test-release-check.sh` covers the release guard. |
 | `skills/` | Agent instructions for installing and upgrading the kit in someone's repository. |
 
 Rules for framework changes:

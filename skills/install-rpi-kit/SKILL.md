@@ -5,7 +5,7 @@ description: "Install the agent-scaffold-kit workflow (Research, Plan, Approval,
 
 # Install agent-scaffold-kit
 
-Pinned version: 0.8.0
+Pinned version: 0.8.1
 
 Source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v<version>`.
 
