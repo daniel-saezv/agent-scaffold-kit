@@ -22,3 +22,15 @@
 - Actions: the plan now names the product agent-scaffold-kit in all documentation, adds AC-11, extends the allowed differences in AC-4, and proposes the rename of identifiers (markers, skill folder, install branch, release titles, script messages) as a separate dedicated task because it needs a migration and a release.
 - Self-review counts: 8 work items, 11 distinct repository files, 11 ACs; 55 AC pairs checked with 0 conflicts.
 - Independent review: not requested.
+
+### 2026-12-21 (Plan round 3)
+
+- Phase: `plan` / `draft`
+- Trigger: human message during round 2: "We should add on this scope the fix for installation? Because if not theres installations without copyright files". The agent recommended including it and revised the draft; the plan was never approved, so it was rewritten in place.
+- Preflight: clean working tree on `claude/peaceful-dirac-wxmwfs` after the round 2 push; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Overlap check: none (unchanged; the only open pull request is this task's #33).
+- Research impact: appended `## Addendum (2026-12-21): license notice in installed copies` to `research.md`.
+- Ownership: the plan now changes framework-owned paths (`.agents/rpi/LICENSE`, `.agents/rpi/export-paths.txt`, `.agents/rpi/VERSION`). They are planned explicitly at the human's request, with a version bump to 0.4.3.
+- Actions: added work item 9 and AC-12 and AC-13, rewrote AC-3 and AC-10, moved the check run from work item 8 to work item 9, and updated risks and self-review.
+- Self-review counts: 9 work items, 17 distinct repository files, 13 ACs; 78 AC pairs checked with 0 conflicts.
+- Independent review: not requested.

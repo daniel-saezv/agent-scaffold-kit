@@ -61,3 +61,13 @@ The human decided on 2026-12-21 that the product is called agent-scaffold-kit, t
 - "RPI" as the name of the workflow (Research, Plan, Implement, Verify) is separate from the product name: `.agents/rpi/`, the `rpi-*` skills, `scripts/rpi-check.sh`, and the `RPI-...` rule IDs name the workflow, not the product.
 - The quick start clones the release tag. At tag `v0.4.2` the skill folder is `skills/install-rpi-kit/`, so a README that names a renamed folder would be wrong for anyone following the quick start until a new release exists.
 - Renaming the identifiers changes scripts, tests, the skill, the release workflow, and a framework-owned file, and therefore needs a version bump and a release (`scripts/release-check.sh:36-45`).
+
+## Addendum (2026-12-21): license notice in installed copies
+
+The human asked on 2026-12-21 whether this task should also fix the installer, because installations otherwise carry no copyright file.
+
+- `scripts/install.sh:46` and `scripts/upgrade.sh:42` copy exactly the paths listed in `.agents/rpi/export-paths.txt`. A license file listed there is installed into new targets and delivered to existing installs by the next upgrade, with no change to either script.
+- `.agents/rpi/` is framework-owned as a whole (`.agents/rpi/WORKFLOW.md` section 10), so a file `.agents/rpi/LICENSE` needs no change to the ownership rules, and placing it there cannot collide with an adopting project's own root `LICENSE`.
+- `scripts/test-install.sh:453-502` only checks that the manifest does not list `skills`; no test fixes the full list of manifest entries. `scripts/test-upgrade.sh` does not read the manifest.
+- Adding the file and the manifest line changes framework-owned paths, so `scripts/release-check.sh:36-45` requires a version bump, and merging publishes a release (`docs/DEVELOPMENT.md`, "Releasing"). The bump touches `.agents/rpi/VERSION`, the pin in `skills/install-rpi-kit/SKILL.md`, and the version in `README.md`.
+- The tag for the new version exists only after the merge, so a quick start that clones `v<new version>` cannot be executed against GitHub before the merge; it can be executed against a local clone of the task branch.
