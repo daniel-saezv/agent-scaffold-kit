@@ -110,3 +110,21 @@ Verification evidence for failed attempt:
 
 - Overall verdict: FAIL.
 - Route: Implement (`implement` / `approved`). AC-5 is a code defect in run-check body comparison; AC-10 is a documentation defect in `docs/DEVELOPMENT.md`. The approved plan is unchanged since approval. No `Automatic repair cycle: N of 2` markers occur since the latest `Approval:` entry.
+
+### 2026-12-21 (Human-directed defect handoff)
+
+- Verifier: GitHub Copilot CLI / unspecified.
+- Session: Read-only recheck; shares the GitHub Copilot CLI tool with the implementer, but not the implementation session. Verifier model is unspecified.
+- Synced revision: `8a819199c01189095988f31eff3abe01b00185af` (informative reference).
+- Implemented by: GitHub Copilot CLI / gemini-helium.
+- Evidence from the read-only recheck that supersedes the earlier passing report:
+
+| AC ID | Method | Evidence | Result |
+|---|---|---|---|
+| AC-4 | Apply `--yes` with `.cursor/rules/project rules.md` present | The upgrade reports `No such file or directory` for the path truncated at `project`; it does not add the block. The plan records this candidate but its whitespace-delimited reader loses the full path (`scripts/upgrade.sh:220-226,477-482`). | FAIL |
+| AC-5 | Update an outdated linked CRLF `read-first` block and compare surrounding bytes | The suffix changes from `\r\nsuffix` to `\r\nsuffix\n`. The update rewrites lines outside the block through `awk`'s `print` (`scripts/upgrade.sh:428-433`). | FAIL |
+| AC-7 | Run a consented same-version upgrade twice on an outdated `run-check` block | The second run again prints `planned: update run-check block` and `Applied version 0.4.2 marked-block edits.` instead of the no-op message. The update passes the canonical body through `awk -v`, which interprets its literal `\n`, so the written body does not match the canonical text (`scripts/upgrade.sh:264-268,452-456`). | FAIL |
+| AC-11 | Rerun all commands named by the plan | `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh`, and `sh` and `dash` invocations of `scripts/test-upgrade.sh` all exited 0; upgrade tests passed 28 cases under each invocation. | PASS |
+
+- Overall verdict of the recheck: FAIL.
+- Route: Implement (`implement` / `approved`). The human requested the handoff after both automatic repair cycles were used. This is a manual routing decision, not a third automatic cycle. The plan and approval stay unchanged. Restore the PR to draft and clear the superseded verification state; no repair was made in this handoff.
