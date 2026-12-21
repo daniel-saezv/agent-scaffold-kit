@@ -1,0 +1,15 @@
+phase=research
+mode=human
+merge=no
+base=main
+branch=claude/tender-mendel-86dj0h
+started=2026-12-21T21:25Z
+approved_by=
+approved_at=
+approval=
+plan_sha=
+autonomy_by=
+autonomy=
+failures=0
+fail_at=
+verify_from=
