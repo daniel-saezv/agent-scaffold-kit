@@ -34,3 +34,8 @@
 - Actions: added work item 9 and AC-12 and AC-13, rewrote AC-3 and AC-10, moved the check run from work item 8 to work item 9, and updated risks and self-review.
 - Self-review counts: 9 work items, 17 distinct repository files, 13 ACs; 78 AC pairs checked with 0 conflicts.
 - Independent review: not requested.
+
+### 2026-12-21 (Approval)
+
+- Approval: "I approve docs/tasks/20261221-public-product/plan.md" — `daniel-saezv (chat)` on `2026-12-21`, given after plan round 3 was published.
+- Preflight: clean working tree on `claude/peaceful-dirac-wxmwfs`; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync` (`BASE_OID=e502d7ef98ed8b039ec96b9269dd967f667b6463`, shallow clone).
