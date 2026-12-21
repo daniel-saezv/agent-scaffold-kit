@@ -46,3 +46,18 @@ none. Checked on 2026-12-21: there are no open pull requests, the only remote br
 5. README shape: is it acceptable to move the detailed install and upgrade reference out of the README into a separate document under `docs/`, leaving the README with a short quick start, so the landing page stays readable in a couple of minutes?
 6. Are outside code contributions welcome now, given that every change must follow the RPI workflow with a human-approved plan, or should the contributing guide ask for an issue first?
 7. Assumption: the repository description and topics will be set by the owner from text proposed in the plan.
+
+## Addendum (2026-12-21): product rename to agent-scaffold-kit
+
+The human decided on 2026-12-21 that the product is called agent-scaffold-kit, the same as the repository. The old name `rpi-kit` appears in two different roles outside task folders.
+
+- As a product name in prose: `README.md` (8 occurrences), `docs/DEVELOPMENT.md` (6, some of them identifiers), and a comment in `.github/workflows/ci.yml:1`.
+- As an identifier that programs or adopters depend on:
+  - The marked-block markers `rpi-kit:begin <name>` and `rpi-kit:end <name>`, written into adopters' own files by `scripts/install.sh` and `scripts/upgrade.sh`, asserted in `scripts/test-install.sh` and `scripts/test-upgrade.sh`, and documented in the framework-owned `.agents/rpi/WORKFLOW.md:152`. Existing installs contain these strings, and the upgrader refuses on malformed markers, so changing them is a compatibility break that needs a migration.
+  - The install skill folder and name `skills/install-rpi-kit/`, read by path in `scripts/release-check.sh:7` and checked by `scripts/test-install.sh`.
+  - The install branch name `rpi-kit/install-<version>` in the skill.
+  - The release tag message and Release title `rpi-kit <version>` in `scripts/release-check.sh:137,152`, covered by `scripts/test-release-check.sh`, and the workflow name `Publish rpi-kit release` in `.github/workflows/release.yml:1`.
+  - Messages printed by `scripts/install.sh` and `scripts/upgrade.sh` (for example "rpi-kit checkout"), asserted by their tests.
+- "RPI" as the name of the workflow (Research, Plan, Implement, Verify) is separate from the product name: `.agents/rpi/`, the `rpi-*` skills, `scripts/rpi-check.sh`, and the `RPI-...` rule IDs name the workflow, not the product.
+- The quick start clones the release tag. At tag `v0.4.2` the skill folder is `skills/install-rpi-kit/`, so a README that names a renamed folder would be wrong for anyone following the quick start until a new release exists.
+- Renaming the identifiers changes scripts, tests, the skill, the release workflow, and a framework-owned file, and therefore needs a version bump and a release (`scripts/release-check.sh:36-45`).
