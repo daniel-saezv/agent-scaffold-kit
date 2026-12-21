@@ -207,7 +207,7 @@ emit_block() {
 	eb_kind=$1
 	eb_file=$2
 	eb_action=$3
-	printf '%s %s %s\n' "$eb_kind" "$eb_file" "$eb_action" >> "$BLOCK_PLAN"
+	printf '%s %s %s\n' "$eb_kind" "$eb_action" "$eb_file" >> "$BLOCK_PLAN"
 	case $eb_action in
 		present) printf 'present: %s %s\n' "$eb_file" "$eb_kind" >> "$BLOCK_NOTES" ;;
 		add) printf 'planned: add %s block to %s\n' "$eb_kind" "$eb_file" >> "$BLOCK_NOTES" ;;
@@ -306,12 +306,12 @@ fi
 
 APPLY_BLOCKS=0
 EDIT_COUNT=0
-while read -r kind path action; do
+while read -r kind action path; do
 	[ "$action" = present ] || EDIT_COUNT=$((EDIT_COUNT + 1))
 done < "$BLOCK_PLAN"
 if [ "$EDIT_COUNT" -gt 0 ]; then
 	printf 'Planned edits to existing project files (%s):\n' "$EDIT_COUNT"
-	while read -r kind path action; do
+	while read -r kind action path; do
 		[ "$action" = present ] || printf '  %s: %s %s\n' "$path" "$action" "$kind"
 	done < "$BLOCK_PLAN"
 fi
@@ -418,6 +418,23 @@ cp -p -- "$STAGE/new-version" "$TARGET/.agents/rpi/VERSION" || die "task migrati
 printf 'Upgraded %s from %s to %s.\n' "$TARGET" "$INSTALLED" "$PINNED"
 fi
 
+# Replace the lines between the markers, keeping every other byte of the file.
+replace_block_body() {
+	rp_file=$1
+	rp_begin=$2
+	rp_end=$3
+	rp_text=$4
+	rp_cr=$5
+	rp_out=$6
+	rp_b=$(awk -v b="$rp_begin" 'index($0,b) { print NR; exit }' "$rp_file")
+	rp_e=$(awk -v e="$rp_end" 'index($0,e) { print NR; exit }' "$rp_file")
+	{
+		head -n "$rp_b" "$rp_file"
+		printf '%s%s\n' "$rp_text" "$rp_cr"
+		tail -n +"$rp_e" "$rp_file"
+	} > "$rp_out"
+}
+
 apply_read_first_block() {
 	ar_file=$TARGET/$1
 	ar_action=$2
@@ -425,11 +442,7 @@ apply_read_first_block() {
 	ar_cr=
 	if grep -q "$(printf '\r')" "$ar_file"; then ar_cr=$(printf '\r'); fi
 	if [ "$ar_action" = update ]; then
-		awk -v b="$RF_BEGIN" -v e="$RF_END" -v text="$RF_TEXT" -v cr="$ar_cr" '
-			index($0,b) { print; print text cr; skip=1; next }
-			index($0,e) { print; skip=0; next }
-			!skip { print }
-		' "$ar_file" > "$ar_new"
+		replace_block_body "$ar_file" "$RF_BEGIN" "$RF_END" "$RF_TEXT" "$ar_cr" "$ar_new"
 	else
 		{
 			cat "$ar_file"
@@ -450,11 +463,7 @@ apply_run_check_block() {
 	ar_file=$TARGET/scripts/check.sh
 	ar_new="$STAGE/run-check.new"
 	if [ "$ar_action" = update ]; then
-		awk -v b="$RC_BEGIN" -v e="$RC_END" -v text="$RC_TEXT" '
-			index($0,b) { print; print text; skip=1; next }
-			index($0,e) { print; skip=0; next }
-			!skip { print }
-		' "$ar_file" > "$ar_new"
+		replace_block_body "$ar_file" "$RC_BEGIN" "$RC_END" "$RC_TEXT" "" "$ar_new"
 	else
 		rc_block="$STAGE/run-check.block"
 		{
@@ -475,7 +484,7 @@ apply_run_check_block() {
 }
 
 if [ "$APPLY_BLOCKS" -eq 1 ]; then
-	while read -r kind path action; do
+	while read -r kind action path; do
 		[ "$action" = present ] && continue
 		case $kind in
 			read-first) apply_read_first_block "$path" "$action" ;;

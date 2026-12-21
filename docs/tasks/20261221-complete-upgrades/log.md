@@ -128,3 +128,12 @@ Verification evidence for failed attempt:
 
 - Overall verdict of the recheck: FAIL.
 - Route: Implement (`implement` / `approved`). The human requested the handoff after both automatic repair cycles were used. This is a manual routing decision, not a third automatic cycle. The plan and approval stay unchanged. Restore the PR to draft and clear the superseded verification state; no repair was made in this handoff.
+
+### 2026-12-21 (Defect loop: human-directed handoff repair)
+
+- Work item: WI-1 and WI-4 defect repair for AC-4, AC-5, AC-7 (manual route, not an automatic repair cycle).
+- Implemented by: GitHub Copilot CLI / claude-sonnet-5.5
+- Preflight: clean tree; branch checked out from `origin/task/20261221-complete-upgrades`.
+- Actions: block plan now stores `kind action path` so paths with spaces survive; marked-block updates use line-number `head`/`tail` splicing instead of `awk`, preserving all bytes outside the markers (CRLF, missing final newline) and avoiding `awk -v` escape processing of the canonical body; added regression tests for space paths, byte preservation, and idempotent rerun in `scripts/test-upgrade.sh`.
+- Deviations: none.
+- Check results: `sh scripts/test-upgrade.sh` OK (32 cases); `sh scripts/check.sh` OK.

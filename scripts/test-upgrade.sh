@@ -236,6 +236,26 @@ for shell in sh dash; do
 	assert_eq "CRLF existing block unchanged ($shell)" "$(cksum < "$target/scripts/check.sh")" "$before"
 	assert_contains "CRLF existing block manual ($shell)" "$(cat "$suite/out")" "marked block not updated"
 
+	# AC-4: instruction paths containing spaces get their block added.
+	cases=$((cases + 1))
+	new_project "space-$shell" "$version"
+	target="$suite/space-$shell"
+	mkdir -p "$target/.cursor/rules"
+	printf 'rules\n' > "$target/.cursor/rules/project rules.md"
+	"$shell" "$upgrader" --yes "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "space path ($shell)" "expected exit 0"
+	grep -Fq 'rpi-kit:begin read-first' "$target/.cursor/rules/project rules.md" || fail_case "space path ($shell)" "block not added to path with spaces"
+
+	# AC-5/AC-7: updates keep bytes outside the markers and a second run is a no-op.
+	cases=$((cases + 1))
+	new_project "bytes-$shell" "$version"
+	target="$suite/bytes-$shell"
+	printf 'pre\r\n<!-- rpi-kit:begin read-first -->\r\nold\r\n<!-- rpi-kit:end read-first -->\r\nsuffix' > "$target/AGENTS.md"
+	printf '#!/bin/sh\nold check\n# rpi-kit:begin run-check\nold body\n# rpi-kit:end run-check\nexit 0\n' > "$target/scripts/check.sh"
+	"$shell" "$upgrader" --yes "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "byte preservation ($shell)" "expected exit 0"
+	tail -c 8 "$target/AGENTS.md" | od -An -c | tr -s ' ' | grep -Fq '\r \n s u f f i x' || fail_case "byte preservation ($shell)" "suffix bytes changed"
+	"$shell" "$upgrader" --yes "$target" "$version" > "$suite/out" 2> "$suite/err" || fail_case "idempotent rerun ($shell)" "expected exit 0"
+	assert_contains "idempotent rerun ($shell)" "$(cat "$suite/out")" "Already at version $version; nothing changed."
+
 	# Symlinked task paths must be refused before any framework replacement.
 	cases=$((cases + 1))
 	new_project "task-symlink-$shell" 0.0.1
