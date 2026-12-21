@@ -55,7 +55,6 @@ Other files:
 - PR 61 makes `check` refuse a verified branch that differs from `verify_from`. `done` moves that commit when it brings main in, so the two fit; a merge made by hand would need `done`.
 - Paths are read from plans as text, so a plan that only mentions a file can cause an unneeded overlap line.
 - Out of scope: closing a task by command, expiring tasks by age, choosing versions at release time (issue 36), changing this repository's GitHub settings.
-
 ## Deviations
 
 - `scripts/check.sh` also runs its six test suites at the same time instead of one after the other. The new tests made it longer, and `done` runs it more often now; it takes about 45 s instead of 80 s.
