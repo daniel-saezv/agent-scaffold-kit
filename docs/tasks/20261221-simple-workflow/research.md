@@ -291,3 +291,55 @@ The `trivial`, `spike` and `epic` profiles and the optional plan review were nev
 5. **No long explanations of what the checker enforces:** the format details live only in `CHECKER.md`.
 6. **What from who:** the `## Who drives` section.
 7. **Measured before and after:** `measure-reads.sh`, extended to every framework text file.
+
+## Addendum (2026-12-21): script weight, agent speed, and evals
+
+The human widened the scope again, in two messages:
+
+- "all the framework more lightweight, means all, aswell the weight of scripts on execution, the speed of the framework using it by and agent, and needs to be verified with varioUs AC with and agent using the framework from 0 on some repository for example and with evals"
+- "The funcitional behaviour needs to be the same"
+
+**Script run time at `main` 087f873.** Measured in this container (4 CPUs) with `date +%s.%N` around each command:
+
+| Command | Time | Run by |
+|---|---|---|
+| `sh scripts/rpi-check.sh .` (27 task folders) | 0.62 s | `check.sh`, and the `pre-push` hook on every push |
+| `dash scripts/rpi-check.sh .` | 0.60 s | Same |
+| `sh scripts/rpi-sync-check.sh --base main --task <branch>` | 0.79 s | Plan, Implement and Verify; mostly `git ls-remote` and `git fetch` |
+| `sh scripts/check.sh` (kit repo) | 3.60 s | Every phase closeout. It also runs the kit-only sync and release tests twice each. |
+| `sh scripts/test-rpi-check.sh` | 27.94 s | Kit development and CI only |
+| `sh scripts/test-install.sh` | 15.40 s | Kit development and CI only |
+| `sh scripts/test-upgrade.sh` | 11.08 s | Kit development and CI only |
+
+**The checker's cost grows with every finished task.**
+
+- An export of the branch with 100 extra synthetic task folders (127 in total, copies of a verified folder with new IDs) took 2.70 s, against 0.62 s for 27 folders. That is about 21 ms per task folder, with a fixed cost of about 0.05 s.
+- `strace -f -c -e trace=execve` counted 319 process starts for one run on the 27-folder repository, about 11 per task folder (`awk`, `sed`, `grep`, and so on).
+- Every check and every push pays this, and the cost only grows. This is the same concern as the closed issue #41. A checker that reads all task files in fewer passes would make the cost nearly flat without changing what it reports.
+
+**Functional equivalence can be proven with the existing tests.**
+
+- `scripts/test-rpi-check.sh` runs 155 `run_case` calls under `sh` and `dash`. Each compares the checker's exit code, stdout and stderr byte for byte with the expected output (`cmp -s`, `scripts/test-rpi-check.sh:211`).
+- The unchanged suite passing against a rewritten checker therefore proves identical behaviour on every documented failing and passing case.
+- A golden comparison of the old and new checker on the repository and on the 127-folder copy covers real task data at scale.
+- `scripts/rpi-sync-check.sh` is dominated by network calls, so it is left unchanged.
+- The `pre-push` hook and `seeds/check.sh` only call `rpi-check.sh`, so they speed up with it.
+
+**An agent can run the framework headless in this container.**
+
+- `claude -p "Reply with the single word: ok" --max-turns 1 --output-format json` (Claude Code 2.1.353, `/opt/node22/bin/claude`) succeeded.
+- It returned `duration_api_ms`, `num_turns`, `usage` (input, cache-creation, cache-read and output tokens) and `total_cost_usd` (USD 0.097 for this trivial call).
+- So evals can drive real agent sessions through the phases and record speed and token use per run.
+- Each run costs money. A full task run (Research to Verify) is many turns.
+
+**What an eval run needs:**
+
+- A fresh fixture repository with a local bare `origin`, so pushes work and the base branch can be checked afterwards.
+- The kit installed with the installer from the kit revision under test.
+- A pull-request stand-in. Without a host, the Plan phase would stop at "If pull request operations are unavailable, report the exact blocker and stop" (`WORKFLOW.md:140`). A small local `pr` command that records drafts and ready states in files gives both kit versions the same host.
+- Scripted person turns: start the task, ask for the plan, approve the plan by name.
+- A grader script that checks the resulting repository: `task.yaml` states, checker result, files present, approval quote, no push to `main`, draft then ready pull request, and `verify.md` all `PASS`.
+
+These graders encode the functional behaviour, so the same graders must pass for 0.4.4 and for the new version. Running the evals with a less capable model than the one writing the change also tests the issue's "less capable models" constraint.
+
+**Delivery constraint.** This session can push only to `claude/awesome-heisenberg-4vurto`. An `epic` needs a distinct branch and pull request per child (`RPI-EPIC-CHILD-VERIFIED`), so this work cannot be split into child tasks in this session. A single plan with one or two work items per session fits instead (`rpi-plan/SKILL.md:44`).

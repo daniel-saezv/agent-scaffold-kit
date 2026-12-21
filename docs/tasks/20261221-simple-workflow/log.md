@@ -51,3 +51,26 @@
   - 13 ACs.
 - Self-review: dependencies pass; non-circular pass; coverage mapped for WI-1 to WI-7 (pass); consistency 78 pairs of 13 ACs checked, 0 conflicts; size 7 work items, 22 files, 13 ACs. The size check passes with a recommended two-session split (WI-1 to WI-3, then WI-4 to WI-7).
 - Independent plan review: not requested.
+
+### 2026-12-21: Plan round 4 (scope change before approval)
+
+- Trigger (quoted human requests):
+  - "Scope change, all the framework more lightweight, means all, aswell the weight of scripts on execution, the speed of the framework using it by and agent, and needs to be verified with varioUs AC with and agent using the framework from 0 on some repository for example and with evals"
+  - "The funcitional behaviour needs to be the same"
+- The human also asked whether the work follows the framework and which phase it is in. Answer: yes. The task is at `plan` / `draft`, and this is a scope-change round before approval. New findings go into a research addendum; the task does not move back to the Research phase.
+- Preflight: clean working tree. Sync check reported `TASK_REMOTE=in_sync` and `BASE_SYNC=in_sync`. Overlap recheck: the only open pull request is #48. Open issue #43 (macOS portability) now overlaps `scripts/rpi-check.sh`.
+- Research impact: added `## Addendum (2026-12-21): script weight, agent speed, and evals` to `research.md`. It covers:
+  - script timings;
+  - checker cost per task folder (~21 ms and ~11 process starts);
+  - the byte-exact cases in `test-rpi-check.sh` as proof of equivalence;
+  - headless `claude -p` working here, with usage metrics;
+  - what an eval needs;
+  - why an epic is not possible from this session.
+  
+  Exploration wrote only to the session scratchpad.
+- Changes, rewritten in place (never approved):
+  - Added the eval harness (WI-1), the baseline (WI-2), a faster checker with byte-identical output (WI-8), and the after evals (WI-11).
+  - Kept the round-3 text work as WI-3 to WI-7 and WI-9.
+  - 18 ACs: new AC-3 (equivalence), AC-4 (faster checker), AC-14 (graders), AC-15 (same behaviour with an agent from zero), AC-16 (faster for an agent).
+- Self-review: dependencies pass; non-circular pass; coverage mapped for WI-1 to WI-11 (pass); consistency 153 pairs of 18 ACs checked, 0 conflicts. Size: 11 work items, about 37 files, 18 ACs. It fails for a single session; one approval with five sessions is proposed.
+- Independent plan review: not requested.
