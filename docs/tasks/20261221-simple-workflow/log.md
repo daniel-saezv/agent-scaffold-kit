@@ -92,3 +92,11 @@
   - The repository eval harness with free or low-cost providers is listed as a separate future task.
 - Self-review: dependencies pass; non-circular pass; coverage mapped for WI-1 to WI-11 (pass); consistency 153 pairs of 18 ACs checked, 0 conflicts. Size: 11 work items, 27 repository files, 18 ACs. It fails for a single session; one approval with five sessions is proposed.
 - Independent plan review: not requested.
+
+### 2026-12-21: Approval
+
+- Approval: asked "Do you approve `docs/tasks/20261221-simple-workflow/plan.md` by name, and may I push to `claude/awesome-heisenberg-4vurto` so the work lands on draft PR #48?", the human replied "Yes". An earlier message, "I approve the plan, read agents", did not name the plan file and was not recorded as approval.
+- Recorded `implement` / `approved`, `approved_by: "daniel-saezv (chat)"`, `approved_at: "2026-12-21"`.
+- Plan revision approved: round 5 (`e8beeaa`).
+- Session schedule from the plan's self-review: this session runs session 1, WI-1 and WI-2.
+- Preflight: clean working tree. `sh scripts/rpi-sync-check.sh --base main --task claude/awesome-heisenberg-4vurto` reported `TASK_REMOTE=in_sync` and `BASE_SYNC=in_sync` (`BASE_OID=087f873`).
