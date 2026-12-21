@@ -48,6 +48,7 @@ The skill lives only in the kit and is not installed into adopting repositories.
 ## What gets installed
 
 - **Framework-owned runtime:** `.agents/rpi/WORKFLOW.md`, `CHECKER.md`, `VERSION`, `task-schemas.txt`, `export-paths.txt`, `hooks/pre-push`, the four `rpi-*` skills, `docs/tasks/_template/`, and `scripts/rpi-check.sh`.
+- **License:** the kit's MIT license is installed at `.agents/rpi/LICENSE`. It covers the kit's files, not your project, and your own root `LICENSE` is never touched.
 - **Seeds copied when absent (project-owned thereafter):** `AGENTS.md`, `README.md`, and `scripts/check.sh`.
 
 ## Git hooks and host enforcement

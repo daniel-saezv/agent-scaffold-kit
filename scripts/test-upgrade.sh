@@ -136,6 +136,8 @@ for shell in sh dash; do
 		current_before=$(snapshot "$target/docs/tasks/20260102-current")
 		cp "$target/docs/tasks/20260101-real/task.yaml" "$suite/legacy-before.yaml"
 		printf 'stale\n' > "$target/.agents/rpi/stale-file"
+		# Older footprints carry no license file; the upgrade must add it.
+		rm -f "$target/.agents/rpi/LICENSE"
 		mkdir -p "$target/.agents/rpi/seeds"
 		printf 'stale seed\n' > "$target/.agents/rpi/seeds/README.md"
 		printf 'stale harness\n' > "$target/scripts/test-rpi-check.sh"
@@ -156,6 +158,8 @@ for shell in sh dash; do
 		cmp -s "$repo/scripts/rpi-check.sh" "$target/scripts/rpi-check.sh" || fail_case "$name" "rpi-check.sh not replaced"
 		cmp -s "$repo/.agents/rpi/WORKFLOW.md" "$target/.agents/rpi/WORKFLOW.md" || fail_case "$name" "WORKFLOW.md not replaced"
 		cmp -s "$repo/.agents/rpi/CHECKER.md" "$target/.agents/rpi/CHECKER.md" || fail_case "$name" "CHECKER.md not replaced"
+		cmp -s "$repo/.agents/rpi/LICENSE" "$target/.agents/rpi/LICENSE" || fail_case "$name" ".agents/rpi/LICENSE not added by the upgrade"
+		[ ! -e "$target/LICENSE" ] || fail_case "$name" "root LICENSE should not be created by the upgrade"
 		assert_eq "$name AGENTS" "$(cksum < "$target/AGENTS.md")" "$agents_sum"
 		assert_eq "$name README" "$(cat "$target/README.md")" "project README"
 		assert_eq "$name src" "$(cat "$target/src.txt")" "$outside_before"

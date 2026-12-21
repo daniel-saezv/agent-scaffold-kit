@@ -87,6 +87,9 @@ for shell in sh dash; do
 	[ ! -e "$target/scripts/test-install.sh" ] || fail_case "fresh-non-git ($shell)" "scripts/test-install.sh should not be exported"
 	[ ! -e "$target/docs/DEVELOPMENT.md" ] || fail_case "fresh-non-git ($shell)" "docs/DEVELOPMENT.md should not be exported"
 	cmp -s "$repo/.agents/rpi/seeds/README.md" "$target/README.md" || fail_case "fresh-non-git ($shell)" "README.md does not match seed"
+	cmp -s "$repo/LICENSE" "$repo/.agents/rpi/LICENSE" || fail_case "fresh-non-git ($shell)" ".agents/rpi/LICENSE differs from the root LICENSE"
+	cmp -s "$repo/.agents/rpi/LICENSE" "$target/.agents/rpi/LICENSE" || fail_case "fresh-non-git ($shell)" ".agents/rpi/LICENSE missing or does not match source"
+	[ ! -e "$target/LICENSE" ] || fail_case "fresh-non-git ($shell)" "root LICENSE should not be exported"
 	sh "$target/scripts/check.sh" > /dev/null 2>&1 || fail_case "fresh-non-git ($shell)" "target scripts/check.sh failed"
 done
 

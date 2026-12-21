@@ -111,3 +111,12 @@
 - Actions: in `docs/DEVELOPMENT.md`, replaced the product name in prose (identifiers unchanged), added the pointer to `CONTRIBUTING.md`, listed the new kit-only files as not exported, added the note that `.agents/rpi/LICENSE` must stay identical to the root `LICENSE`, and extended release step 2 to name the quick-start clone command.
 - Deviations: none. The note says `scripts/test-install.sh` fails when the two license files differ; that assertion arrives with work item 9.
 - Check results: `sh scripts/check.sh` passed.
+
+### 2026-12-21 (Work item 9)
+
+- Work item: 9 (AC-10, AC-12, AC-13)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: added `.agents/rpi/LICENSE` as a copy of the root `LICENSE` and listed it in `.agents/rpi/export-paths.txt`; added the license bullet to "What gets installed" in `docs/INSTALL.md`; extended `scripts/test-install.sh` (license copies identical, fresh install contains `.agents/rpi/LICENSE`, no root `LICENSE` exported) and `scripts/test-upgrade.sh` (the upgrade cases remove the file first and assert that the upgrade adds it and creates no root `LICENSE`); bumped `.agents/rpi/VERSION` and the skill's `Pinned version:` to `0.4.3`.
+- Deviations: none.
+- Check results: `sh scripts/check.sh` passed; `sh scripts/test-rpi-check.sh` passed (242 cases under sh and dash); `sh scripts/test-install.sh` passed (72 cases); `sh scripts/test-upgrade.sh` passed (32 cases); `sh scripts/release-check.sh framework origin/main` passed with version 0.4.3. A manual upgrade of a target installed from the `v0.4.2` tag added `.agents/rpi/LICENSE` and left no root `LICENSE`.
