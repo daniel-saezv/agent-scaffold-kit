@@ -18,3 +18,9 @@ Approval: “I approve docs/tasks/20261221-agent-driven-upgrade/plan.md”
 - Work item 2 (AC-6 and AC-7). Linked the upgrade skill from the installed setup guide, install skill and public documentation. Added the maintainer fixture walkthrough and aligned the release version, install pin and README examples at 0.6.0.
 - Fixture result. Replayed the official v0.5.2 release over a v0.5.1 install on a throwaway remote whose default branch was trunk. The preview contained a framework addition, template deletion and marked-block addition. The approved replay matched its tree, preserved real-task bytes and modes, and ran both target checks and the configured push hook. A subsequent push to the occupied ref was rejected. A legacy schema-1 preview changed a real task state, which the skill treats as a refusal.
 - Check result for work item 2. `git diff --check`, `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh`, `sh scripts/test-install.sh`, and `sh scripts/test-upgrade.sh` passed.
+
+## 2026-12-21 — Verify returned to Implement
+
+Failing report: `0f3139e27dbef7d9f130ae70ffb7d3e85588c47e` (informative reference only).
+
+Code route. AC-4 failed because the replay can omit a working relative hook from the original checkout and the skill does not require the versions, changed scope and check results in the pull request itself. The approved plan already covers both behaviors.
