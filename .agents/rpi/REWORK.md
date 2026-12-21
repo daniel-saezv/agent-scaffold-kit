@@ -82,6 +82,18 @@ Verify is blocked when data it needs cannot be obtained: the remote or the pull 
 
 Blocked is not `FAIL` and starts no move back. Run Verify again once the blocker is resolved.
 
+## Remote result
+
+After its last push, Verify observes whatever the hosting platform reports for the pull request—checks, statuses, and anything preventing merge. Assume no specific platform, check set, merge requirement, or trigger timing; in particular, some checks only run once a pull request is no longer a draft.
+
+Verify never fixes code, commits, settings, or pull requests.
+
+- **Pending checks.** Wait in bounded intervals with a clear time limit so waiting never blocks indefinitely. If the limit expires before checks settle, treat the remote state as unobservable.
+- **Unobservable remote state.** When the host is unreachable, access or tooling is missing, the status is unknown, or the wait bound expires, handle it as "Verify blocked". Never report unobservable state as `PASS`.
+- **Code- or commit-fixable failure.** When a reported check or merge blocker can be fixed within the task's code or commits, do "Going back" (returning a ready pull request to draft) and take "Code route" with the failure evidence inside the existing `Automatic repair cycle: N of 2` limit. If two cycles are already used, stop.
+- **Human-required blocker.** When a blocker requires a person—permissions, repository settings, approvals, commit signing, or anything else outside the task—do not enter the repair loop and do not set `status: "verified"`. Report the exact blocker, ask a precise question, and stop.
+- **Clean result.** Only when the observed remote result for the last push has no failing checks and no unresolved merge blockers (or the platform reports no checks/requirements for it) is the task done.
+
 ## Requests during Implement
 
 A request received during Implement is a defect fix only if the approved plan, with its amendments applied, already requires the requested behaviour. Then take "Code route".

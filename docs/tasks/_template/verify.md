@@ -10,3 +10,4 @@ Implemented by: <tool> / <model>[; <tool> / <model> ...]
 | AC-1 | <how it was checked> | <actual output or a concise reference> | PASS |
 
 Overall verdict: <PASS or FAIL>
+Remote observation: <checks and merge status observed after last push, or pending>

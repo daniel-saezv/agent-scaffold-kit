@@ -39,7 +39,7 @@ All task state lives in `docs/tasks/<id>/`, never in a tool's memory or task lis
 | `plan` / `draft` | Research is recorded, or skipped as allowed. | `plan.md` is written and self-reviewed; a draft pull request is open and recorded in `pull_request`; the check passes; pushed; waiting for approval. |
 | `implement` / `approved` | The plan is approved and the approval is quoted in `log.md`. | Every work item in scope is implemented; deviations and `- Implemented by:` lines are in `log.md`; the check passes; pushed to the draft pull request; Verify starts. |
 | `verify` / `approved` | Implement pushed its work, or Verify runs again. | `verify.md` has one evidence row per criterion. All `PASS` moves on; any `FAIL` follows "Verify FAIL" in `REWORK.md`. |
-| `verify` / `verified` | Every Result is `PASS`, or Verify was skipped as allowed. | The checked state is pushed; then the evidence (or skip reason) is in the pull request, which is marked ready. Final. |
+| `verify` / `verified` | Every Result is `PASS`, or Verify was skipped as allowed. | The checked state is pushed; then the evidence (or skip reason) is in the pull request, which is marked ready, and the remote result of the last push is observed ("Remote result" in `REWORK.md`). Final. |
 
 ## Who drives
 
@@ -49,12 +49,13 @@ This is the only section that says who acts.
 - **Approval.** A person approves the plan by naming `docs/tasks/<id>/plan.md` in the current session. Implement then records `approved_by` as `<handle> (<where approved>)`, `approved_at`, and a quote of the approval in `log.md`. Implement starts after that.
 - **Verify.** After the final Implement push, Verify starts in a fresh subagent context when the tool supports subagents. Give it only the task ID, the branch and the file paths, never implementation context, summaries or claims, and wait for its result.
 - **Verify without subagents.** Stop and give the person this prompt for a new session: `On branch <task_branch>, perform RPI Verify for task <id>. Read AGENTS.md, .agents/rpi/WORKFLOW.md, .agents/skills/rpi-verify/SKILL.md, task.yaml, and the approved plan with amendments. Inspect the branch diff and files yourself; do not rely on implementation conversation, summaries, commit messages, or PR claims as evidence. Run the required checks and follow the Verify skill. Do not fix implementation code.`
-- **After Verify.** On `PASS`, stop: Verify alone publishes the evidence and marks the pull request ready. On `FAIL`, follow the route Verify recorded ("Verify FAIL" in `REWORK.md`); an automatic repair starts a new fresh Verify.
+- **After Verify.** On `PASS`, stop only after Verify publishes the evidence, marks the pull request ready, and observes the remote result of its last push ("Remote result" in `REWORK.md`). On `FAIL`, follow the route Verify recorded ("Verify FAIL" in `REWORK.md`); an automatic repair starts a new fresh Verify.
 - **Non-interactive mode.** Without an approved plan, write `plan.md` at `plan` / `draft`, commit, push only the task branch, report, and stop.
 - **Stop points.** To stop is to commit, push, report, and then wait for a decision by a person. Stop:
   - after Research, when an open question needs the person's answer;
   - after the plan is published;
-  - when Verify is blocked;
+  - when Verify is blocked or the remote result is unobservable;
+  - when a remote blocker requires a human;
   - when the repair limit is reached;
   - when the plan needs to change;
   - on a request during Implement that changes, or may change, the plan;
@@ -73,7 +74,7 @@ This is the only section that says who acts.
 
 | When | Read |
 |---|---|
-| A Verify `FAIL`, a blocked Verify, a plan that must change, a request during Implement that may change the plan, or a defect found after merge | `.agents/rpi/REWORK.md` |
+| A Verify `FAIL`, a blocked Verify, a remote check/merge result to observe, a plan that must change, a request during Implement that may change the plan, or a defect found after merge | `.agents/rpi/REWORK.md` |
 | `type` is `trivial`, `spike` or `epic`, or an independent plan review is wanted | `.agents/rpi/PROFILES.md` |
 | The adoption task (the first task after an install), the git hook, project-owned files, marked blocks, seeds, or an upgrade | `.agents/rpi/SETUP.md` |
 | A checker diagnostic, writing `task.yaml` or skill frontmatter by hand, or a checker rule change | `.agents/rpi/CHECKER.md` |
