@@ -1,12 +1,7 @@
-# Log: <task title>
+# Log: Reduce the task log to the minimum
 
 ## Entries
 
-### <YYYY-MM-DD>
+### 2026-12-21
 
-- Work item: <n> (<AC IDs>)
-- Implemented by: <tool> / <model>
-- Preflight:
-- Actions:
-- Deviations:
-- Check results:
+- Plan round 1: drafted plan (3 work items, 9 files, 11 criteria; self-review passed with no conflicts).
