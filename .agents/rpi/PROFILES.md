@@ -31,7 +31,7 @@ Read this when `type` in `task.yaml` is not `change`, or when an independent rev
 - Research finds the decomposition boundaries and candidate child tasks. None of them is an `epic`.
 - `plan.md` lists them under `## Child tasks` as `- Child: <YYYYMMDD-slug>: <summary>`.
 - Each child runs on its own branch, pull request and Verify.
-- Implement creates and coordinates the child tasks and logs them in the epic's `log.md`. No child change is made on the epic branch.
+- Implement creates and coordinates the child tasks. No child change is made on the epic branch.
 - The epic may read the Markdown of its listed children, even when they are `verified`.
 - Verify confirms that every listed child is not an `epic`, is `verified` with a `verify.md` (not skipped), and has a `task_branch` and `pull_request` distinct from the epic and every other child. It then checks the epic's own criteria against the finished children.
 

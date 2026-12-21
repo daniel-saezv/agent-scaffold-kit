@@ -30,7 +30,7 @@ Every task moves through four phases, each with its own file:
 |---|---|---|
 | Research | The agent explores read-only and records findings and overlapping work. | `research.md` |
 | Plan | The agent writes work items and acceptance criteria, opens a draft pull request, and waits. | `plan.md` |
-| Implement | After you approve the plan by name, the agent implements it and logs each work item. | code and `log.md` |
+| Implement | After you approve the plan by name, the agent implements it and records deviations and attribution. | code and `log.md` |
 | Verify | A separate session checks each criterion; the pull request becomes ready only if all pass. | `verify.md` |
 
 A task folder looks like this:
@@ -40,7 +40,7 @@ docs/tasks/20260114-add-login/
   task.yaml     phase, status, approval, branch, pull request
   research.md   findings and open questions
   plan.md       work items and acceptance criteria
-  log.md        what was done, and every deviation
+  log.md        approval, scope changes, deviations, attribution
   verify.md     evidence for each acceptance criterion
 ```
 
@@ -51,7 +51,7 @@ The full rules are in [`.agents/rpi/WORKFLOW.md`](.agents/rpi/WORKFLOW.md), whic
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.5.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.5.1 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
 
@@ -74,8 +74,8 @@ The project was first called `rpi-kit`; the block markers, the install skill fol
 Clone the version you want, then run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.5.0
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.5.0
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.5.1
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.5.1
 ```
 
 An upgrade replaces only the files the kit owns. Your `AGENTS.md`, `README.md`, `scripts/check.sh`, and task folders stay yours.

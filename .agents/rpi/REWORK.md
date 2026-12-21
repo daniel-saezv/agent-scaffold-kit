@@ -8,7 +8,7 @@ Before any move back to `implement` / `approved` or `plan` / `draft`:
 
 1. If the pull request was marked ready, return it to draft.
 2. Invalidate the verification state: clear `verify_tool`, `verify_model` and `verify_skipped_reason`.
-3. Before removing `verify.md`, copy into `log.md` the failing report's verifier, session, informative revision, evidence table, overall verdict, and the route with its reason.
+3. Before removing `verify.md`, record in `log.md` the failing report's commit hash (informative reference) and the route with its reason.
 
 ## Code route
 
@@ -41,7 +41,7 @@ Use it when the plan is wrong or incomplete, the scope changes, an approved plan
    - Never approved: rewrite the affected sections in place.
    - Approved: do "Going back", set `plan` / `draft`, clear `approved_by`, `approved_at` and the implement attribution, then amend as in "Amending an approved plan".
 5. Redo the self-review of the Plan skill.
-6. Log the round in `log.md`: the trigger (quoted, when it is a request), the research impact, and what changed.
+6. Record in `log.md` the quoted scope-change request (when it is a request) and what changed.
 7. Run the check, commit, push to the same draft pull request, report, and stop for a fresh approval.
 
 From Verify, the plan route writes no failing `verify.md` and records no `FAIL`.
