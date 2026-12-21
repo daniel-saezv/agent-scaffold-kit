@@ -2,7 +2,7 @@
 # upgrade.sh: upgrade an installed RPI framework to a pinned rpi-kit version.
 # Kit-only tool (not exported). POSIX sh and standard utilities only.
 #
-# Usage: sh scripts/upgrade.sh <target-dir> <version>
+# Usage: sh scripts/upgrade.sh [--dry-run] [--yes] <target-dir> <version>
 #
 # Run it from a rpi-kit checkout whose .agents/rpi/VERSION equals <version>.
 # Replaces only the framework-owned paths listed in .agents/rpi/export-paths.txt
@@ -15,15 +15,32 @@
 # symlinked paths, or unsupported task schemas.
 set -eu
 
-if [ "$#" -ne 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
-	printf 'usage: sh scripts/upgrade.sh <target-dir> <version>\n' >&2
+DRY=0
+YES=0
+TARGET_ARG=
+PINNED=
+while [ "$#" -gt 0 ]; do
+	case $1 in
+		--dry-run) DRY=1 ;;
+		--yes) YES=1 ;;
+		-*) printf 'usage: sh scripts/upgrade.sh [--dry-run] [--yes] <target-dir> <version>\n' >&2; exit 2 ;;
+		*)
+			if [ -z "$TARGET_ARG" ]; then TARGET_ARG=$1
+			elif [ -z "$PINNED" ]; then PINNED=$1
+			else printf 'usage: sh scripts/upgrade.sh [--dry-run] [--yes] <target-dir> <version>\n' >&2; exit 2
+			fi
+			;;
+	esac
+	shift
+done
+if [ -z "$TARGET_ARG" ] || [ -z "$PINNED" ]; then
+	printf 'usage: sh scripts/upgrade.sh [--dry-run] [--yes] <target-dir> <version>\n' >&2
 	exit 2
 fi
 
 KIT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 MANIFEST="$KIT_ROOT/.agents/rpi/export-paths.txt"
 SCHEMAS="$KIT_ROOT/.agents/rpi/task-schemas.txt"
-PINNED=$2
 SEMVER='^[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$'
 
 die() {
@@ -63,8 +80,8 @@ printf '%s\n' "$KIT_VERSION" | grep -Eq "$SEMVER" || die "kit version is not MAJ
 printf '%s\n' "$PINNED" | grep -Eq "$SEMVER" || die "pinned version is not MAJOR.MINOR.PATCH: $PINNED"
 [ "$PINNED" = "$KIT_VERSION" ] || die "pinned version $PINNED does not match this kit checkout ($KIT_VERSION); run the upgrade from a rpi-kit checkout at $PINNED"
 
-[ -d "$1" ] || die "target is not a directory: $1"
-TARGET=$(CDPATH= cd -- "$1" && pwd -P)
+[ -d "$TARGET_ARG" ] || die "target is not a directory: $TARGET_ARG"
+TARGET=$(CDPATH= cd -- "$TARGET_ARG" && pwd -P)
 [ "$TARGET" != "$KIT_ROOT" ] || die "target is the kit checkout itself: $TARGET"
 [ -f "$TARGET/.agents/rpi/WORKFLOW.md" ] || die "no installed framework found in $TARGET (missing .agents/rpi/WORKFLOW.md); use scripts/install.sh first"
 
@@ -76,10 +93,6 @@ else
 fi
 
 case $(cmp_ver "$INSTALLED" "$PINNED") in
-	eq)
-		printf 'Already at version %s; nothing changed.\n' "$PINNED"
-		exit 0
-		;;
 	gt)
 		die "installed version $INSTALLED is newer than pinned version $PINNED; downgrades are refused"
 		;;
@@ -88,7 +101,9 @@ esac
 # Collect manifest entries and validate them before any change.
 ENTRIES=$(mktemp)
 STAGE=$(mktemp -d)
-trap 'rm -rf -- "$ENTRIES" "$STAGE"' 0
+BLOCK_PLAN=$(mktemp)
+BLOCK_NOTES=$(mktemp)
+trap 'rm -rf -- "$ENTRIES" "$STAGE" "$BLOCK_PLAN" "$BLOCK_NOTES"' 0
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -157,8 +172,7 @@ elif [ -d "$TARGET/docs/tasks" ]; then
 	done
 fi
 
-# Recognize install.sh's marked blocks. They are never rewritten; malformed
-# markers (unpaired or duplicate) refuse the upgrade before any change.
+# Recognize install.sh's marked blocks and plan canonical marked-block changes.
 block_state() {
 	awk -v b="$2" -v e="$3" '
 		index($0, b) { nb++; if (open) bad = 1; open = 1; next }
@@ -170,6 +184,37 @@ block_state() {
 		}' "$1"
 }
 
+RF_BEGIN='<!-- rpi-kit:begin read-first -->'
+RF_END='<!-- rpi-kit:end read-first -->'
+RC_BEGIN='# rpi-kit:begin run-check'
+RC_END='# rpi-kit:end run-check'
+RF_TEXT='Before doing anything else, read .agents/rpi/WORKFLOW.md. Do not edit files or run git commands until you have read it.'
+RC_TEXT='sh "$(dirname -- "$0")/rpi-check.sh" "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)" || { printf '"'"'FAIL: workflow check: scripts/rpi-check.sh\n'"'"' >&2; exit 1; }'
+
+read_block_body() {
+	rb_file=$1
+	rb_begin=$2
+	rb_end=$3
+	rb_out=$4
+	awk -v b="$rb_begin" -v e="$rb_end" '
+		index($0,b) { inside=1; next }
+		index($0,e) { inside=0; next }
+		inside { sub(/\r$/, "", $0); print }
+	' "$rb_file" > "$rb_out"
+}
+
+emit_block() {
+	eb_kind=$1
+	eb_file=$2
+	eb_action=$3
+	printf '%s %s %s\n' "$eb_kind" "$eb_action" "$eb_file" >> "$BLOCK_PLAN"
+	case $eb_action in
+		present) printf 'present: %s %s\n' "$eb_file" "$eb_kind" >> "$BLOCK_NOTES" ;;
+		add) printf 'planned: add %s block to %s\n' "$eb_kind" "$eb_file" >> "$BLOCK_NOTES" ;;
+		update) printf 'planned: update %s block in %s\n' "$eb_kind" "$eb_file" >> "$BLOCK_NOTES" ;;
+	esac
+}
+
 BLOCK_FILES=$(mktemp)
 {
 	for bf in AGENTS.md CLAUDE.md GEMINI.md .github/copilot-instructions.md .cursorrules .windsurfrules .clinerules CONVENTIONS.md; do
@@ -179,23 +224,115 @@ BLOCK_FILES=$(mktemp)
 		[ ! -f "$bf" ] || printf '%s\n' "${bf#"$TARGET"/}"
 	done
 } > "$BLOCK_FILES"
+
+KEPT="$STAGE/kept"
+: > "$KEPT"
 while IFS= read -r bf || [ -n "$bf" ]; do
 	[ -n "$bf" ] || continue
-	case $(block_state "$TARGET/$bf" '<!-- rpi-kit:begin read-first -->' '<!-- rpi-kit:end read-first -->') in
-		present) printf 'block present (kept as is): %s read-first\n' "$bf" ;;
+	dup=
+	while IFS= read -r k || [ -n "$k" ]; do
+		[ -n "$k" ] || continue
+		if [ "$TARGET/$bf" -ef "$TARGET/$k" ]; then dup=$k; break; fi
+	done < "$KEPT"
+	if [ -n "$dup" ]; then
+		printf 'linked: %s is the same file as %s; edited once\n' "$bf" "$dup" >> "$BLOCK_NOTES"
+		continue
+	fi
+	printf '%s\n' "$bf" >> "$KEPT"
+	state=$(block_state "$TARGET/$bf" "$RF_BEGIN" "$RF_END")
+	case $state in
+		present)
+			body="$STAGE/body-$(echo "$bf" | tr '/' '-')"
+			read_block_body "$TARGET/$bf" "$RF_BEGIN" "$RF_END" "$body"
+			if [ "$(cat "$body")" = "$RF_TEXT" ]; then
+				emit_block read-first "$bf" present
+			else
+				emit_block read-first "$bf" update
+			fi
+			;;
 		malformed) problem "$bf: malformed rpi-kit read-first markers; fix or remove them by hand" ;;
+		none)
+			if grep -q -F '.agents/rpi/WORKFLOW.md' "$TARGET/$bf"; then
+				printf 'points: %s already references .agents/rpi/WORKFLOW.md; no block added\n' "$bf" >> "$BLOCK_NOTES"
+			else
+				emit_block read-first "$bf" add
+			fi
+			;;
 	esac
 done < "$BLOCK_FILES"
 rm -f -- "$BLOCK_FILES"
+
 if [ -f "$TARGET/scripts/check.sh" ]; then
-	case $(block_state "$TARGET/scripts/check.sh" '# rpi-kit:begin run-check' '# rpi-kit:end run-check') in
-		present) printf 'block present (kept as is): scripts/check.sh run-check\n' ;;
+	state=$(block_state "$TARGET/scripts/check.sh" "$RC_BEGIN" "$RC_END")
+	first=$(sed -n '1p' "$TARGET/scripts/check.sh")
+	case $state in
+		present)
+			if grep -q "$(printf '\r')" "$TARGET/scripts/check.sh"; then
+				printf 'manual: scripts/check.sh has CRLF line endings; marked block not updated\n' >> "$BLOCK_NOTES"
+			else
+				body="$STAGE/run-check-body"
+				read_block_body "$TARGET/scripts/check.sh" "$RC_BEGIN" "$RC_END" "$body"
+				if [ "$(cat "$body")" = "$RC_TEXT" ]; then
+					emit_block run-check scripts/check.sh present
+				else
+					emit_block run-check scripts/check.sh update
+				fi
+			fi
+			;;
 		malformed) problem "scripts/check.sh: malformed rpi-kit run-check markers; fix or remove them by hand" ;;
+		none)
+			if grep -q -F 'rpi-check.sh' "$TARGET/scripts/check.sh"; then
+				printf 'points: scripts/check.sh already mentions rpi-check.sh; no block added\n' >> "$BLOCK_NOTES"
+			elif case $first in '#!'*) ! printf '%s\n' "$first" | grep -Eq '^#![[:space:]]*(/usr/bin/env[[:space:]]+)?([^[:space:]]*/)?(ba|da|k)?sh([[:space:]]|$)' ;; *) false ;; esac; then
+				printf 'manual: scripts/check.sh is not a shell script; add a step that runs: sh scripts/rpi-check.sh\n' >> "$BLOCK_NOTES"
+			elif grep -q "$(printf '\r')" "$TARGET/scripts/check.sh"; then
+				printf 'manual: scripts/check.sh has CRLF line endings; add a step that runs: sh scripts/rpi-check.sh\n' >> "$BLOCK_NOTES"
+			else
+				emit_block run-check scripts/check.sh add
+			fi
+			;;
 	esac
 fi
 
 [ "$PROBLEMS" -eq 0 ] || die "refusing to upgrade $TARGET; nothing was changed"
 
+printf 'Upgrade plan for %s%s\n' "$TARGET" "$([ "$DRY" -eq 1 ] && printf ' (dry run)' )"
+if [ -s "$BLOCK_NOTES" ]; then sed 's/^/  /' "$BLOCK_NOTES"; fi
+if [ $(cmp_ver "$INSTALLED" "$PINNED") = eq ]; then
+	printf '  framework: already at version %s; no framework replacements or migrations\n' "$PINNED"
+else
+	printf '  framework: replace manifest paths and migrate real schema-1 task states\n'
+fi
+
+APPLY_BLOCKS=0
+EDIT_COUNT=0
+while read -r kind action path; do
+	[ "$action" = present ] || EDIT_COUNT=$((EDIT_COUNT + 1))
+done < "$BLOCK_PLAN"
+if [ "$EDIT_COUNT" -gt 0 ]; then
+	printf 'Planned edits to existing project files (%s):\n' "$EDIT_COUNT"
+	while read -r kind action path; do
+		[ "$action" = present ] || printf '  %s: %s %s\n' "$path" "$action" "$kind"
+	done < "$BLOCK_PLAN"
+fi
+
+if [ "$DRY" -eq 1 ]; then
+	printf 'Dry run: nothing changed.\n'
+	exit 0
+elif [ "$EDIT_COUNT" -gt 0 ]; then
+	if [ "$YES" -eq 1 ]; then
+		APPLY_BLOCKS=1
+	elif [ -t 0 ]; then
+		printf 'Apply these %s edit(s) to existing project files? [y/N] ' "$EDIT_COUNT"
+		answer=
+		read -r answer || answer=
+		case $answer in y|Y|yes|YES|Yes) APPLY_BLOCKS=1 ;; *) printf 'Edits to existing project files declined.\n' ;; esac
+	else
+		printf 'Edits to existing project files not applied without --yes.\n'
+	fi
+fi
+
+if [ $(cmp_ver "$INSTALLED" "$PINNED") != eq ]; then
 # Stage every framework-owned path before touching the target.
 while IFS= read -r rel; do
 	mkdir -p -- "$STAGE/$(dirname -- "$rel")"
@@ -279,3 +416,91 @@ fi
 cp -p -- "$STAGE/new-version" "$TARGET/.agents/rpi/VERSION" || die "task migrations completed but the version marker could not be updated; rerun the upgrade"
 [ "$(read_version "$TARGET/.agents/rpi/VERSION")" = "$PINNED" ] || die "recorded version in $TARGET/.agents/rpi/VERSION is not $PINNED"
 printf 'Upgraded %s from %s to %s.\n' "$TARGET" "$INSTALLED" "$PINNED"
+fi
+
+# Replace the lines between the markers, keeping every other byte of the file.
+replace_block_body() {
+	rp_file=$1
+	rp_begin=$2
+	rp_end=$3
+	rp_text=$4
+	rp_cr=$5
+	rp_out=$6
+	rp_b=$(awk -v b="$rp_begin" 'index($0,b) { print NR; exit }' "$rp_file")
+	rp_e=$(awk -v e="$rp_end" 'index($0,e) { print NR; exit }' "$rp_file")
+	{
+		head -n "$rp_b" "$rp_file"
+		printf '%s%s\n' "$rp_text" "$rp_cr"
+		tail -n +"$rp_e" "$rp_file"
+	} > "$rp_out"
+}
+
+apply_read_first_block() {
+	ar_file=$TARGET/$1
+	ar_action=$2
+	ar_new="$STAGE/read-first.new"
+	ar_cr=
+	if grep -q "$(printf '\r')" "$ar_file"; then ar_cr=$(printf '\r'); fi
+	if [ "$ar_action" = update ]; then
+		replace_block_body "$ar_file" "$RF_BEGIN" "$RF_END" "$RF_TEXT" "$ar_cr" "$ar_new"
+	else
+		{
+			cat "$ar_file"
+			if [ -s "$ar_file" ] && [ -n "$(tail -c1 "$ar_file")" ]; then
+				if [ -n "$ar_cr" ]; then printf '\r\n'; else printf '\n'; fi
+			fi
+			printf '%s%s\n' "$RF_BEGIN" "$ar_cr"
+			printf '%s%s\n' "$RF_TEXT" "$ar_cr"
+			printf '%s%s\n' "$RF_END" "$ar_cr"
+		} > "$ar_new"
+	fi
+	cat "$ar_new" > "$ar_file"
+	printf 'edit: %s (read-first block %s)\n' "$1" "$ar_action"
+}
+
+apply_run_check_block() {
+	ar_action=$1
+	ar_file=$TARGET/scripts/check.sh
+	ar_new="$STAGE/run-check.new"
+	if [ "$ar_action" = update ]; then
+		replace_block_body "$ar_file" "$RC_BEGIN" "$RC_END" "$RC_TEXT" "" "$ar_new"
+	else
+		rc_block="$STAGE/run-check.block"
+		{
+			printf '%s\n' "$RC_BEGIN"
+			printf '%s\n' 'sh "$(dirname -- "$0")/rpi-check.sh" "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)" || { printf '"'"'FAIL: workflow check: scripts/rpi-check.sh\n'"'"' >&2; exit 1; }'
+			printf '%s\n' "$RC_END"
+		} > "$rc_block"
+		rc_n=$(awk 'NF { l=NR } END { print l+0 }' "$ar_file")
+		rc_last=$(sed -n "${rc_n}p" "$ar_file")
+		if [ "$rc_n" -gt 0 ] && printf '%s\n' "$rc_last" | grep -Eq '^exit([[:space:]]|$)'; then
+			{ head -n $((rc_n - 1)) "$ar_file"; cat "$rc_block"; tail -n +"$rc_n" "$ar_file"; } > "$ar_new"
+		else
+			{ cat "$ar_file"; if [ -s "$ar_file" ] && [ -n "$(tail -c1 "$ar_file")" ]; then printf '\n'; fi; cat "$rc_block"; } > "$ar_new"
+		fi
+	fi
+	cat "$ar_new" > "$ar_file"
+	printf 'edit: scripts/check.sh (run-check block %s)\n' "$ar_action"
+}
+
+if [ "$APPLY_BLOCKS" -eq 1 ]; then
+	while read -r kind action path; do
+		[ "$action" = present ] && continue
+		case $kind in
+			read-first) apply_read_first_block "$path" "$action" ;;
+			run-check) apply_run_check_block "$action" ;;
+		esac
+	done < "$BLOCK_PLAN"
+elif [ "$EDIT_COUNT" -gt 0 ] && [ "$YES" -eq 0 ] && [ "$DRY" -eq 0 ]; then
+	PENDING_ARG=$(printf '%s' "$TARGET_ARG" | sed "s/'/'\\\\''/g")
+	PINNED_ARG=$(printf '%s' "$PINNED" | sed "s/'/'\\\\''/g")
+	printf "Pending: %s edit(s) to existing project files were not applied. Rerun with consent:\n  sh scripts/upgrade.sh --yes '%s' '%s'\n" "$EDIT_COUNT" "$PENDING_ARG" "$PINNED_ARG"
+fi
+
+if [ $(cmp_ver "$INSTALLED" "$PINNED") = eq ]; then
+	if [ "$EDIT_COUNT" -gt 0 ] && [ "$APPLY_BLOCKS" -eq 1 ]; then
+		printf 'Applied version %s marked-block edits.\n' "$PINNED"
+	else
+		printf 'Already at version %s; nothing changed.\n' "$PINNED"
+	fi
+fi
