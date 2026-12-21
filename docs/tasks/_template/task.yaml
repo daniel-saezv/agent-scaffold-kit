@@ -1,4 +1,4 @@
-# Task state, schema "2". Rules: .agents/rpi/WORKFLOW.md section 3.
+# Task state, schema "2". Rules: .agents/rpi/CHECKER.md.
 # Replace every <placeholder>; placeholders are not allowed outside _template.
 schema: "2"
 id: "<YYYYMMDD-slug>"
