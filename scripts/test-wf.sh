@@ -442,6 +442,30 @@ and follow/')"; do
 done
 
 # ---------------------------------------------------------------------------
+# check refuses changes or rewritten history after verification.
+# ---------------------------------------------------------------------------
+at verified stale-commit
+printf 'echo hacked\n' >> app.sh; git add app.sh; git commit -q -m "post-verify edit"
+refuse "check refuses code committed after verification" "changed after verification" check
+check "check names the file changed after verification" sh -c '! "$1" .agents/wf.sh check >/dev/null 2>&1 && "$1" .agents/wf.sh check 2>&1 | grep -q "^app.sh$"' sh "$SH"
+
+at verified stale-revert
+git revert --no-edit "$(git log -1 --format=%H --grep='greet by name')" >/dev/null
+refuse "check refuses reverting a verified change" "changed after verification" check
+
+at verified stale-rewrite
+git reset -q --soft HEAD~3; git add -A; git commit -q -m squashed
+refuse "check refuses rewritten history after verification" "no longer has the commit verification started from" check
+
+at verified merged-ok
+git checkout -q main; git merge -q --no-ff -m "merge verified task" "task/$id"
+printf 'echo later\n' >> app.sh; git add app.sh; git commit -q -m "later change on main"
+check "check passes on the default branch after merging a verified task" wf check
+git checkout -q -b task/next-task
+printf 'echo next\n' >> app.sh; git add app.sh; git commit -q -m "next task change"
+check "check passes on a new branch after a prior verified task was merged" wf check
+
+# ---------------------------------------------------------------------------
 # Tasks of 0.8.0, made by its own script, go on after an upgrade.
 # ---------------------------------------------------------------------------
 upgrade() { cp "$KIT/.agents/wf.sh" .agents/wf.sh; q git commit -am "upgrade the kit"; }

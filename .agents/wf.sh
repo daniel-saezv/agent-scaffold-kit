@@ -23,7 +23,7 @@
 # MIT License. The full notice is at the end of this file.
 set -eu
 
-WF_VERSION=0.8.1
+WF_VERSION=0.8.2
 TASKS=docs/tasks
 WF="sh .agents/wf.sh"
 
@@ -366,7 +366,19 @@ check_task() { # check_task <id>: print problems; return 1 if any
 		case $by in self*) [ "$mode" = auto ] || { echo "$s: self-approval without recorded autonomy"; bad=1; } ;; esac
 		[ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || { echo "$dir/plan.md: changed after approval (run: $WF replan --reason \"<why>\")"; bad=1; } ;;
 	esac
-	case $phase in verified) check_report "$dir" PASS || bad=1 ;; esac
+	case $phase in verified)
+		check_report "$dir" PASS || bad=1
+		if [ "$id" = "${active:-}" ] && [ "${cur:-HEAD}" != HEAD ] && [ "$cur" = "$(get "$s" branch)" ] && [ "$cur" != "$(get "$s" base)" ] && [ "$cur" != "${def:-}" ]; then
+			from=$(get "$s" verify_from)
+			[ -n "$from" ] || from=$(entered verify)
+			if ! git merge-base --is-ancestor "$from" HEAD 2>/dev/null; then
+				echo "$s: this branch no longer has the commit verification started from ($from); run: $WF reverify"; bad=1
+			else
+				other=$(changed "$from" "^$dir/verify\.md$|^$s$")
+				[ -z "$other" ] || { printf '%s: changed after verification (run: %s reverify):\n%s\n' "$dir" "$WF" "$other"; bad=1; }
+			fi
+		fi ;;
+	esac
 	case $phase in blocked) [ "$(get "$s" failures)" -ge 3 ] 2>/dev/null || { echo "$s: blocked before three failed verifications"; bad=1; } ;; esac
 	return $bad
 }
@@ -555,6 +567,7 @@ cmd_status() {
 }
 cmd_check() {
 	bad=0 n=0
+	cur=$(current_branch) def=$(base_branch) active=$(branch_task)
 	for f in "$TASKS"/*/status; do
 		[ -f "$f" ] || continue
 		n=$((n + 1))
