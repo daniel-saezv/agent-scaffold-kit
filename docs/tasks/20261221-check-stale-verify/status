@@ -1,5 +1,5 @@
 phase=research
-mode=human
+mode=auto
 merge=no
 base=main
 branch=task/20261221-check-stale-verify
@@ -8,8 +8,8 @@ approved_by=
 approved_at=
 approval=
 plan_sha=
-autonomy_by=
-autonomy=
+autonomy_by=user
+autonomy=Work in autonomous mode
 failures=0
 fail_at=
 verify_from=
