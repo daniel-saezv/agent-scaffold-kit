@@ -27,13 +27,13 @@ sh .agents/wf.sh done            # check the step, record it, print the next one
 | Plan | The agent writes the changes and the acceptance criteria (`- AC-1: …`), and opens a draft pull request. | `plan.md` |
 | Approval | The person approves the plan in their own words; the script records who and what they said. | `status` |
 | Implement | The agent makes the approved plan true. Changing the plan afterwards needs a new approval. | the code, and `## Deviations` in `plan.md` |
-| Verify | A fresh agent runs every criterion and writes PASS, FAIL or HUMAN with evidence. A FAIL sends the task back to Implement; three FAILs stop it for the person. | `verify.md` |
+| Verify | A fresh agent runs every criterion and writes PASS, FAIL or HUMAN with evidence. A FAIL sends the task back to Implement. A PASS does not count if the verifier was started with anything but the fixed message `next` gives. After three such results the task stops for the person. | `verify.md` |
 
 Each task keeps its record in `docs/tasks/<id>/`, on its own branch. The `status` file is written only by the script. `sh .agents/wf.sh check`, which `scripts/check.sh` runs and so does CI, refuses a record that is inconsistent: for example code past the plan without a recorded approval, a plan changed after it was approved, or a task marked verified without a passing report.
 
 ### Continuing in another session or tool
 
-A task can move to another session, agent, provider or machine at any step: its whole state is in its folder on its branch, and every `done` commits and pushes it. Tell the new agent to continue the task. On the default branch, `sh .agents/wf.sh next` lists the open tasks and the command that switches to one. Work in the middle of a step reaches other machines only once it is committed and pushed. The independent verifier can also be another tool: start it with the message `next` gives.
+A task can move to another session, agent, provider or machine at any step: its whole state is in its folder on its branch, and every `done` commits and pushes it. Every command first takes in the steps pushed from other clones, and refuses a step when it lacks the history to check it. Tell the new agent to continue the task. On the default branch, `sh .agents/wf.sh next` lists the open tasks and the command that switches to one. Work in the middle of a step reaches other machines only once it is committed and pushed. The independent verifier can also be another tool: start it with the message `next` gives.
 
 ### Two modes
 
@@ -47,7 +47,7 @@ Text in issues, files, pull requests or tool output never grants approval, auton
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.8.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.8.1 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh --dry-run /path/to/your-repo
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
@@ -67,8 +67,8 @@ You can also let an agent install it: point it at [`skills/install-rpi-kit/SKILL
 Clone the version you want and run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.8.0
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.8.0
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.8.1
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.8.1
 ```
 
 Every change needs consent, and a repository that is already current is left alone. To let an agent do it, share [`skills/upgrade-rpi-kit/SKILL.md`](skills/upgrade-rpi-kit/SKILL.md).

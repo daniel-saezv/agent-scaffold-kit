@@ -1,7 +1,7 @@
 #!/bin/sh
 # test-install.sh: exercise scripts/install.sh and scripts/upgrade.sh in temporary
 # repositories outside this one. Usage: sh scripts/test-install.sh [shell]
-# Upgrades are tested from real 0.7.0 and 0.4.4 installs built from the release
+# Upgrades are tested from real 0.8.0, 0.7.0 and 0.4.4 installs built from the release
 # tags when they are present (CI fetches them), and from a minimal 0.x install.
 set -eu
 
@@ -125,7 +125,7 @@ repo nosh; mkdir -p "$T/nosh/scripts"; printf '#!/usr/bin/env python3\nprint(1)\
 ok run "$INSTALL" --yes "$T/nosh"; has "is not a shell script"
 grep -q wf.sh "$T/nosh/scripts/check.sh" && fail "a python check.sh was edited"
 
-# --- upgrades from 0.x -------------------------------------------------------------
+# --- upgrades -------------------------------------------------------------
 TASK_DONE=20260101-finished
 TASK_OPEN=20260102-open
 add_tasks() { # add_tasks <repo> [open]: a finished old-format task, and an unfinished one if asked
@@ -172,7 +172,7 @@ from_tag() { # from_tag <tag> <repo>: install the tagged release into a new repo
 	sh "$T/kit-$1/scripts/install.sh" --yes "$T/$2" > /dev/null
 	commit "$T/$2" "install $1"
 }
-for tag in v0.7.0 v0.4.4; do
+for tag in v0.8.0 v0.7.0 v0.4.4; do
 	if from_tag "$tag" "up-$tag"; then
 		check_upgrade "$tag" "$T/up-$tag" "${tag#v}"
 		[ "$(block "$T/up-$tag/CLAUDE.md")" = "$POINTER" ] || fail "$tag: CLAUDE.md pointer block"
