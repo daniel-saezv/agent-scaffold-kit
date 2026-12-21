@@ -51,7 +51,7 @@ The full rules are in [`.agents/rpi/WORKFLOW.md`](.agents/rpi/WORKFLOW.md), whic
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.4.4 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.5.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
 
@@ -74,8 +74,8 @@ The project was first called `rpi-kit`; the block markers, the install skill fol
 Clone the version you want, then run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.4.4
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.4.4
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.5.0
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.5.0
 ```
 
 An upgrade replaces only the files the kit owns. Your `AGENTS.md`, `README.md`, `scripts/check.sh`, and task folders stay yours.

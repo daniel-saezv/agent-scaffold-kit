@@ -267,3 +267,11 @@
   | Exit status on the copy | 0 | 0 | same |
 
 - Checks: every Confirmed cell is filled with `yes`. `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh` (242 cases, 48 rules), `sh scripts/test-install.sh` (72) and `sh scripts/test-upgrade.sh` (32) exit 0.
+
+### 2026-12-21: WI-10 release 0.5.0 (AC-13)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: only this item's files were changed. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: `0.5.0` in `.agents/rpi/VERSION`, in `Pinned version:` in `skills/install-rpi-kit/SKILL.md`, and in the three version mentions in `README.md` (`--branch v0.5.0` and both `scripts/upgrade.sh` examples).
+- Deviations: none.
+- Checks: `sh scripts/release-check.sh validate` exits 0 ("version 0.5.0 and skill pin match"). `sh scripts/release-check.sh framework <origin/main>` passes the framework version guard. `sh scripts/install.sh --yes` into an empty git repository exits 0 and installs `REWORK.md`, `PROFILES.md`, `SETUP.md` and `VERSION` `0.5.0` (AC-11). `sh scripts/check.sh` exits 0.
