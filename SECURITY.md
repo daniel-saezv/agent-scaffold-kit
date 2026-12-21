@@ -12,8 +12,8 @@ Do not report vulnerabilities in public issues, pull requests, or discussions.
 
 Please include:
 
-- the kit version (the content of `.agents/rpi/VERSION`);
-- the script, hook, or workflow file involved;
+- the kit version (the output of `sh .agents/wf.sh version`, or the content of `.agents/rpi/VERSION` before 0.8.0);
+- the script or instruction file involved;
 - the steps to reproduce the problem and what an attacker could gain.
 
 ## What to expect
@@ -22,4 +22,4 @@ A maintainer will acknowledge your report, tell you whether it is accepted, and 
 
 ## Scope
 
-The kit installs shell scripts, a git `pre-push` hook, and instruction files that coding agents read. Reports about those files changing or exposing more than they document, or about the installer and upgrader writing outside the target directory, are in scope. Problems in the coding agent or the git host you use are not.
+The kit installs a shell script (`.agents/wf.sh`), a `scripts/check.sh` seed, and instruction text that coding agents read. Reports about those files changing or exposing more than they document, or about the installer and upgrader writing outside the target directory, are in scope. Problems in the coding agent or the git host you use are not.

@@ -1,7 +1,5 @@
 #!/bin/sh
-# check.sh: project verification entry point (project-owned seed).
-# Runs the framework workflow check, then the project's own checks, and
-# reports every failure before exiting non-zero.
+# check.sh: every check of this repository. Reports every failure before exiting non-zero.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -12,21 +10,21 @@ fail() {
 	FAIL=1
 }
 
-# ---------------------------------------------------------------------------
-# Workflow checks (framework-owned script; do not edit it here)
-# ---------------------------------------------------------------------------
-sh "$ROOT/scripts/rpi-check.sh" "$ROOT" || fail "workflow check: scripts/rpi-check.sh"
-sh "$ROOT/scripts/test-rpi-sync-check.sh" sh || fail "sync check tests: sh"
-dash "$ROOT/scripts/test-rpi-sync-check.sh" dash || fail "sync check tests: dash"
-sh "$ROOT/scripts/test-release-check.sh" sh || fail "release check tests: sh"
-dash "$ROOT/scripts/test-release-check.sh" dash || fail "release check tests: dash"
+# rpi-kit:begin run-check
+sh "$(dirname -- "$0")/../.agents/wf.sh" check || { printf 'FAIL: workflow check: sh .agents/wf.sh check\n' >&2; exit 1; }
+# rpi-kit:end run-check
 
-# ---------------------------------------------------------------------------
-# Project checks
-# Add project-specific test, lint, typecheck, and build commands below.
-# Call `fail "<message>"` on failure so all checks run before exiting, e.g.:
-#   (cd "$ROOT" && npm test) || fail "npm test"
-# ---------------------------------------------------------------------------
+# The Workflow block agents read here is the one install writes.
+block() { awk '/rpi-kit:end read-first/ { on = 0 } on { print } /rpi-kit:begin read-first/ { on = 1 }' "$1"; }
+[ "$(block "$ROOT/AGENTS.md")" = "$(block "$ROOT/seeds/AGENTS.md")" ] || fail "AGENTS.md: the Workflow block differs from seeds/AGENTS.md"
+
+for shell in sh dash; do
+	command -v "$shell" > /dev/null || { fail "$shell is not installed"; continue; }
+	"$shell" "$ROOT/scripts/test-wf.sh" "$shell" > /dev/null || fail "workflow tests ($shell): sh scripts/test-wf.sh $shell"
+	"$shell" "$ROOT/scripts/test-install.sh" "$shell" > /dev/null || fail "install tests ($shell): sh scripts/test-install.sh $shell"
+	"$shell" "$ROOT/scripts/test-release-check.sh" "$shell" > /dev/null || fail "release check tests ($shell): sh scripts/test-release-check.sh $shell"
+done
+sh "$ROOT/scripts/release-check.sh" validate > /dev/null || fail "release check: sh scripts/release-check.sh validate"
 
 if [ "$FAIL" -ne 0 ]; then
 	printf 'FAIL\n' >&2

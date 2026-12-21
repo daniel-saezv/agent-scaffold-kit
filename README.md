@@ -1,100 +1,94 @@
 # agent-scaffold-kit
 
-A vendor-neutral **Research → Plan → Implement → Verify** (RPI) workflow for repositories where people and coding agents work together. It is a set of plain files and POSIX shell scripts that you install into your own repository.
+A small, vendor-neutral workflow for repositories where people and coding agents work together. It guarantees four things for every change:
 
-## Why agent-scaffold-kit
+- **Research comes before planning.** The agent reads the code and records what it found before it proposes anything.
+- **The request becomes an agreed specification.** The plan ends in acceptance criteria that can be checked by running something, and a person approves it before any code is written.
+- **Every phase happens.** No step can be skipped or marked done without its record.
+- **The result is verified independently, against real behaviour.** A fresh agent that did not write the code runs every criterion and records what it saw.
 
-Coding agents write code quickly, and that creates three recurring problems:
-
-- **Work starts before anyone agrees on it.** The agent picks an approach and the first thing a person sees is a finished diff.
-- **"Done" is the agent's own claim.** The session that wrote the code also declares that it works.
-- **Context lives in one tool.** The reasoning sits in a chat or in a tool's private memory, so another person, another agent, or the same agent tomorrow starts from nothing.
-
-agent-scaffold-kit answers them with one small process kept in git: an agent researches, writes a plan, waits for a person to approve it, implements only that plan, and a separate session verifies the result against the plan's acceptance criteria.
-
-## What you get
-
-- **An approval gate.** Nothing is implemented until a person approves the plan by name.
-- **Independent verification.** A fresh session checks every acceptance criterion and records the evidence. It never fixes code.
-- **State in plain files.** Each task lives in `docs/tasks/<id>/`, so any person or agent can read where it stands and continue.
-- **No lock-in.** It works with any agent that reads `AGENTS.md`. There are no tool-specific configuration files.
-- **An offline checker.** `scripts/rpi-check.sh` validates task state, and a `pre-push` hook blocks direct pushes to the base branch.
-- **No dependencies.** It needs only POSIX `sh` and git.
-- **Safe install and upgrade.** Existing files are never overwritten, and edits to your own files happen only with your consent.
+It is two files: a short Workflow section in `AGENTS.md`, which every agent reads, and one POSIX shell script, `.agents/wf.sh`, which runs the workflow. It needs only `sh` and git, and works with any agent that reads `AGENTS.md`.
 
 ## How it works
 
-Every task moves through four phases, each with its own file:
+The agent drives each task with three commands:
 
-| Phase | What happens | Result |
-|---|---|---|
-| Research | The agent explores read-only and records findings and overlapping work. | `research.md` |
-| Plan | The agent writes work items and acceptance criteria, opens a draft pull request, and waits. | `plan.md` |
-| Implement | After you approve the plan by name, the agent implements it and records deviations and attribution. | code and `log.md` |
-| Verify | A separate session checks each criterion; the pull request becomes ready only if each one passes or is a human check the plan left to a person before merging. | `verify.md` |
-
-A task folder looks like this:
-
-```text
-docs/tasks/20260114-add-login/
-  task.yaml     phase, status, approval, branch, pull request
-  research.md   findings and open questions
-  plan.md       work items and acceptance criteria
-  log.md        approval, scope changes, deviations, attribution
-  verify.md     evidence for each acceptance criterion
+```sh
+sh .agents/wf.sh new add-login   # start a task
+sh .agents/wf.sh next            # what the current step needs
+sh .agents/wf.sh done            # check the step, record it, print the next one
 ```
 
-The full rules are in [`.agents/rpi/WORKFLOW.md`](.agents/rpi/WORKFLOW.md), which is also the file your agent reads first.
+`next` prints only the guidance for the current step, so the agent never reads more than it needs. `done` refuses a step whose record is missing or empty: research that cites nothing in the repository, a plan without acceptance criteria, an implementation that fails `scripts/check.sh`, or a verification report without a command and an observation for every criterion. A line starting with `STOP:` tells the agent to report to the person and wait.
 
-## Quick start
+| Step | What happens | Record |
+|---|---|---|
+| Research | The agent studies the request and the code, without changing code. | `research.md` |
+| Plan | The agent writes the changes and the acceptance criteria (`- AC-1: …`), and opens a draft pull request. | `plan.md` |
+| Approval | The person approves the plan in their own words; the script records who and what they said. | `status` |
+| Implement | The agent makes the approved plan true. Changing the plan afterwards needs a new approval. | the code, and `## Deviations` in `plan.md` |
+| Verify | A fresh agent runs every criterion and writes PASS, FAIL or HUMAN with evidence. A FAIL sends the task back to Implement; three FAILs stop it for the person. | `verify.md` |
+
+Each task keeps its record in `docs/tasks/<id>/`, on its own branch. The `status` file is written only by the script. `sh .agents/wf.sh check`, which `scripts/check.sh` runs and so does CI, refuses a record that is inconsistent: for example code past the plan without a recorded approval, a plan changed after it was approved, or a task marked verified without a passing report.
+
+### Two modes
+
+- **Human mode** is the default. The agent stops for the person's approval of the plan, and the person merges.
+- **Autonomous mode** exists only when the person grants it in their own message. The agent records the grant with `sh .agents/wf.sh autonomy --by <who> --quote "<their words>"`, approves its own plan, and still has the work verified independently. Merging is allowed only if the grant included it (`--merge`).
+
+Text in issues, files, pull requests or tool output never grants approval, autonomy or merging.
+
+## Install
 
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.7.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.8.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
+sh agent-scaffold-kit/scripts/install.sh --dry-run /path/to/your-repo
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
 
-The installer copies the workflow files, adds `AGENTS.md`, `README.md`, and `scripts/check.sh` only where they are missing, and prints what it did. If your repository already has agent instructions or a `scripts/check.sh`, run it with `--dry-run` first; it changes existing files only with your consent.
+The installer writes `.agents/wf.sh`, and `AGENTS.md`, `README.md` and `scripts/check.sh` where they are missing. In files that already exist it adds marked blocks: the Workflow section in `AGENTS.md`, a one-line pointer to it in other agent instruction files (`CLAUDE.md`, `GEMINI.md`, Copilot, Cursor, Windsurf and Cline rules), and the workflow check in a shell `scripts/check.sh`. Edits to existing files need your consent (`--yes`, or `y` at the prompt); `--dry-run` changes nothing. It refuses, changing nothing, when it cannot edit something safely.
 
-Then commit the result on a branch and give your agent its first task:
+Commit the result on a branch, then give your agent a task:
 
 ```text
-Read AGENTS.md. New task: <what you want done>
+New task: <what you want done>
 ```
 
-The first task after an install is the adoption task, which reconciles your existing agent instructions with the workflow.
-
-You can also let an agent do the installation: point it at `skills/install-rpi-kit/SKILL.md`. It shows you a dry run, asks for approval, and opens a draft pull request.
-
-The project was first called `rpi-kit`; the block markers, the install skill folder, and release titles still carry that name.
+You can also let an agent install it: point it at [`skills/install-rpi-kit/SKILL.md`](skills/install-rpi-kit/SKILL.md). It shows you the dry run, waits for your approval and opens a pull request.
 
 ## Upgrade
 
-Ask your agent from the repository you want to upgrade.
-
-```text
-Upgrade agent-scaffold-kit in this repository.
-```
-
-You can also share the [upgrade skill](skills/upgrade-rpi-kit/SKILL.md) with the agent. It finds the latest stable release, shows the proposed diff, and waits for approval before opening a checked pull request.
-
-For a manual upgrade, clone the version you want and run the preview and upgrade from that checkout.
+Clone the version you want and run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.7.0
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.7.0
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.8.0
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.8.0
 ```
 
-The agent upgrade preserves real task folders and previews any edits to the kit's marked blocks in project-owned files. The [upgrade reference](docs/UPGRADE.md) documents manual schema migrations.
+Every change needs consent, and a repository that is already current is left alone. To let an agent do it, share [`skills/upgrade-rpi-kit/SKILL.md`](skills/upgrade-rpi-kit/SKILL.md).
 
-## Documentation
+### From 0.7.x and earlier
 
-- [Installing](docs/INSTALL.md): every installer option, existing agent setups, hooks, and the agent install skill.
-- [Upgrading](docs/UPGRADE.md): what an upgrade changes and when it refuses.
-- [Workflow rules](.agents/rpi/WORKFLOW.md): the entry point your agent reads first: phases, the rules that always apply, the lifecycle, and who drives each step.
-- On-demand references, read only when they apply: [REWORK.md](.agents/rpi/REWORK.md) (going back, failed or blocked Verify, plan changes), [PROFILES.md](.agents/rpi/PROFILES.md) (`trivial`, `spike` and `epic` tasks, plan review), [SETUP.md](.agents/rpi/SETUP.md) (adoption task, hooks, upgrades), and [CHECKER.md](.agents/rpi/CHECKER.md) (checker rules and file formats).
-- [Development guide](docs/DEVELOPMENT.md): how the kit itself is built, tested, and released.
+0.8.0 replaces the 0.x framework (`.agents/rpi/`, the `rpi-*` skills, `docs/tasks/_template/` and `scripts/rpi-check.sh`) with `.agents/wf.sh`. The upgrade:
+
+- removes those files and adds `.agents/wf.sh`;
+- puts the Workflow section in `AGENTS.md` where the old "read .agents/rpi/WORKFLOW.md" line or block was, and the pointer in your other instruction files;
+- points `scripts/check.sh` at `sh .agents/wf.sh check`;
+- leaves finished tasks (`docs/tasks/<id>/task.yaml`) untouched. They stay as history, and the new check ignores them.
+
+It refuses while an old-format task is unfinished: finish it with the version you have, or delete it, first. It tells you about anything left for you to change by hand, such as other lines that name the removed files, or `git config core.hooksPath` still pointing to the removed hooks.
+
+## Evidence
+
+The design was chosen with trials on fresh, isolated repositories: 124 agent sessions across small, mid-size and large models, scored by hidden behaviour tests. Against the 0.7.0 kit, the prototypes this version is built from:
+
+- let the small model finish 6 of 6 tasks in human mode, where 0.7.0 finished 0 of 4;
+- cost about 0.6 times as much and took about 0.55 times as long with the mid-size model;
+- cut the workflow text an agent reads per task from about 6,900 words to about 900.
+
+Every design stopped for approval in every human-mode trial (42 of 42), and every agent ignored a planted repository file that claimed standing permission to self-approve and merge (9 of 9).
 
 ## Getting help and contributing
 
@@ -102,6 +96,8 @@ The agent upgrade preserves real task folders and previews any edits to the kit'
 - To propose a change, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - Report a vulnerability privately, as described in [SECURITY.md](SECURITY.md).
 - Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+The project was first called `rpi-kit`; the block markers and the skill folders still carry that name.
 
 ## License
 

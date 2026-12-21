@@ -10,15 +10,15 @@ body:
     id: version
     attributes:
       label: Kit version
-      description: The content of `.agents/rpi/VERSION` in your repository, or the tag you cloned.
-      placeholder: "0.4.3"
+      description: The output of `sh .agents/wf.sh version` in your repository, or the tag you cloned.
+      placeholder: "0.8.0"
     validations:
       required: true
   - type: input
     id: where
     attributes:
       label: Command or workflow phase
-      description: For example `scripts/install.sh --dry-run`, `scripts/rpi-check.sh`, the pre-push hook, or the Plan phase.
+      description: For example `scripts/install.sh --dry-run`, `sh .agents/wf.sh done`, or the plan step.
     validations:
       required: true
   - type: textarea

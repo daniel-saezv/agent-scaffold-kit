@@ -8,14 +8,16 @@ trap 'rm -rf "$SUITE"' EXIT HUP INT TERM
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 ok() { printf 'PASS: %s\n' "$*"; }
 
-mkdir -p "$SUITE/repo/.agents/rpi" "$SUITE/repo/.agents/skills/rpi-test" \
-	"$SUITE/repo/docs/tasks/_template" "$SUITE/repo/scripts" \
+mkdir -p "$SUITE/repo/.agents" "$SUITE/repo/seeds" "$SUITE/repo/scripts" \
 	"$SUITE/repo/skills/install-rpi-kit"
 git -C "$SUITE/repo" init -q
 git -C "$SUITE/repo" config user.email test@example.com
 git -C "$SUITE/repo" config user.name Test
 git -C "$SUITE/repo" config commit.gpgsign false
 
+setv() { printf '#!/bin/sh\nWF_VERSION=%s\n' "$1" > .agents/wf.sh; }
+# The base is a 0.x layout, with the version in .agents/rpi/VERSION.
+mkdir -p "$SUITE/repo/.agents/rpi"
 printf '0.3.1\n' > "$SUITE/repo/.agents/rpi/VERSION"
 printf 'Pinned version: 0.3.1\n' > "$SUITE/repo/skills/install-rpi-kit/SKILL.md"
 cp "$ROOT/scripts/release-check.sh" "$SUITE/repo/scripts/release-check.sh"
@@ -25,25 +27,24 @@ git -C "$SUITE/repo" -c commit.gpgsign=false commit -qm base
 base=$(git -C "$SUITE/repo" rev-parse HEAD)
 
 cd "$SUITE/repo"
+setv 0.3.1
 "${1:-sh}" scripts/release-check.sh validate >/dev/null ||
 	fail "valid version"
 ok "valid version"
 
-printf '9.x\n' > .agents/rpi/VERSION
+setv 9.x
 if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
 	fail "malformed version accepted"
 fi
 ok "malformed version refused"
 
-for extra in '9.9.9' 'not a version' ''; do
-	printf '0.3.1\n%s\n' "$extra" > .agents/rpi/VERSION
-	if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
-		fail "version with an extra line accepted"
-	fi
-done
-ok "extra version lines refused"
+setv 0.3.1; printf 'WF_VERSION=9.9.9\n' >> .agents/wf.sh
+if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
+	fail "second WF_VERSION line accepted"
+fi
+ok "second WF_VERSION line refused"
 
-printf '0.3.2\n' > .agents/rpi/VERSION
+setv 0.3.2
 printf 'Pinned version: 9.9.9\n' > skills/install-rpi-kit/SKILL.md
 if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
 	fail "mismatched pin accepted"
@@ -51,28 +52,28 @@ fi
 ok "mismatched pin refused"
 
 printf 'Pinned version: 0.3.2\n' > skills/install-rpi-kit/SKILL.md
-printf 'framework\n' > .agents/rpi/WORKFLOW.md
-git add .agents/rpi/WORKFLOW.md .agents/rpi/VERSION skills/install-rpi-kit/SKILL.md
+printf 'framework\n' > seeds/AGENTS.md
+git rm -rq .agents/rpi
+git add seeds/AGENTS.md .agents/wf.sh skills/install-rpi-kit/SKILL.md
 git -c commit.gpgsign=false commit -qm framework-bump
 "${1:-sh}" scripts/release-check.sh framework "$base" >/dev/null ||
 	fail "framework bump refused"
 ok "framework bump accepted"
 
-printf 'unchanged\n' > .agents/rpi/WORKFLOW.md
-git add .agents/rpi/WORKFLOW.md
+printf 'unchanged\n' > seeds/AGENTS.md
+git add seeds/AGENTS.md
 git -c commit.gpgsign=false commit -qm framework-unchanged
-cp .agents/rpi/VERSION "$SUITE/current-version"
-printf '0.3.1\n' > .agents/rpi/VERSION
-git add .agents/rpi/VERSION
+setv 0.3.1
+git add .agents/wf.sh
 git -c commit.gpgsign=false commit -qm reverse-version
 if "${1:-sh}" scripts/release-check.sh framework "$base" >/dev/null 2>&1; then
 	fail "framework change with missing bump accepted"
 fi
 ok "framework change with missing bump refused"
 
-printf '0.3.2\n' > .agents/rpi/VERSION
+setv 0.3.2
 printf 'Pinned version: 0.3.2\n' > skills/install-rpi-kit/SKILL.md
-git add .agents/rpi/VERSION skills/install-rpi-kit/SKILL.md
+git add .agents/wf.sh skills/install-rpi-kit/SKILL.md
 git -c commit.gpgsign=false commit -qm release-bump
 target=$(git rev-parse HEAD)
 mkdir -p "$SUITE/bin" "$SUITE/api"
@@ -124,7 +125,7 @@ case "$method $endpoint" in
 		;;
 	'POST /git/tags')
 		[ "$failure" != tag_object_create ] || error
-		[ "$tag_name" = v0.3.2 ] && [ "$message" = 'rpi-kit 0.3.2' ] &&
+		[ "$tag_name" = v0.3.2 ] && [ "$message" = 'agent-scaffold-kit 0.3.2' ] &&
 			[ "$type" = commit ] || error
 		printf '%s\n' "$object" > "$GH_MOCK_DIR/object"
 		printf '%s\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -229,11 +230,11 @@ done
 rm "$GH_MOCK_DIR/failure"
 ok "matching tag and Release creation races recovered"
 
-mv .agents/rpi/VERSION "$SUITE/VERSION.saved"
+mv .agents/wf.sh "$SUITE/wf.saved"
 if "${1:-sh}" scripts/release-check.sh validate >/dev/null 2>&1; then
-	fail "missing VERSION accepted"
+	fail "missing .agents/wf.sh accepted"
 fi
-mv "$SUITE/VERSION.saved" .agents/rpi/VERSION
-ok "missing VERSION refused"
+mv "$SUITE/wf.saved" .agents/wf.sh
+ok "missing .agents/wf.sh refused"
 
 printf 'release-check-test: OK\n'
