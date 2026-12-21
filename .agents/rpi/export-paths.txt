@@ -1,5 +1,8 @@
 .agents/rpi/WORKFLOW.md
 .agents/rpi/CHECKER.md
+.agents/rpi/REWORK.md
+.agents/rpi/PROFILES.md
+.agents/rpi/SETUP.md
 .agents/rpi/VERSION
 .agents/rpi/LICENSE
 .agents/rpi/task-schemas.txt

@@ -153,3 +153,17 @@
 - Actions: wrote `inventory.md` with 304 rows from `origin/main` (087f873): 90 from `WORKFLOW.md`, 140 from the four skills (research 18, plan 44, implement 37, verify 41), 60 from `CHECKER.md` and 14 from `seeds/README.md`. Each row has a "Why it exists" (seen failure, core guarantee, or checker rule ID) and one destination; 30 rows are duplicates pointing to the row that holds the rule. No row is retired. The Confirmed column is filled in WI-9.
 - Deviations: none. The 0.2.0 schema migration note in `seeds/README.md` already lives in `docs/DEVELOPMENT.md` ("Upgrading a project"), so that is its destination.
 - Checks: `sh scripts/check.sh` exit 0.
+
+### 2026-12-21: WI-4 on-demand references and a lighter CHECKER.md (AC-1, AC-2, AC-5, AC-7, AC-9, AC-11)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions:
+  - `.agents/rpi/REWORK.md`: "Going back", "Code route" (with the repair limit), "Plan route", "Amending an approved plan" (with the amendment self-review checks), "Verify FAIL", "Verify blocked", "Requests during Implement", "After merge".
+  - `.agents/rpi/PROFILES.md`: "Trivial", "Spike", "Epic", "Independent plan review".
+  - `.agents/rpi/SETUP.md`: "Adoption task", "Git hooks", "Ownership and upgrades".
+  - Each starts with when to read it. `REWORK.md` says every stop in it is a stop point in "Who drives" in `WORKFLOW.md`, which WI-5 adds.
+  - `.agents/rpi/CHECKER.md`: shorter bullets with the same 48 IDs; takes the flat subset syntax and the schema-2 key list as notes; `RPI-FLAT-SYNTAX` and `RPI-LIFECYCLE` no longer point to `WORKFLOW.md` (the five valid pairs are listed inline). 10326 to 10016 bytes, after absorbing about 1.6 KB from `WORKFLOW.md`.
+  - `.agents/rpi/export-paths.txt`: added the three references.
+- Deviations: none. Until WI-5 and WI-6, `WORKFLOW.md` and the skills still hold their 0.4.4 copies of these rules.
+- Checks: `grep -ciE 'human|subagent|sub-agent'` is 0 for `REWORK.md` and `PROFILES.md`. The documented ID set equals `origin/main`'s. `sh scripts/check.sh` exit 0; `sh scripts/test-rpi-check.sh` exit 0 (242 cases under `sh` and `dash`, 48 rules covered); `sh scripts/test-install.sh` exit 0 (72 cases); `sh scripts/test-upgrade.sh` exit 0 (32 cases).
