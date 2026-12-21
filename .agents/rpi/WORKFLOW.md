@@ -60,8 +60,8 @@ Maintainers should keep `WORKFLOW.md` to at most 160 physical lines and each `.a
 |---|---|
 | `research` / `draft` | Explore, record findings and overlapping open tasks/PRs, commit, and push. |
 | `plan` / `draft` | Write or revise the plan and self-review it. Optionally request independent review before named approval; record the reviewed revision, reviewer provenance, and findings or no-findings result in `log.md`, address findings, and clear review attribution after a plan edit. Commit and push, open or reuse the draft PR, record its reference in a checked commit and push it, report, then wait. |
-| `implement` / `approved` | Record explicit approval and quote the message in `log.md`. Sync against the current base, implement and check, commit, and push to the same draft PR. Stay in this phase until Verify can publish a report or valid skip. |
-| `verify` / `approved` | Sync again; independently produce and push verification evidence. A `FAIL` cannot make the PR ready. |
+| `implement` / `approved` | Record explicit approval and quote the message in `log.md`. Check sync with `sh scripts/rpi-sync-check.sh --base <base> --task <task>` (report `indeterminate` as such, never as out of sync), merge a moved base unless an upstream change actually affects the plan, implement and check, commit, and push to the same draft PR. Stay in this phase until Verify can publish a report or valid skip. |
+| `verify` / `approved` | Check sync again with `sh scripts/rpi-sync-check.sh`; a moved base is never a failed verification, and an `indeterminate` state is reported as such. Independently produce and push verification evidence. A `FAIL` cannot make the PR ready. |
 | `verify` / `verified` | All Verify results are `PASS`, or the task has a valid `trivial` skip. Publish the evidence table (or explicit skip reason) in the PR and mark it ready only after the checked verification state is pushed. |
 
 `verified` is the final task-branch status. A `verified` task merged to the base branch is complete by definition after review/QA and merge; there is no `done` status and no post-merge bookkeeping PR.
@@ -91,7 +91,7 @@ Before either backward transition below:
 Choose the route based on what is wrong:
 
 - **Code misses a correct plan:** Return to `implement` / `approved` on the same branch and PR, log the defect in `log.md`, keep approval, fix the code, and rerun Verify. A defect-loop fix logs its own `- Implemented by: <tool> / <model>` line.
-- **Plan is wrong, incomplete, edited after approval, or a planned file changed upstream:** Return to `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement and verify attribution, amend `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure.
+- **Plan is wrong, incomplete, edited after approval, or an upstream change affects the plan:** Return to `plan` / `draft`, clear `approved_by`, `approved_at`, and the implement and verify attribution, amend `plan.md`, and wait for fresh named approval. See `.agents/skills/rpi-plan/SKILL.md` for the full scope-change procedure. A moved base that does not affect the plan does not reopen it and is never a failed verification.
 
 A human request during Implement that contradicts or extends the approved plan or its acceptance criteria is not a defect: it takes the plan route (see `.agents/skills/rpi-implement/SKILL.md`).
 
@@ -145,7 +145,7 @@ When running non-interactively without an approved plan, write `docs/tasks/<id>/
 
 Modify framework-owned files only in a dedicated workflow task, never incidentally inside feature work.
 
-- **Framework-owned (replaced on upgrade):** `.agents/rpi/`, `.agents/skills/rpi-*`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, and `scripts/test-rpi-check.sh`.
+- **Framework-owned (replaced on upgrade):** `.agents/rpi/`, `.agents/skills/rpi-*`, `docs/tasks/_template/`, `scripts/rpi-check.sh`, `scripts/rpi-sync-check.sh`, and `scripts/test-rpi-check.sh`.
 - **Project-owned (never overwritten or removed on upgrade):** `AGENTS.md`, `README.md`, `scripts/check.sh`, and real `docs/tasks/<id>/` folders.
 - **Marked blocks:** the only edits the installer makes to project-owned files are blocks between `rpi-kit:begin <name>` and `rpi-kit:end <name>` markers (`read-first` in agent instruction files, `run-check` in `scripts/check.sh`), made only with human consent. Upgrade recognizes them and never rewrites them. Delete the lines from the begin marker through the end marker to remove one.
 - **Upgrade:** `scripts/upgrade.sh <target-dir> <version>`, run from a kit checkout at that version, replaces only the framework-owned paths, records the version in `.agents/rpi/VERSION`, and refuses (changing nothing) on a downgrade, a version mismatch, or a real task whose `schema` is not listed in `.agents/rpi/task-schemas.txt`.

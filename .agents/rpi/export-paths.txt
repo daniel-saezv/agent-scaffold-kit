@@ -10,3 +10,4 @@
 .agents/skills/rpi-verify/SKILL.md
 docs/tasks/_template
 scripts/rpi-check.sh
+scripts/rpi-sync-check.sh
