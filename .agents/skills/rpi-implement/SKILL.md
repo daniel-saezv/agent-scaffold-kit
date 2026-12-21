@@ -31,7 +31,7 @@ description: "Run the Implement phase of the RPI workflow from an approved docs/
    - every deviation from the approved plan with its reason;
    - one `- Implemented by: <tool> / <model>` line per distinct tool and model pair that changed files, a delegated agent or second tool included. No other kind of entry uses this line.
 13. Close out each work item as in "Closeout" in `WORKFLOW.md`, pushing to the existing draft pull request. Open no other pull request and do not mark it ready.
-14. After the final push, start Verify as "Who drives" in `WORKFLOW.md` says.
+14. After the final push, start Verify with the fixed instruction in "Who drives" in `WORKFLOW.md`, adding nothing.
 15. A Verify `FAIL` is handled by "Verify FAIL" and "Code route" in `REWORK.md`.
 
 ## Exit
