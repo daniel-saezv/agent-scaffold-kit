@@ -205,6 +205,26 @@ out=$(wf status)
 check "status lists open tasks on remote branches" has "$out" "branch=claude/assigned"
 
 # ---------------------------------------------------------------------------
+# Handoff: another session, tool or machine continues the task from a fresh clone.
+# ---------------------------------------------------------------------------
+new_repo handoff
+wf new greet >/dev/null; write_research; wf done >/dev/null
+id=$(basename "$(ls -d docs/tasks/*/)")
+git clone -q "$TMP/handoff.git" "$TMP/handoff-b"; cd "$TMP/handoff-b"
+out=$(wf next)
+check "next on the default branch lists the open task" has "$out" "task=$id phase=plan"
+check "next says how to continue it" has "$out" "To continue it: git checkout task/$id && sh .agents/wf.sh next"
+refuse "next <id> names the branch the task is on" "is on branch task/$id" next "$id"
+check "next <id> prints nothing after that error" sh -c '[ "$($1 .agents/wf.sh next "$2" 2>&1 | wc -l)" -eq 1 ]' sh "$SH" "$id"
+git checkout -q "task/$id"
+out=$(wf next)
+check "after switching, next gives the current step" has "$out" "PLAN:"
+write_plan; wf done >/dev/null
+check "the other clone records the step" test "$(phase)" = approval
+cd "$TMP/handoff"; git pull -q
+check "the first clone sees that step" test "$(phase)" = approval
+
+# ---------------------------------------------------------------------------
 # Autonomous mode.
 # ---------------------------------------------------------------------------
 new_repo auto

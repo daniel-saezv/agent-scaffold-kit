@@ -31,6 +31,10 @@ sh .agents/wf.sh done            # check the step, record it, print the next one
 
 Each task keeps its record in `docs/tasks/<id>/`, on its own branch. The `status` file is written only by the script. `sh .agents/wf.sh check`, which `scripts/check.sh` runs and so does CI, refuses a record that is inconsistent: for example code past the plan without a recorded approval, a plan changed after it was approved, or a task marked verified without a passing report.
 
+### Continuing in another session or tool
+
+A task can move to another session, agent, provider or machine at any step: its whole state is in its folder on its branch, and every `done` commits and pushes it. Tell the new agent to continue the task. On the default branch, `sh .agents/wf.sh next` lists the open tasks and the command that switches to one. Work in the middle of a step reaches other machines only once it is committed and pushed. The independent verifier can also be another tool: start it with the message `next` gives.
+
 ### Two modes
 
 - **Human mode** is the default. The agent stops for the person's approval of the plan, and the person merges.

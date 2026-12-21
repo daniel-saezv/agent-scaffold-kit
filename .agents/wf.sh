@@ -68,7 +68,11 @@ branch_task() {
 
 task_id() { # task_id [<id>]
 	if [ -n "${1:-}" ]; then
-		[ -f "$TASKS/$1/status" ] || die "no task '$1' (expected $TASKS/$1/status)"
+		if [ ! -f "$TASKS/$1/status" ]; then
+			b=$(open_tasks | awk -v t="task=$1" '$1 == t { sub(/.* branch=/, ""); print; exit }')
+			[ -z "$b" ] || die "task '$1' is on branch $b; switch to it first: git checkout $b && $WF next $1"
+			die "no task '$1' (expected $TASKS/$1/status)"
+		fi
 		echo "$1"; return
 	fi
 	t=$(branch_task)
@@ -142,7 +146,7 @@ RESEARCH: understand the request before planning. Change no code.
 - Run $WF status to see other open tasks; note any that touch the same files.
 - Read the code, tests and docs the request touches. Run the program to see what it does now; reproduce the problem if it is a defect.
 - Write $dir/research.md: the request word for word; findings citing file paths; who depends on the current behaviour; constraints and baseline measurements; earlier decisions in this area; outside sources with links when the answer is not in the repository; options with trade-offs; questions only the person can answer.
-- If one of those questions blocks the plan: STOP and ask it.
+- If one of those questions blocks the plan: commit and push research.md, then STOP and ask it.
 next: $WF done
 EOF
 	;;
@@ -444,9 +448,9 @@ cmd_reverify() {
 	guide "$id"
 }
 
-cmd_status() {
+open_tasks() { # unfinished tasks on every local and remote branch, one line each
 	GIT_TERMINAL_PROMPT=0 git fetch -q origin 2>/dev/null || true
-	out=$(git for-each-ref --format='%(refname)' refs/heads refs/remotes | while read -r ref; do
+	git for-each-ref --format='%(refname)' refs/heads refs/remotes | while read -r ref; do
 		case $ref in */HEAD) continue ;; esac
 		git ls-tree -r --name-only "$ref" -- "$TASKS/" 2>/dev/null | grep '/status$' | while read -r p; do
 			st=$(git show "$ref:$p" 2>/dev/null) || continue
@@ -455,10 +459,12 @@ cmd_status() {
 			printf 'task=%s phase=%s mode=%s branch=%s\n' "$(basename "$(dirname "$p")")" "$ph" \
 				"$(echo "$st" | sed -n 's/^mode=//p')" "$(echo "$st" | sed -n 's/^branch=//p')"
 		done
-	done | awk '{ split($1, a, "="); if (!seen[a[2]]++) print }')
+	done | awk '{ split($1, a, "="); if (!seen[a[2]]++) print }'
+}
+cmd_status() {
+	out=$(open_tasks)
 	if [ -n "$out" ]; then echo "$out"; else echo "no open tasks"; fi
 }
-
 cmd_check() {
 	bad=0 n=0
 	for f in "$TASKS"/*/status; do
@@ -470,12 +476,26 @@ cmd_check() {
 }
 
 cmd_next() {
-	if [ -n "${1:-}" ]; then guide "$(task_id "$1")"; return; fi
+	if [ -n "${1:-}" ]; then t=$(task_id "$1"); guide "$t"; return; fi
 	t=$(branch_task)
 	if [ -n "$t" ]; then guide "$t"; return; fi
 	echo "wf: no task on branch $(current_branch)"
-	echo "Start one for the person's request with: $WF new <short-slug>   ($WF status lists open tasks)"
-	echo "next: $WF new <short-slug>"
+	o=$(open_tasks)
+	if [ -z "$o" ]; then
+		echo "Start one for the person's request with: $WF new <short-slug>"
+		echo "next: $WF new <short-slug>"
+		return
+	fi
+	echo "Open tasks:"
+	echo "$o" | sed 's/^/  /'
+	if [ "$(echo "$o" | wc -l)" -eq 1 ]; then
+		b=$(echo "$o" | sed -n 's/.* branch=//p')
+		echo "To continue it: git checkout $b && $WF next"
+	else
+		echo "To continue one of them: git checkout <its branch> && $WF next"
+	fi
+	echo "For a new request instead: $WF new <short-slug>"
+	echo "next: continue the task the person means, or start a new one for a new request"
 }
 
 cmd=${1:-next}; [ $# -gt 0 ] && shift
