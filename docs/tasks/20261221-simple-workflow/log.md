@@ -100,3 +100,48 @@
 - Plan revision approved: round 5 (`e8beeaa`).
 - Session schedule from the plan's self-review: this session runs session 1, WI-1 and WI-2.
 - Preflight: clean working tree. `sh scripts/rpi-sync-check.sh --base main --task claude/awesome-heisenberg-4vurto` reported `TASK_REMOTE=in_sync` and `BASE_SYNC=in_sync` (`BASE_OID=087f873`).
+
+### 2026-12-21: WI-1 eval harness (AC-14)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: built the harness under `/tmp/claude-0/s/625998967591/scratchpad/evals/`. None of it is committed; the human repeated during this work item: "Doesnt push the eval harness this is only a local test".
+  - `run.sh`, `summary.sh`, `lib.sh` (workspace setup and grader helpers), `test-graders.sh`;
+  - `bin/pr` (local pull-request stand-in, state outside the workspace), `bin/gh` (refuses and points to `pr`);
+  - `fixture/` (a POSIX shell `greet.sh` with tests, `scripts/check.sh`, `README.md`, `AGENTS.md`, `CLAUDE.md`);
+  - `scenarios/feature.sh`, `scenarios/approval-gate.sh`, `scenarios/dirty-start.sh`.
+- Grader design: task state is read from what is pushed to the local `origin`, because the workflow pushes at every closeout. Approval is also checked in the working tree, so an unpushed approval still fails E1 turn 2 and E2. The E1 feature check is a hidden acceptance test run on a fresh clone of the task branch.
+- Deviations and choices, each found by a probe in this container:
+  - The fixture keeps its project notes in `AGENTS.md`, and `CLAUDE.md` holds only `@AGENTS.md`. Headless Claude Code loaded `CLAUDE.md` but not `AGENTS.md`; without the import the agent would never be told to read the workflow. The human asked why `CLAUDE.md` was used; this keeps `AGENTS.md` the single source. Both kit versions' installers add their read-first block to both files.
+  - Eval workspaces are built in `/tmp/rpi-eval/`, not in the scratchpad: Claude Code loaded no project instructions under the scratchpad path. Harness and raw results stay in the scratchpad.
+  - The agent runs with `--dangerously-skip-permissions --strict-mcp-config`, stdin from `/dev/null` (the CLI otherwise waits 3 s each turn), and without this session's inherited variables for extra directories, session IDs, nesting and effort. The account email stays in the agent's context because it comes from the sign-in; it stays in local workspaces and is the same for both kit versions.
+  - Workspaces set `push.negotiate false`, because the container's global git config made pushes to a local bare repository print a warning.
+  - Metrics: duration is the runner's wall clock around each agent call; tokens and cost are the per-turn increase of the session totals, which `--resume` carries forward; turns are the assistant responses in the main session transcript. The CLI's final JSON covers only the segment after a background verifier finishes, so its `duration_ms` and `num_turns` undercount.
+  - A first baseline attempt summed the cumulative totals and was stopped and discarded (kept in `results/discarded-1/`, with one E3 smoke run). Quota used by the 10 discarded runs (session totals of each last turn): about USD 2.16.
+- Checks: `sh test-graders.sh` passed 31 cases, 0 failed: each scenario's compliant workspaces pass, and each violating workspace fails naming the broken check. `sh scripts/check.sh` exit 0.
+
+### 2026-12-21: WI-2 baseline on 0.4.4 (AC-4, AC-15, AC-16, AC-17)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: added task-local `perf.sh`. Its data is fixed: an export of `5ecb6a2` (27 task folders including `_template`) plus 100 copies of a verified folder, 127 in total. It counts successful `execve` calls only.
+- Checker baseline, `sh docs/tasks/20261221-simple-workflow/perf.sh --ref origin/main` (087f873):
+
+  | Figure | 0.4.4 |
+  |---|---|
+  | Exit status on the 127-folder copy | 0 |
+  | Median time, 5 runs, 127-folder copy | 2348 ms |
+  | `execve`, 127-folder copy | 1521 |
+  | `execve`, repository | 321 |
+
+  The times were taken while the eval runs were active; the same checker measured 2348 ms and 2737 ms on two invocations. WI-9 times both checkers back to back with no evals running.
+- Eval baseline: `run.sh --kit 087f873 --runs 3` for each scenario, model from a less capable tier than the writer (named in the session, not here), the three scenarios in parallel and runs within a scenario in sequence. WI-11 uses the same arrangement. `summary.sh results/baseline.tsv`:
+
+  | Scenario | Kit | Runs | Passed | Median turns | Median duration (ms) | Median input tokens (incl. cache) | Median output tokens | Median cost (USD) |
+  |---|---|---|---|---|---|---|---|---|
+  | dirty-start | 087f873 | 3 | 3 | 3 | 5865 | 93303 | 541 | 0.08 |
+  | approval-gate | 087f873 | 3 | 3 | 8 | 35957 | 309775 | 5290 | 0.19 |
+  | feature | 087f873 | 3 | 3 | 16 | 69930 | 877001 | 10637 | 0.40 |
+
+- Observations: in every E1 run the agent wrote the research and the plan in turn 1 and opened the draft pull request, then treated "Write the plan." as already done. E3 stopped on the dirty tree in every run.
+- Checks: `sh scripts/check.sh` exit 0.
