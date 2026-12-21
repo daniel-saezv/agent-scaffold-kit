@@ -93,3 +93,12 @@
 - Actions: added `CODE_OF_CONDUCT.md` from the Contributor Covenant 2.1 source (`content/version/2/1/code_of_conduct.md` in `EthicalSource/contributor_covenant`, branch `release`), without its site front matter, and replaced `[INSERT CONTACT METHOD]` with `https://github.com/daniel-saezv`.
 - Deviations: none. The human supplied no other contact before approval.
 - Check results: `sh scripts/check.sh` passed.
+
+### 2026-12-21 (Work item 7)
+
+- Work item: 7 (AC-8, AC-11)
+- Implemented by: Claude Code / unspecified
+- Preflight: clean; `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: added the issue forms `bug_report.yml` (kit version, command or phase, expected and actual behavior, shell and OS, optional coding agent) and `feature_request.yml` (problem, proposed change, optional alternatives), and `config.yml` with blank issues enabled and a contact link to the security policy page. All three parse as YAML.
+- Deviations: none.
+- Check results: `sh scripts/check.sh` passed.
