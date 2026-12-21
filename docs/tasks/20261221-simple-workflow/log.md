@@ -179,3 +179,12 @@
   - The trigger table names `REWORK.md`, `PROFILES.md`, `SETUP.md` and `CHECKER.md` with their triggers.
 - Deviations: 0.4.4 did not say whether Plan follows Research without a new request. "Who drives" now says Plan follows in the same session unless an open question needs the person's answer. This matches what every 0.4.4 baseline E1 run did (research and plan in the first turn) and gives AC-7 its "after Research" stop point.
 - Checks: section order as AC-6 requires; the words `spike`, `epic`, `trivial`, `adoption` appear only in the trigger section; no format words. All four suites exit 0 (see WI-6).
+
+### 2026-12-21: WI-6 short phase skills (AC-1, AC-5, AC-7, AC-8, AC-9, AC-10)
+
+- Implemented by: Claude Code / unspecified
+- Preflight and sync: clean working tree. `TASK_REMOTE=in_sync`, `BASE_SYNC=in_sync`.
+- Actions: rewrote the four skills with frontmatter, `## Entry`, `## Steps` and `## Exit`. Citations use the form `"<heading>" in <file>`. Sync handling, rare cases, checker formats and actors are left to `WORKFLOW.md` and the references. Bytes: research 3784 to 2091, plan 9313 to 4265, implement 7966 to 3096, verify 8795 to 3639. The plan and implement descriptions no longer name an actor.
+  - Compound steps were split so each numbered step holds one action or condition; nested lists go one level deep.
+- Deviations: none.
+- Checks: for each skill, `grep -ciE 'human|subagent|sub-agent'`, `grep -c 'BASE_SYNC='`, `grep -ciE 'spike|epic|trivial|adoption'` and `grep -ciE 'flat subset|double-quoted|BOM|CRLF'` are 0; every quoted citation in the skills and references names an existing heading. `sh scripts/check.sh`, `sh scripts/test-rpi-check.sh` (242 cases, 48 rules), `sh scripts/test-install.sh` (72) and `sh scripts/test-upgrade.sh` (32) exit 0.
