@@ -78,7 +78,7 @@ advance() { # advance <phase>: take the task of this clone there, one honest ste
 	[ "$(phase)" = "$1" ]
 }
 at() { # at <phase> <name>: a repository <name> whose only task waits in <phase>
-	src=$TMP/at-$1${WF_SRC:+-old}
+	src=$TMP/at-$1${WF_SRC:+-$(basename "$WF_SRC")}
 	if [ ! -d "$src" ]; then
 		new_repo "${src##*/}"; wf new greet >/dev/null; git push -q -u origin HEAD; q advance "$1"
 	fi
@@ -442,6 +442,163 @@ and follow/')"; do
 done
 
 # ---------------------------------------------------------------------------
+# Tasks in parallel: what is verified is what lands.
+# ---------------------------------------------------------------------------
+on_main() { # on_main <file> <content>: another clone changes a file on the default branch
+	c=$TMP/other-$(basename "$PWD"); [ -d "$c" ] || git clone -q "$(git remote get-url origin)" "$c"
+	(cd "$c" && git checkout -q main && git pull -q && printf '%s\n' "$2" > "$1" && git add -A && git commit -q -m "change $1" && git push -q origin main)
+}
+land() { # land <merge options>: the platform merges the task of this clone
+	c=$TMP/platform-$(basename "$PWD"); git clone -q "$(git remote get-url origin)" "$c"
+	(cd "$c" && git merge -q "$@" -m land "origin/task/$id" >/dev/null && { git diff --cached --quiet || git commit -q -m land; } && git push -q origin main)
+}
+LONG='#!/bin/sh
+# a
+# b
+# c
+# d
+# e
+echo hello'
+clean() { [ -z "$(git status --porcelain)" ]; }
+
+at implement quiet; implement_code Ann; q wf done
+check "nothing new on the default branch adds no merge" [ "$(git rev-list --merges --count HEAD)" = 0 ]
+at implement fresh; implement_code Ann; on_main other new
+out=$(wf done)
+check "done brings in what landed during implementation" [ "$(phase)-$(cat other)" = verify-new ]
+check "done says so" has "$out" "origin/main had moved"
+check "the merged branch is pushed" has "$out" "push: ok"
+at implement broken; implement_code Ann; on_main BROKEN x
+refuse "the project checks judge the merged result" "project checks fail" done
+at implement clash; implement_code Ann; on_main app.sh "echo other"
+refuse "a conflict stops done and names the file" "app.sh" done
+refuse "a conflict names the command" "git merge origin/main" done
+check "a refused merge leaves everything as it was" sh -c '[ "$1" = implement ] && [ -z "$2" ]' sh "$(phase)" "$(git status --porcelain)"
+q git merge origin/main; implement_code Both; q wf done
+check "after resolving it, done goes on" [ "$(phase)" = verify ]
+
+at verified apart; on_main other new
+out=$(wf next)
+check "next on a verified task says the default branch moved" has "$out" "origin/main has moved since"
+WORDS_MOVED=$(echo "$out" | wc -w)
+out=$(wf done)
+check "a change in other files keeps it verified" [ "$(phase)-$(cat other)" = verified-new ]
+check "the updated branch is pushed" [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "refs/heads/task/$id" | cut -f1)" ]
+check "it can then be finished" has "$out" "Mark the pull request ready"
+check "check accepts it" wf check
+was=$(git rev-parse HEAD); q wf done
+check "done again changes nothing" [ "$(git rev-parse HEAD)" = "$was" ]
+
+at research shared; on_main app.sh "$LONG"; git pull -q --no-rebase --no-edit origin main
+advance implement; printf '%s\n# task\n' "$LONG" > app.sh; git commit -q -am "task"; q wf done; fill_verify PASS PASS; q wf done
+check "the task on a longer file is verified" [ "$(phase)" = verified ]
+on_main app.sh "$(printf '%s\n' "$LONG" | sed 's/# a/# A/')"
+out=$(wf done)
+check "a change in a file of the task needs a new verification" [ "$(phase)" = verify ]
+check "it names the file" has "$out" "needs a new verification: app.sh"
+check "the report starts empty" grep -q '^| AC-1 | | | |$' "docs/tasks/$id/verify.md"
+fill_verify PASS PASS; q wf done
+check "the new verification verifies it" [ "$(phase)" = verified ]
+
+at implement twice; implement_code Ann; echo 1.1 > VERSION; git add VERSION; git commit -q -m version; on_main VERSION 1.1
+out=$(wf done)
+check "the same new version on both sides is pointed out" has "$out" "made the same change in: VERSION."
+
+at verified clash-late; on_main app.sh "echo other"
+refuse "a late conflict stops done" "sh .agents/wf.sh reverify && git merge origin/main" done
+check "it leaves the branch as it was" clean
+q wf reverify; q git merge origin/main; implement_code Both; q wf done
+check "the printed way out leads to a new verification" [ "$(phase)" = verify ]
+at verified broken-late; on_main BROKEN x
+refuse "a clean merge that fails the project checks stops done" "together with what origin/main has now" done
+refuse "running done again does not get past it" "together with what origin/main has now" done
+q wf reverify; git rm -q BROKEN; git commit -q -m "fix"; q wf done
+check "after the fix it is verified again" [ "$(phase)" = verify ]
+
+at verified sneaky; implement_code tampered
+out=$(wf next)
+check "next notices code committed after verification" has "$out" "this branch has changed since"
+q wf done
+check "that code needs a new verification" [ "$(phase)" = verify ]
+at verified undone; git checkout -q origin/main -- app.sh; git commit -q -m "undo"; q wf done
+check "so does undoing the verified change" [ "$(phase)" = verify ]
+at verified update-button; on_main other new; q git pull -q --no-rebase --no-edit origin main; git push -q origin HEAD; q wf done
+check "a default branch merged in by the platform keeps it verified" [ "$(phase)" = verified ]
+check "and is then up to date" has "$(wf next)" "Mark the pull request ready"
+
+at verified shallow-land; on_main other new; clone shallow-land shallow-land-b --depth 1 --branch "task/$id"; q wf done
+check "a shallow clone can bring the default branch in" [ "$(phase)-$(cat other)" = verified-new ]
+
+check "a shallow clone that is up to date is told so" has "$(git clone -q --depth 1 --branch "task/$id" "file://$TMP/shallow-land.git" "$TMP/shallow-land-c" && cd "$TMP/shallow-land-c" && wf next)" "Mark the pull request ready"
+newer=$(sed 's/^WF_VERSION=.*/WF_VERSION=99.0.0/' .agents/wf.sh)
+for p in implement verified; do
+	at "$p" "upgraded-$p"; [ "$p" = verified ] || implement_code Ann; on_main .agents/wf.sh "$newer"; q wf done
+	check "a kit upgrade that landed is brought in ($p)" [ "$(wf version)-$(phase)" = "agent-scaffold-kit 99.0.0-$([ "$p" = verified ] && echo verified || echo verify)" ]
+	check "and the task goes on with it ($p)" advance verified
+done
+
+# Without a connection or a remote.
+at implement cut; implement_code Ann; git remote set-url origin "$TMP/nowhere.git"
+out=$(wf done 2>&1 || true)
+check "without a connection done goes on" [ "$(phase)" = verify ]
+check "and says what it used" has "$out" "could not be fetched from origin"
+new_repo solo; git remote remove origin; q wf new greet; q advance implement; implement_code Ann
+b=$(git rev-parse --abbrev-ref HEAD); git checkout -q main; echo new > other; git add other; git commit -q -m other; git checkout -q "$b"
+q wf done; check "without a remote the local default branch is used" [ "$(phase)-$(cat other)" = verify-new ]
+fill_verify PASS PASS; q wf done
+check "without a remote a task can be finished" [ "$(phase)" = verified ]
+
+# What other sessions see.
+for how in --no-ff --squash; do
+	at verified "seen$how"; clone "seen$how" "seen$how-b"; git checkout -q main
+	check "status lists a verified task that has not landed ($how)" has "$(wf status)" "task=$id phase=verified"
+	land "$how"
+	check "status drops it once it landed ($how)" [ "$(wf status)" = "no open tasks" ]
+	cd "$TMP/seen$how"
+	check "next says it landed ($how)" has "$(wf next)" "LANDED:"
+	was=$(git rev-parse HEAD); q wf done
+	check "done on a landed task changes nothing ($how)" [ "$(git rev-parse HEAD)" = "$was" ]
+	q wf replan --reason more
+	check "a landed task that is reopened is listed again ($how)" has "$(wf status)" "phase=plan"
+done
+at approval gone; clone gone gone-b; q wf status; git push -q origin ":task/$id"
+check "a task whose branch was deleted is not listed" [ "$(wf status)" = "no open tasks" ]
+cd "$TMP/gone"; git checkout -q main
+check "nor in the clone that made it" [ "$(wf status)" = "no open tasks" ]
+check "pruning keeps origin/HEAD" git rev-parse --verify --quiet refs/remotes/origin/HEAD
+at verify stacked; git push -q origin HEAD:refs/heads/stacked; fill_verify PASS PASS; q wf done; land --no-ff; git push -q origin ":task/$id"
+git checkout -q main; check "an old copy on another branch does not bring a landed task back" [ "$(wf status)" = "no open tasks" ]
+check "status shows when a task last moved" sh -c 'cd "$1" && sh .agents/wf.sh status | grep -Eq " last=20[0-9-]*T[0-9:]*Z branch="' sh "$TMP/at-verify"
+
+# Tasks that touch the same files.
+new_repo pair; q wf new first; q advance approval; first=$(basename "$(ls -d docs/tasks/*-first)")
+check "a task alone is told nothing" sh -c '! printf "%s" "$1" | grep -q Overlap' sh "$(wf next)"
+clone pair pair-b; q wf new second; write_research; out=$(wf done)
+check "the plan step names the task on the same file" has "$out" "Overlap: open task $first (approval, branch task/$first) also touches app.sh."
+cmd=$(echo "$out" | sed -n 's/.*before writing yours: //p')
+check "the command it gives shows that plan" sh -c 'eval "$1" | grep -q "^# Plan"' sh "$cmd"
+WORDS_PLANOVER=$(echo "$out" | wc -w)
+write_plan; out=$(wf done)
+check "so does the approval step" has "$out" "Overlap: open task $first"
+WORDS_APPROVALOVER=$(echo "$out" | wc -w)
+q advance verified; out=$(wf next)
+check "so does the verified step" has "$out" "Overlap: open task $first"
+WORDS_VERIFIEDOVER=$(echo "$out" | wc -w)
+clone pair pair-c; echo x > notes.txt; git add notes.txt; git commit -q -m notes; git push -q origin main; q wf new third
+printf '# R\n\n## Findings\n\n`notes.txt` says and/or x.\nmore\nmore\n' > "docs/tasks/$(date +%Y%m%d)-third/research.md"
+out=$(wf done)
+check "different files are not an overlap" sh -c '! printf "%s" "$1" | grep -q Overlap' sh "$out"
+
+# Starting.
+at research taken; clone taken taken-b; git checkout -q main; git branch -q -D "task/$id"; q wf new greet
+check "new does not reuse the id of a task on another branch" [ "$(git rev-parse --abbrev-ref HEAD)" = "task/$id-2" ]
+check "new pushes the task" [ "$(git ls-remote origin "refs/heads/task/$id-2" | cut -f1)" = "$(git rev-parse HEAD)" ]
+new_repo behind; git checkout -q -b claude/behind; on_main other new; q wf new greet
+check "new brings an assigned branch without commits up to date" [ -f other ]
+new_repo ahead; git checkout -q -b claude/ahead; echo mine > mine; git add mine; git commit -q -m mine; on_main other new; q wf new greet
+check "new leaves an assigned branch with commits as it is" [ ! -f other ]
+
+# ---------------------------------------------------------------------------
 # Tasks of 0.8.0, made by its own script, go on after an upgrade.
 # ---------------------------------------------------------------------------
 upgrade() { cp "$KIT/.agents/wf.sh" .agents/wf.sh; q git commit -am "upgrade the kit"; }
@@ -466,6 +623,17 @@ if git -C "$KIT" show v0.8.0:.agents/wf.sh > "$TMP/wf-old.sh" 2>/dev/null; then
 	write_research; cmd=$(wf done 2>&1 | sed -n "s/.*branch first: //p"); q eval "$cmd"; out=$(wf done "$id" 2>&1 || true)
 	check "it gets a branch that is pushed" has "$out" "push: ok (task/$id)"
 	check "it can then be finished" advance verified
+	if git -C "$KIT" show v0.8.1:.agents/wf.sh > "$TMP/wf-081.sh" 2>/dev/null; then
+		WF_SRC=$TMP/wf-081.sh
+		for p in research plan approval implement verify; do
+			at "$p" "from-081-$p"; upgrade
+			check "a 0.8.1 task in $p can be finished" advance verified
+		done
+		at verified from-081-done; upgrade; on_main other new; q wf done
+		check "a verified 0.8.1 task is brought up to date" [ "$(phase)-$(cat other)" = verified-new ]
+	else
+		printf 'skip: tag v0.8.1 is not in this clone (git fetch --tags)\n'
+	fi
 	WF_SRC=
 else
 	printf 'skip: tag v0.8.0 is not in this clone (git fetch --tags)\n'
@@ -476,7 +644,7 @@ fi
 # ---------------------------------------------------------------------------
 block_words=$(awk '/rpi-kit:begin read-first/ { on = 1; next } /rpi-kit:end read-first/ { on = 0 } on' "$KIT/seeds/AGENTS.md" | wc -w)
 check "the always-read block is at most 300 words ($block_words)" [ "$block_words" -le 300 ]
-for g in RESEARCH PLAN APPROVAL IMPLEMENT VERIFY UNCOUNTED VERIFIED BLOCKED; do
+for g in RESEARCH PLAN PLANOVER APPROVAL APPROVALOVER IMPLEMENT VERIFY UNCOUNTED VERIFIED VERIFIEDOVER MOVED BLOCKED; do
 	eval "w=\$WORDS_$g"
 	check "the $g guide is at most 220 words ($w)" [ "$w" -le 220 ]
 done

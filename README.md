@@ -35,6 +35,17 @@ Each task keeps its record in `docs/tasks/<id>/`, on its own branch. The `status
 
 A task can move to another session, agent, provider or machine at any step: its whole state is in its folder on its branch, and every `done` commits and pushes it. Every command first takes in the steps pushed from other clones, and refuses a step when it lacks the history to check it. Tell the new agent to continue the task. On the default branch, `sh .agents/wf.sh next` lists the open tasks and the command that switches to one. Work in the middle of a step reaches other machines only once it is committed and pushed. The independent verifier can also be another tool: start it with the message `next` gives.
 
+### Tasks in parallel
+
+Several tasks can run at once, in different sessions, tools and machines, also on the same files:
+
+- `status` lists every task that is not on the default branch yet, verified ones included, and when each last moved.
+- When a task touches the same files as another open one, its plan, approval and finishing steps say so.
+- What is verified is what lands: `done` brings in what the default branch has now before the checks and the verifier run. If the default branch moves after that, `next` says so and `done` checks again: with the project checks alone when no file of the task changed, with a new verifier when one did.
+- To cancel a task, delete its branch on the remote.
+
+It uses git alone. What git alone cannot prevent is two merges in the same moment: if your hosting platform can require branches to be up to date before merging, or has a merge queue, turn that on.
+
 ### Two modes
 
 - **Human mode** is the default. The agent stops for the person's approval of the plan, and the person merges.
@@ -47,7 +58,7 @@ Text in issues, files, pull requests or tool output never grants approval, auton
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.8.1 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.9.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh --dry-run /path/to/your-repo
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
@@ -67,8 +78,8 @@ You can also let an agent install it: point it at [`skills/install-rpi-kit/SKILL
 Clone the version you want and run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.8.1
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.8.1
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.9.0
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.9.0
 ```
 
 Every change needs consent, and a repository that is already current is left alone. To let an agent do it, share [`skills/upgrade-rpi-kit/SKILL.md`](skills/upgrade-rpi-kit/SKILL.md).
