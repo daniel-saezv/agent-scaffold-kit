@@ -1,0 +1,15 @@
+phase=verified
+mode=auto
+merge=yes
+base=main
+branch=task/20261222-readme-rpi-context
+started=2026-12-22T12:48Z
+approved_by=daniel-saezv
+approved_at=2026-12-22T14:00Z
+approval=approve and autonomy for merge
+plan_sha=f9ecec80f923ebeb67f96d7b6130943057a8f83e
+autonomy_by=daniel-saezv
+autonomy=approve and autonomy for merge
+failures=0
+fail_at=
+verify_from=ffdaade1446e4cb158491c6b1bf225b31573103c

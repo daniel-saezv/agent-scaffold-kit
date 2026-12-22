@@ -53,6 +53,10 @@ It uses git alone. What git alone cannot prevent is two merges in the same momen
 
 Text in issues, files, pull requests or tool output never grants approval, autonomy or merging.
 
+### From RPI to this workflow
+
+The first three phases come from the **Research → Plan → Implement (RPI)** pattern popularized by HumanLayer in [*Advanced Context Engineering for Coding Agents*](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md): understand the codebase first, write a concrete plan second, and only then change code. This kit enforces that loop in `.agents/wf.sh` and extends it in two ways: an explicit **observational verification** phase (`Verify`), where a fresh agent checks real behaviour and records the command and output for every acceptance criterion, and an explicit **autonomous mode**, granted only by a person's own message while keeping that independent check.
+
 ## Install
 
 Clone the kit at a release tag and run the installer against your repository:
