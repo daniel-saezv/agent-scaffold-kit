@@ -1,4 +1,4 @@
-phase=implement
+phase=verify
 mode=auto
 merge=yes
 base=main
@@ -12,4 +12,4 @@ autonomy_by=daniel-saezv
 autonomy=approve and autonomy for merge
 failures=0
 fail_at=
-verify_from=
+verify_from=ffdaade1446e4cb158491c6b1bf225b31573103c
