@@ -1,0 +1,15 @@
+phase=research
+mode=human
+merge=no
+base=main
+branch=task/20261222-readme-rpi-context
+started=2026-12-22T12:48Z
+approved_by=
+approved_at=
+approval=
+plan_sha=
+autonomy_by=
+autonomy=
+failures=0
+fail_at=
+verify_from=
