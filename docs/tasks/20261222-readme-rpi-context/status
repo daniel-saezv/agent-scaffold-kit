@@ -1,4 +1,4 @@
-phase=verify
+phase=verified
 mode=auto
 merge=yes
 base=main
