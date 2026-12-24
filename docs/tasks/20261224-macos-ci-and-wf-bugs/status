@@ -1,0 +1,15 @@
+phase=research
+mode=human
+merge=no
+base=main
+branch=claude/ecstatic-dijkstra-qm2js6
+started=2026-12-24T18:54Z
+approved_by=
+approved_at=
+approval=
+plan_sha=
+autonomy_by=
+autonomy=
+failures=0
+fail_at=
+verify_from=
