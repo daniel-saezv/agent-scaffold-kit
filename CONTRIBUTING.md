@@ -31,7 +31,7 @@ Rules for framework changes:
 - **Stay small.** The Workflow block stays within 300 words and each `next` guide within 220; `scripts/test-wf.sh` enforces both. Every line agents read costs every task, so a new rule must replace prose with a check in `wf.sh` where it can.
 - **Try it with an agent.** A change to what agents read changes how they behave. Say in the plan how you will try it with an agent, a less capable one included, and record what happened in `verify.md`.
 - **Keep installed repositories working.** An upgrade must never require rewriting finished tasks. Test the upgrade path in `scripts/test-install.sh`.
-- **POSIX `sh` and git only.** The tests run every script under `sh` and `dash`.
+- **POSIX `sh` and git only.** The tests run every script under `sh` and `dash`, on Linux and macOS.
 
 ## Checks
 
@@ -41,7 +41,7 @@ One command runs every check, and must pass before a pull request can be merged:
 sh scripts/check.sh
 ```
 
-CI runs it, with the release tags fetched, in the `Checks` job. The `Release guard` job runs `scripts/release-check.sh`, which requires a new `WF_VERSION` whenever `.agents/wf.sh` or `seeds/` changes. Both jobs must be required status checks on `main` (**Settings → Rules → Rulesets**), with **Require branches to be up to date before merging**, and Actions must be allowed to run on pull requests opened by agents.
+CI runs it, with the release tags fetched, in the `Checks` job on Linux and the `Checks (macOS)` job on macOS. The `Release guard` job runs `scripts/release-check.sh`, which requires a new `WF_VERSION` whenever `.agents/wf.sh` or `seeds/` changes. All three jobs must be required status checks on `main` (**Settings → Rules → Rulesets**), with **Require branches to be up to date before merging**, and Actions must be allowed to run on pull requests opened by agents.
 
 ## Releasing
 

@@ -599,6 +599,55 @@ new_repo ahead; git checkout -q -b claude/ahead; echo mine > mine; git add mine;
 check "new leaves an assigned branch with commits as it is" [ ! -f other ]
 
 # ---------------------------------------------------------------------------
+# Names, output and refused commits that a step must survive.
+# ---------------------------------------------------------------------------
+at verified records; git branch -q "fix/don't-crash"; git branch -q 'fix/a"b'
+mkdir docs/tasks/20200101-bad; echo phase=nonsense > docs/tasks/20200101-bad/status
+refuse "check fails on a broken record that is not the last one" "wf check: FAIL" check
+rm -r docs/tasks/20200101-bad; cp -R "docs/tasks/$id" docs/tasks/20200101-copy
+check "check counts every task" has "$(wf check)" "(2 tasks)"
+rm -r docs/tasks/20200101-copy
+check "quotes in other branch names do not hide a task" has "$(wf status 2>&1)" "task=$id"
+sed 's/^Verdict: PASS$/Verdict: PASS (all rows)/' "docs/tasks/$id/verify.md" > "$TMP/v" && cat "$TMP/v" > "docs/tasks/$id/verify.md"
+check "check accepts more words after the verdict of a finished task" wf check
+at verify undecided; fill_verify "PASS or FAIL" PASS
+refuse "an undecided verdict is refused" "nothing after PASS or FAIL" done
+fill_verify PASS PASS; q wf done
+check "a decided one is accepted" [ "$(phase)" = verified ]
+
+at implement output; implement_code Ann
+printf '%s\n' '#!/bin/sh' "printf '%s\\n' 'C:\\new\\code' 'real reason'" 'exit 1' > scripts/check.sh; git commit -q -am "failing check"
+refuse "the output of a failing check is shown as it is" 'C:\new\code
+real reason' done
+
+hook() { mkdir -p .git/hooks; printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit; }
+new_repo hooked; hook; was=$(git for-each-ref)
+refuse "new fails when git refuses its commit" "git refused the commit" new greet
+check "and leaves nothing behind" [ "$(git for-each-ref)$(git symbolic-ref HEAD)$(git status --porcelain)$(ls docs/tasks 2>/dev/null)" = "${was}refs/heads/main" ]
+rm .git/hooks/pre-commit; q wf new greet
+check "and works once git accepts it" [ "$(phase)" = research ]
+for p in research verify; do
+	at "$p" "hooked-$p"; if [ "$p" = research ]; then write_research; else fill_verify FAIL FAIL; fi
+	hook; was=$(cat "docs/tasks/$id"/*)
+	refuse "done fails when git refuses its commit ($p)" "git refused the commit" done
+	check "and puts the task back as it was ($p)" [ "$(cat "docs/tasks/$id"/*)" = "$was" ]
+	rm .git/hooks/pre-commit; q wf done
+	check "and records the step once git accepts it ($p)" [ "$(phase)" = "$([ "$p" = research ] && echo plan || echo implement)" ]
+done
+
+at research names; write_research; echo x > "docs/tasks/$id/my notes.txt"; echo x > "docs/tasks/$id/notas-ñ.txt"; q wf done
+check "files of the task may have spaces and accents" [ "$(phase)" = plan ]
+at implement accents; implement_code Ann; echo x > señal.txt; git add .; git commit -q -m "add"; on_main other new; out=$(wf done)
+check "a file with an accent is not taken for the same change" sh -c '! printf "%s" "$1" | grep -q "same change"' sh "$out"
+at implement staged; implement_code Ann; echo x > notes.md; git add notes.md; git commit -q -m notes; git mv notes.md "docs/tasks/$id/notes.md"
+refuse "a file moved into the task folder must be committed" "commit your changes first" done
+at research slash; printf '# R\n\nyes / no\nmore\nmore\n' > "docs/tasks/$id/research.md"
+refuse "a lone slash cites nothing" "cites no existing file" done
+new_repo prefix; git checkout -q -b fix/one; q wf new greet; git checkout -q main; git merge -q fix/one; git branch -q -D fix/one; git checkout -q -b fix
+check "a branch does not take the task of fix/one" has "$(wf next)" "no task on branch fix"
+refuse "a slug is one line" "short slug" new "$(printf 'good\nBad Slug')"
+
+# ---------------------------------------------------------------------------
 # Tasks of 0.8.0, made by its own script, go on after an upgrade.
 # ---------------------------------------------------------------------------
 upgrade() { cp "$KIT/.agents/wf.sh" .agents/wf.sh; q git commit -am "upgrade the kit"; }
