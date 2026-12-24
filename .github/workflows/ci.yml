@@ -1,5 +1,5 @@
 # CI for agent-scaffold-kit's own repository (not installed into other repositories).
-# Its two jobs back the required status checks on `main` (see CONTRIBUTING.md).
+# Its jobs back the required status checks on `main` (see CONTRIBUTING.md).
 
 name: CI
 
@@ -36,6 +36,17 @@ jobs:
   checks:
     name: Checks
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the upgrade tests install old releases from their tags
+      - name: Run all checks
+        run: sh scripts/check.sh
+
+  checks-macos:
+    name: Checks (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
