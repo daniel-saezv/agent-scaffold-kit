@@ -24,7 +24,7 @@
 # MIT License. The full notice is at the end of this file.
 set -eu
 
-WF_VERSION=0.9.0
+WF_VERSION=0.9.1
 TASKS=docs/tasks
 WF="sh .agents/wf.sh"
 
@@ -33,6 +33,11 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 SELF=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/$(basename -- "$0")
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository"
 cd "$ROOT"
+undo= # a copy of the task folder as the running step found it
+
+# Paths as they are, not quoted when they are not ASCII.
+n=${GIT_CONFIG_COUNT:-0}
+export "GIT_CONFIG_KEY_$n=core.quotePath" "GIT_CONFIG_VALUE_$n=false" GIT_CONFIG_COUNT=$((n + 1))
 
 get() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | sed -n 1p || true; }
 put() { # put <file> <key> <value>
@@ -65,9 +70,10 @@ branch_task() {
 	cur=$(current_branch) last= open=
 	for f in "$TASKS"/*/status; do
 		[ -f "$f" ] || continue
-		p=$(get "$f" phase)
+		p=$(get "$f" phase) b=$(get "$f" branch)
 		# 0.8.0 recorded HEAD for a task started on a detached HEAD.
-		case $(get "$f" branch)/$p in HEAD/verified) continue ;; HEAD/*|"$cur"/*) ;; *) continue ;; esac
+		if [ "$b" = HEAD ]; then [ "$p" != verified ] || continue
+		else [ "$b" = "$cur" ] || continue; fi
 		last=$(basename "$(dirname "$f")")
 		[ "$p" = verified ] || open=$last
 	done
@@ -131,6 +137,7 @@ load() { # load [<id>]: the task a command records a step of; never on the defau
 		die "steps are never recorded on $at; switch to the task's branch first: $go
 then run this command again with the task id: $id" ;;
 	esac
+	undo=$(git rev-parse --git-path wf-undo); rm -rf "$undo"; cp -R "$dir" "$undo"
 	[ -z "$fix" ] || put "$s" branch "$cur"
 }
 
@@ -205,12 +212,12 @@ changed() { # changed <commit> <own files>: other files that differ from it, com
 	own=$2
 	# An upgrade of this script is not a change of the task.
 	[ "$(git show "$1:.agents/wf.sh" 2>/dev/null | sed -n 's/^WF_VERSION=//p')" = "$WF_VERSION" ] || own="$own|^\.agents/wf\.sh$"
-	files=$(git diff --name-only "$1" HEAD && git status --porcelain | cut -c4-) || die "cannot compare the task with commit $1"
+	files=$(git diff --name-only "$1" HEAD && git status --porcelain --no-renames | cut -c4- | sed 's/^"\(.*\)"$/\1/') || die "cannot compare the task with commit $1"
 	echo "$files" | grep -Ev "$own|^$" | sort -u || true
 }
 
 no_pending() {
-	pending=$(git status --porcelain | grep -v " $dir/" || true)
+	pending=$(git status --porcelain --no-renames | grep -Ev "^.. \"?$dir/" || true)
 	[ -z "$pending" ] || die "commit your changes first:
 $pending"
 }
@@ -232,7 +239,7 @@ cited_paths() { # path-like words in a file (-: standard input)
 			t = w[i]
 			if (t ~ /:\/\//) continue
 			sub(/:[0-9].*$/, "", t); sub(/[.:]+$/, "", t); sub(/^\.\//, "", t)
-			if (t ~ /^[A-Za-z0-9_.\/-]+$/ && (t ~ /\// || t ~ /\.[A-Za-z0-9]+$/)) print t
+			if (t ~ /^[A-Za-z0-9_.\/-]+$/ && t ~ /[A-Za-z0-9]/ && (t ~ /\// || t ~ /\.[A-Za-z0-9]+$/)) print t
 		}
 	}' "$1" | sort -u
 }
@@ -245,9 +252,12 @@ cites_existing() { # cites_existing <file> <task dir>
 	return 1
 }
 
-commit() { # commit <message>: the task folder, if it changed
+commit() { # commit <message>: the task folder, if it changed; if git refuses, the folder is put back as it was
 	git add -A -- "$dir"
-	git diff --cached --quiet -- "$dir" || git commit -q -m "$1" -- "$dir"
+	if git diff --cached --quiet -- "$dir" || git commit -q -m "$1" -- "$dir"; then return 0; fi
+	git reset -q -- "$dir"
+	[ -z "$undo" ] || { rm -rf "$dir"; mv "$undo" "$dir"; }
+	die "git refused the commit, so this step is not recorded; solve what it says above and run the command again"
 }
 commit_push() { # commit_push <message>
 	commit "$1"
@@ -391,7 +401,7 @@ EOF
 	esac
 }
 
-check_report() { # check_report <dir> [<required verdict>]: print problems; return 1 if any
+check_report() { # check_report <dir> [<verdict of a finished task>]: print problems; return 1 if any
 	rdir=$1 v=$1/verify.md rbad=0 fails=0
 	[ -f "$v" ] || { echo "$v: missing"; return 1; }
 	if [ -z "$(started_with "$v" | words)" ] || grep -q '^Started with: *<' "$v"; then echo "$v: write every word of the message you were started with after 'Started with:'"; rbad=1; fi
@@ -424,7 +434,9 @@ check_report() { # check_report <dir> [<required verdict>]: print problems; retu
 	FAIL) [ "$fails" -gt 0 ] || { echo "$v: Verdict FAIL without FAIL rows"; rbad=1; } ;;
 	*) echo "$v: the last line must be 'Verdict: PASS' or 'Verdict: FAIL'"; rbad=1 ;;
 	esac
-	if [ -n "${2:-}" ] && [ "$verdict" != "$2" ]; then echo "$v: the verdict is not $2"; rbad=1; fi
+	if [ -n "${2:-}" ]; then [ "$verdict" = "$2" ] || { echo "$v: the verdict is not $2"; rbad=1; }
+	# Finished tasks of earlier versions may say more on that line.
+	elif [ -n "$verdict" ] && ! grep '^Verdict:' "$v" | tail -n 1 | grep -Eq '^Verdict: *(PASS|FAIL)[[:space:]]*$'; then echo "$v: write nothing after PASS or FAIL in the Verdict line"; rbad=1; fi
 	return $rbad
 }
 
@@ -458,7 +470,7 @@ is_taken() { # is_taken <id>: a branch, here or on origin, has that task or its 
 
 cmd_new() {
 	slug=${1:-}
-	echo "$slug" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' || die "give a short slug of lowercase words joined by hyphens, e.g. $WF new add-top-command"
+	[ "$(printf '%s\n' "$slug" | wc -l)" -eq 1 ] && printf '%s\n' "$slug" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' || die "give a short slug of lowercase words joined by hyphens, e.g. $WF new add-top-command"
 	dirty=$(git status --porcelain)
 	[ -z "$dirty" ] || die "the working tree has changes; commit them first, or ask the person if they are not yours:
 $dirty"
@@ -488,7 +500,12 @@ $dirty"
 	mkdir -p "$dir"
 	printf 'phase=research\nmode=human\nmerge=no\nbase=%s\nbranch=%s\nstarted=%s\napproved_by=\napproved_at=\napproval=\nplan_sha=\nautonomy_by=\nautonomy=\nfailures=0\nfail_at=\nverify_from=\n' "$base" "$branch" "$(now)" > "$dir/status"
 	research_skeleton "$id" > "$dir/research.md"
-	case $(commit_push "wf: start $id") in "push: failed"*) echo "note: the new task could not be pushed, so other sessions do not see it yet" ;; esac
+	out=$(commit_push "wf: start $id") || {
+		rm -rf "$dir"
+		[ "$branch" = "$cur" ] || { git checkout -q - && git branch -q -D "$branch"; }
+		exit 1
+	}
+	case $out in "push: failed"*) echo "note: the new task could not be pushed, so other sessions do not see it yet" ;; esac
 	guide "$id"
 }
 
@@ -527,7 +544,7 @@ cmd_done() {
 		# What is checked and verified is what will land.
 		find_tip; bring_in
 		project_checks || die "the project checks fail (sh scripts/check.sh):
-$(echo "$out" | tail -n 20)"
+$(printf '%s\n' "$out" | tail -n 20)"
 		start_verification "wf: $id implemented" ;;
 	verify)
 		find_verified
@@ -579,7 +596,7 @@ check_again() { # before a verified task lands: judge it together with what the 
 	if ! project_checks; then
 		put "$s" verify_from "$from"
 		die "the project checks fail on this task together with what $name has now (sh scripts/check.sh):
-$(echo "$out" | tail -n 20)
+$(printf '%s\n' "$out" | tail -n 20)
 If the code must change, run $WF reverify, fix it, commit, and run $WF done"
 	fi
 	if [ -n "$both" ]; then
@@ -653,7 +670,7 @@ cmd_reverify() {
 records() { # tasks that are not on the default branch yet, the last one to move first: id phase mode last branch ref
 	refs=$(TZ=UTC git for-each-ref --sort=-committerdate --format='%(refname) %(committerdate:format-local:%Y-%m-%dT%H:%MZ) %(upstream)' refs/heads refs/remotes | grep -v '^refs/remotes/[^ ]*/HEAD ')
 	{ echo "$refs" | sed 's/^/REF /'
-	  echo "$refs" | cut -d' ' -f1 | xargs sh -c 'git -c grep.lineNumber=false -c grep.column=false grep --no-color -E "^(phase|mode|base|branch|verify_from)=" "$@" -- "$0"' "$TASKS/*/status"
+	  echo "$refs" | cut -d' ' -f1 | sed "s/[\"']/\\\\&/g" | xargs sh -c 'git -c grep.lineNumber=false -c grep.column=false grep --no-color -E "^(phase|mode|base|branch|verify_from)=" "$@" -- "$0"' "$TASKS/*/status"
 	} | awk -v skip="$(( ${#TASKS} + 2 ))" '
 		$1 == "REF" { last[$2] = $3; up[$2] = $4; next }
 		/^refs\// {
@@ -701,8 +718,8 @@ overlaps() { # other open tasks that touch the same files as this one; nothing w
 	[ -n "$tip" ] || return 0
 	fetch_all || true
 	ours=$(touches HEAD "$id" "$phase" | sort -u | while read -r p; do
-		# A path, not just a word with a slash or a dot.
-		case $p in "$TASKS"/*) ;; */*.*) echo "$p" ;; *) [ ! -f "$p" ] || echo "$p" ;; esac
+		# A path, not just a word with a slash or a dot. The bash of macOS needs the opening parentheses here.
+		case $p in ("$TASKS"/*) ;; (*/*.*) echo "$p" ;; (*) [ ! -f "$p" ] || echo "$p" ;; esac
 	done)
 	[ -n "$ours" ] || return 0
 	records | { n=0
@@ -722,13 +739,13 @@ cmd_status() {
 	if [ -n "$out" ]; then echo "$out"; else echo "no open tasks"; fi
 }
 cmd_check() {
-	bad=0 n=0
+	failed=0 total=0 # check_task sets bad and n
 	for f in "$TASKS"/*/status; do
 		[ -f "$f" ] || continue
-		n=$((n + 1))
-		check_task "$(basename "$(dirname "$f")")" || bad=1
+		total=$((total + 1))
+		check_task "$(basename "$(dirname "$f")")" || failed=1
 	done
-	if [ $bad = 0 ]; then echo "wf check: OK ($n tasks)"; else echo "wf check: FAIL"; exit 1; fi
+	if [ $failed = 0 ]; then echo "wf check: OK ($total tasks)"; else echo "wf check: FAIL"; exit 1; fi
 }
 
 cmd_next() {
