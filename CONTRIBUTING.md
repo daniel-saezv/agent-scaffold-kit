@@ -14,7 +14,7 @@ Start with an issue before you open a pull request. Describe the problem you wan
 
 ## How changes are made
 
-The kit is developed with its own workflow, whether a person or a coding agent writes the change. Start with `sh .agents/wf.sh new <short-slug>` and follow what `sh .agents/wf.sh next` prints: research, a plan with acceptance criteria, a maintainer's approval, the implementation, and an independent verification. A small, clear change needs only the implementation, with tests, and its pull request; the first step says which changes those are. If you use a coding agent, it reads `AGENTS.md` and does this by itself.
+The kit is developed with its own workflow, whether a person or a coding agent writes the change. Start with `sh .agents/wf.sh new <short-slug>` and follow what `sh .agents/wf.sh next` prints: build the change, let a fresh agent try to break it, fix what that agent finds. A small, clear change needs no such check; the first step says which changes those are. If you use a coding agent, it reads `AGENTS.md` and does this by itself.
 
 What is in the repository:
 
@@ -29,8 +29,9 @@ What is in the repository:
 Rules for framework changes:
 
 - **Stay small.** The Workflow block stays within 300 words and each `next` guide within 220; `scripts/test-wf.sh` enforces both. Every line agents read costs every task, so a new rule must replace prose with a check in `wf.sh` where it can.
-- **Try it with an agent.** A change to what agents read changes how they behave. Say in the plan how you will try it with an agent, a less capable one included, and record what happened in `verify.md`.
-- **Keep installed repositories working.** An upgrade must never require rewriting finished tasks. Test the upgrade path in `scripts/test-install.sh`.
+- **Try it with an agent.** A change to what agents read changes how they behave. Try it with an agent, a less capable one included, and say in the pull request how and what happened.
+- **Name no provider or model.** What is installed works with any of them, so it says "the strongest model you have". `scripts/test-wf.sh` checks it.
+- **Keep installed repositories working.** An upgrade must never require rewriting finished tasks, and unfinished ones must go on after it. Test the upgrade path in `scripts/test-install.sh`.
 - **POSIX `sh` and git only.** The tests run every script under `sh` and `dash`, on Linux and macOS.
 
 ## Checks

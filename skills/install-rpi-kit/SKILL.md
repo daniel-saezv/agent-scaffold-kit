@@ -1,11 +1,11 @@
 ---
 name: "install-rpi-kit"
-description: "Install the agent-scaffold-kit workflow (Research, Plan, Approval, Implement, Verify, run by .agents/wf.sh) into the current git repository: fetch the pinned kit version, show the installer's dry run, wait for the person's explicit approval, install, run the checks, and deliver the result on a new branch with a pull request, never on the default branch. Use when a person asks to install, add or set up agent-scaffold-kit, rpi-kit or this workflow in the repository you are working in."
+description: "Install the agent-scaffold-kit workflow (build, a check by a fresh agent, fix; run by .agents/wf.sh) into the current git repository: fetch the pinned kit version, show the installer's dry run, wait for the person's explicit approval, install, run the checks, and deliver the result on a new branch with a pull request, never on the default branch. Use when a person asks to install, add or set up agent-scaffold-kit, rpi-kit or this workflow in the repository you are working in."
 ---
 
 # Install agent-scaffold-kit
 
-Pinned version: 0.10.0
+Pinned version: 0.11.0
 
 Source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v<version>`.
 

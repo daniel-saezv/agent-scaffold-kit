@@ -17,8 +17,8 @@ body:
   - type: input
     id: where
     attributes:
-      label: Command or workflow phase
-      description: For example `scripts/install.sh --dry-run`, `sh .agents/wf.sh done`, or the plan step.
+      label: Command or workflow step
+      description: For example `scripts/install.sh --dry-run`, `sh .agents/wf.sh done`, or the check step.
     validations:
       required: true
   - type: textarea
