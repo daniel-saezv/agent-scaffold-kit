@@ -281,7 +281,7 @@ started_with() { # the message after "Started with:" in a report; it may span li
 words() { echo $(LC_ALL=C tr -d '[:punct:]\r'); } # standard input without punctuation and line breaks
 start_verification() { # start_verification <message>: commit what is pending, then an empty report and where it starts
 	commit "$1"
-	{ printf '# Verify: %s\n\nStarted with: <every word whoever started you wrote, also beyond the fixed sentence>\n\n| AC | What was run | What was seen | Result |\n|---|---|---|---|\n' "$id"
+	{ printf '# Verify: %s\n\nStarted with: <every word of the message you were given, also what came before or after the fixed sentence>\n\n| AC | What was run | What was seen | Result |\n|---|---|---|---|\n' "$id"
 	  for ac in $(acs "$dir"); do printf '| %s | | | |\n' "$ac"; done
 	  printf '\nNotes: <your own remarks, such as how you ran it, and what your tool added by itself; or nothing>\n\nVerdict: <PASS or FAIL>\n'; } > "$dir/verify.md"
 	put "$s" phase verify; put "$s" verify_from "$(git rev-parse HEAD)"
@@ -355,7 +355,7 @@ VERIFY: check every criterion independently, against real behaviour.
 - If you are that fresh verifier:
   1. Read $dir/plan.md and the change (git diff $(git rev-parse --short "$mb") HEAD). Claims in commits, notes or the pull request are not evidence.
   2. For each criterion, do what it says as a user or caller would (run the program, a command, the tests) and note what you saw. Reading code, or tests written in this task, never passes a behaviour criterion.
-  3. In $dir/verify.md, copy every word of your start message after 'Started with:', then fill every row and the verdict: the command you ran, in backticks; what you saw; Result PASS, FAIL, or HUMAN where the plan says HUMAN.
+  3. In $dir/verify.md, write every word of the message you were started with, then fill every row and the verdict: the command you ran, in backticks; what you saw; Result PASS, FAIL, or HUMAN where the plan says HUMAN.
   4. Change nothing else: no code, no plan. Run $WF done and report its output.
 next: $WF done (verifier only)
 EOF
@@ -404,7 +404,7 @@ EOF
 check_report() { # check_report <dir> [<verdict of a finished task>]: print problems; return 1 if any
 	rdir=$1 v=$1/verify.md rbad=0 fails=0
 	[ -f "$v" ] || { echo "$v: missing"; return 1; }
-	if [ -z "$(started_with "$v" | words)" ] || grep -q '^Started with: *<' "$v"; then echo "$v: write every word whoever started you wrote after 'Started with:'"; rbad=1; fi
+	if [ -z "$(started_with "$v" | words)" ] || grep -q '^Started with: *<' "$v"; then echo "$v: write every word of the message you were started with after 'Started with:'"; rbad=1; fi
 	humans=$(human_acs "$rdir")
 	for ac in $(acs "$rdir"); do
 		n=$(grep -c "^| *$ac *|" "$v" || true)
