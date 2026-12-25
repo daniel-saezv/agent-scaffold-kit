@@ -24,7 +24,7 @@
 # MIT License. The full notice is at the end of this file.
 set -eu
 
-WF_VERSION=0.9.1
+WF_VERSION=0.9.2
 TASKS=docs/tasks
 WF="sh .agents/wf.sh"
 
@@ -275,7 +275,7 @@ project_checks() { # sets out; fails when they fail
 }
 
 start_message() { echo "Verify task $1: run \"$WF next $1\" and follow it as the verifier."; }
-started_with() { # the message after "Started with:" in a report; it may span lines
+started_with() { # the message after "Started with:" in a report; it may span lines and ends at the table, so remarks go below it
 	awk '/^\|/ || /^Verdict:/ { exit } /^```[a-z]*$/ { next } sub(/^Started with:/, "") { on = 1 } on' "$1"
 }
 words() { echo $(LC_ALL=C tr -d '[:punct:]\r'); } # standard input without punctuation and line breaks
@@ -283,7 +283,7 @@ start_verification() { # start_verification <message>: commit what is pending, t
 	commit "$1"
 	{ printf '# Verify: %s\n\nStarted with: <every word of the message you were given, also what came before or after the fixed sentence>\n\n| AC | What was run | What was seen | Result |\n|---|---|---|---|\n' "$id"
 	  for ac in $(acs "$dir"); do printf '| %s | | | |\n' "$ac"; done
-	  printf '\nVerdict: <PASS or FAIL>\n'; } > "$dir/verify.md"
+	  printf '\nNotes: <your own remarks, such as how you ran it, and what your tool added by itself; or nothing>\n\nVerdict: <PASS or FAIL>\n'; } > "$dir/verify.md"
 	put "$s" phase verify; put "$s" verify_from "$(git rev-parse HEAD)"
 	commit_push "wf: $id ready for verification"
 }
@@ -344,7 +344,7 @@ EOF
 	;;
 	verify)
 		if grep -q '^Verdict: *PASS' "$dir/verify-fail-${f:-0}.md" 2>/dev/null; then
-			echo "Verification $f of 3 did not count ($dir/verify-fail-$f.md): wrong start message."
+			echo "Verification $f of 3 did not count ($dir/verify-fail-$f.md): wrong 'Started with:'."
 		fi
 		mb=$(merge_base)
 		cat <<EOF
@@ -565,7 +565,7 @@ $problems"
 			if [ "$f" -lt 3 ] && [ "$verdict" = PASS ]; then
 				start_verification "wf: $id verification $f did not count"
 				header "$id"
-				echo "This verification does not count: you were started with something other than exactly the fixed message. Your work is done; do not verify again."
+				echo "This verification does not count: 'Started with:' in your report is not exactly the fixed message. Your work is done; do not verify again."
 				echo "next: report this output to whoever started you, who runs $WF next"
 				return
 			fi
