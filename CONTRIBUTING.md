@@ -14,7 +14,7 @@ Start with an issue before you open a pull request. Describe the problem you wan
 
 ## How changes are made
 
-The kit is developed with its own workflow, whether a person or a coding agent writes the change. Start with `sh .agents/wf.sh new <short-slug>` and follow what `sh .agents/wf.sh next` prints: research, a plan with acceptance criteria, a maintainer's approval, the implementation, and an independent verification. If you use a coding agent, it reads `AGENTS.md` and does this by itself.
+The kit is developed with its own workflow, whether a person or a coding agent writes the change. Start with `sh .agents/wf.sh new <short-slug>` and follow what `sh .agents/wf.sh next` prints: research, a plan with acceptance criteria, a maintainer's approval, the implementation, and an independent verification. A small, clear change needs only the implementation, with tests, and its pull request; the first step says which changes those are. If you use a coding agent, it reads `AGENTS.md` and does this by itself.
 
 What is in the repository:
 
