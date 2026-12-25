@@ -27,7 +27,7 @@
 # MIT License. The full notice is at the end of this file.
 set -eu
 
-WF_VERSION=0.11.0
+WF_VERSION=0.11.1
 TASKS=docs/tasks
 WF="sh .agents/wf.sh"
 SMALL_LINES=200 # a small change has at most this many added and removed lines, tests and docs included
@@ -427,7 +427,7 @@ EOF
 		mb=$(git rev-parse --short "$(merge_base)") last=$(findings "$dir" | tail -n 1)
 		cat <<EOF
 CHECK: a fresh agent tries to break the change.
-- If you worked on this change, start a fresh agent (a subagent; else the person opens a new session) on the strongest model you have, even if it is your own. Give it only this message, exactly:
+- If you worked on this change, start a fresh agent (a subagent; else the person opens a new session). Give it only this message, exactly:
     $(start_message "$id")
   After its result, run $WF next.
 - As that checker:
