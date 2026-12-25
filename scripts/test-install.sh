@@ -106,7 +106,7 @@ commit "$T/ex" kit
 ok run "$UPGRADE" --yes "$T/ex" "$VERSION"; has "Nothing to change"
 
 # A stale block is updated in place.
-sed 's/Human mode is the default/Human mode is THE default/' "$T/ex/AGENTS.md" > "$T/x" && cat "$T/x" > "$T/ex/AGENTS.md"
+sed 's/Finished tasks are history/Finished tasks are HISTORY/' "$T/ex/AGENTS.md" > "$T/x" && cat "$T/x" > "$T/ex/AGENTS.md"
 ok run "$UPGRADE" --yes "$T/ex" "$VERSION"; has "edit: AGENTS.md (update the workflow block)"
 [ "$(block "$T/ex/AGENTS.md")" = "$(block "$KIT/seeds/AGENTS.md")" ] || fail "stale block not updated"
 [ "$(grep -c 'rpi-kit:begin read-first' "$T/ex/AGENTS.md")" -eq 1 ] || fail "block duplicated"

@@ -1,0 +1,15 @@
+phase=ready
+mode=auto
+merge=yes
+base=main
+branch=claude/serene-maxwell-f4ktbv
+started=2026-12-25T09:10Z
+approved_by=
+approved_at=
+approval=
+proposal_sha=
+autonomy_by=the person
+autonomy=open and merge the pull request
+path=
+small=
+verify_from=d1bbf858412314c45f39b685ce69f074530b50f0
