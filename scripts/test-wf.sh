@@ -145,7 +145,7 @@ git rm -q BROKEN; git commit -q -m fixed
 write_request; out=$(wf done)
 check "build done moves to check" [ "$(phase)" = check ]
 check "it prints the exact start message" has "$out" "$(fixed_message)"
-check "it asks for the strongest model, and names none" has "$out" "on the strongest model you have, even if it is your own"
+check "it asks for a fresh agent" has "$out" "start a fresh agent (a subagent; else the person opens a new session). Give it only this message, exactly:"
 check "the checker is told that older defects are no findings" has "$out" "older defects it does not mention are none"
 check "the checker is told to read no plans" has "$out" "Read no plans, commit messages or pull requests"
 cmd=$(echo "$out" | sed -n "s/.*Read the change: \(git diff .*'\)\..*/\1/p")
@@ -279,9 +279,9 @@ refuse "after building it is too late to ask" "ask before you build" ask
 # A host-assigned branch, more work, and a second check.
 # ---------------------------------------------------------------------------
 new_repo assigned
-git checkout -q -b claude/assigned; wf new greet >/dev/null
-check "new keeps a host-assigned branch" [ "$(git rev-parse --abbrev-ref HEAD)" = claude/assigned ]
-check "the task records the host-assigned branch" grep -q '^branch=claude/assigned$' docs/tasks/*/status
+git checkout -q -b host/assigned; wf new greet >/dev/null
+check "new keeps a host-assigned branch" [ "$(git rev-parse --abbrev-ref HEAD)" = host/assigned ]
+check "the task records the host-assigned branch" grep -q '^branch=host/assigned$' docs/tasks/*/status
 refuse "new refuses a second open task on the branch" "still open on branch" new other
 q advance fix; fix_code; q wf done; d=$(last)
 check "the first round is ready" [ "$(phase)" = ready ]
@@ -309,8 +309,8 @@ fix_code; q wf done; check "until it is fixed" [ "$(phase)" = ready ]
 cd "$TMP/assigned"
 
 # status sees open work on other branches.
-git checkout -q main; git branch -q -D claude/assigned
-check "status lists open tasks on remote branches" has "$(wf status)" "branch=claude/assigned"
+git checkout -q main; git branch -q -D host/assigned
+check "status lists open tasks on remote branches" has "$(wf status)" "branch=host/assigned"
 
 # Legacy task folders are ignored.
 mkdir -p docs/tasks/20200101-legacy
@@ -417,7 +417,7 @@ new_repo smallauto; q wf new greet; q wf autonomy --by Ann --quote "do it all an
 check "the small path works in autonomous mode" [ "$(phase)" = ready ]
 check "with the merge permission the person gave" has "$out" "Merge permission is recorded. When the checks pass, run"
 lines() { i=0; while [ $i -lt "$1" ]; do echo "line $i"; i=$((i + 1)); done; }
-new_repo smallsecond; git checkout -q -b claude/two; lines 300 > big; git add big; git commit -q -m big
+new_repo smallsecond; git checkout -q -b host/two; lines 300 > big; git add big; git commit -q -m big
 q wf new greet; q wf small --reason "one line"; implement_code Ann; q wf done
 check "work the branch had before does not count for its size" [ "$(phase)" = ready ]
 git clone -q "$TMP/smallsecond.git" "$TMP/smallthird"; cd "$TMP/smallthird"; lines 300 > other; git add other; git commit -q -m other; git push -q origin main; cd "$TMP/smallsecond"
@@ -475,7 +475,7 @@ check "a clone of only the default branch lists the open task" has "$out" "task=
 cmd=$(echo "$out" | sed -n 's/^To continue it: \(.*\) && sh .agents.*/\1/p')
 q eval "$cmd"
 check "the command it prints switches to the task" [ "$(git rev-parse --abbrev-ref HEAD)" = "task/$id" ]
-new_repo second; git checkout -q -b claude/second
+new_repo second; git checkout -q -b host/second
 q wf new greet; q advance ready; q wf new later; q advance ready
 check "a second task on the same branch can be finished" [ "$(phase)" = ready ]
 
@@ -686,9 +686,9 @@ check "different files are not an overlap" sh -c '! printf "%s" "$1" | grep -q O
 at build taken; clone taken taken-b; git checkout -q main; git branch -q -D "task/$id"; q wf new greet
 check "new does not reuse the id of a task on another branch" [ "$(git rev-parse --abbrev-ref HEAD)" = "task/$id-2" ]
 check "new pushes the task" [ "$(git ls-remote origin "refs/heads/task/$id-2" | cut -f1)" = "$(git rev-parse HEAD)" ]
-new_repo behind; git checkout -q -b claude/behind; on_main other new; q wf new greet
+new_repo behind; git checkout -q -b host/behind; on_main other new; q wf new greet
 check "new brings an assigned branch without commits up to date" [ -f other ]
-new_repo ahead; git checkout -q -b claude/ahead; echo mine > mine; git add mine; git commit -q -m mine; on_main other new; q wf new greet
+new_repo ahead; git checkout -q -b host/ahead; echo mine > mine; git add mine; git commit -q -m mine; on_main other new; q wf new greet
 check "new leaves an assigned branch with commits as it is" [ ! -f other ]
 
 # ---------------------------------------------------------------------------
@@ -785,7 +785,7 @@ fi
 WF_SRC=
 
 # ---------------------------------------------------------------------------
-# Size budget: what agents read stays small, and names no provider or model.
+# Size budget: what agents read stays small, and is agnostic about providers and models.
 # ---------------------------------------------------------------------------
 block_words=$(awk '/rpi-kit:begin read-first/ { on = 1; next } /rpi-kit:end read-first/ { on = 0 } on' "$KIT/seeds/AGENTS.md" | wc -w)
 check "the always-read block is at most 300 words ($block_words)" [ "$block_words" -le 300 ]
@@ -793,6 +793,7 @@ for g in BUILD BUILDOVER AUTO SMALL PROPOSE ASK CHECK RECHECK FIX READY READYOVE
 	eval "w=\$WORDS_$g"
 	check "the $g guide is at most 220 words ($w)" [ "$w" -le 220 ]
 done
+check "nothing that is installed says which model to use" sh -c '! grep -ni "model" "$1/.agents/wf.sh" "$1"/seeds/*' sh "$KIT"
 check "nothing that is installed names a provider or model" sh -c '! grep -niE "claude|anthropic|opus|sonnet|haiku|openai|gpt|codex|gemini|mistral|llama" "$1/.agents/wf.sh" "$1"/seeds/*' sh "$KIT"
 check "version prints the kit version" has "$(wf version)" "agent-scaffold-kit $(sed -n 's/^WF_VERSION=//p' "$KIT/.agents/wf.sh")"
 

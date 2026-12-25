@@ -29,8 +29,8 @@ What is in the repository:
 Rules for framework changes:
 
 - **Stay small.** The Workflow block stays within 300 words and each `next` guide within 220; `scripts/test-wf.sh` enforces both. Every line agents read costs every task, so a new rule must replace prose with a check in `wf.sh` where it can.
-- **Try it with an agent.** A change to what agents read changes how they behave. Try it with an agent, a less capable one included, and say in the pull request how and what happened.
-- **Name no provider or model.** What is installed works with any of them, so it says "the strongest model you have". `scripts/test-wf.sh` checks it.
+- **Try it with an agent.** A change to what agents read changes how they behave. Try it with an agent, and say in the pull request how and what happened.
+- **Stay agnostic.** What is installed works with any provider and model, so it names none and does not say which kind of model to use. `scripts/test-wf.sh` checks it.
 - **Keep installed repositories working.** An upgrade must never require rewriting finished tasks, and unfinished ones must go on after it. Test the upgrade path in `scripts/test-install.sh`.
 - **POSIX `sh` and git only.** The tests run every script under `sh` and `dash`, on Linux and macOS.
 

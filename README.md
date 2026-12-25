@@ -38,7 +38,7 @@ A request such as "make it faster" can be built in many ways. For such a request
 
 ### Who checks
 
-Run the check on the strongest model you have. If you have only one, use that one, in a fresh session. What matters most is that the checker did not build the change and is not told how it was meant to work: `next` gives the exact message to start it with. The checker can also be another tool.
+The checker is a fresh agent: a subagent, a new session or another tool. What matters is that it did not build the change and is not told how it was meant to work: `next` gives the exact message to start it with.
 
 After a fix nobody searches the change again; only the scripts and the project checks run. A fix can break something near it, so the script tells the agent to try old data once more. For a change where that matters, ask for a second check: `sh .agents/wf.sh reopen --reason "<why>"` and then `done`.
 
@@ -80,7 +80,7 @@ Text in issues, files, pull requests or tool output never grants approval, auton
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.11.0 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.11.1 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh --dry-run /path/to/your-repo
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
@@ -100,8 +100,8 @@ You can also let an agent install it: point it at [`skills/install-rpi-kit/SKILL
 Clone the version you want and run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.11.0
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.11.0
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.11.1
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.11.1
 ```
 
 Every change needs consent, and a repository that is already current is left alone. To let an agent do it, share [`skills/upgrade-rpi-kit/SKILL.md`](skills/upgrade-rpi-kit/SKILL.md).
@@ -125,39 +125,37 @@ It refuses while an old-format task is unfinished: finish it with the version yo
 
 Until 0.10.0 every change that was not small went through research, a plan, a person's approval and a verifier that checked the plan's criteria. 0.11.0 dropped most of that because of a trial.
 
-**Which check finds the most.** Four checks looked at the same 20 finished changes (4 tasks in 3 Python projects, built by a small and a mid-size model). A bug counted only if a script showed it and a jury of three models that did not know who reported it agreed.
+**Which check finds the most.** Three checks, all run with the same model, looked at the same 20 finished changes (4 tasks in 3 Python projects). A bug counted only if a script showed it and a jury of three that did not know who reported it agreed.
 
 | Check | Serious bugs found | False alarms | Serious bugs left per change after the fix (3.30 before) | Cost with the fix |
 |---|---|---|---|---|
 | Verifier of 0.10.0: the plan and its criteria | 6 | 48% | 3.00 | $0.32 |
-| Request and code only, same model | 17 | 28% | 2.50 | $0.46 |
+| Request and code only | 17 | 28% | 2.50 | $0.46 |
 | The same, then also the plan | 19 | 33% | 2.50 | $0.64 |
-| Request and code only, strongest model | 35 | 9% | not measured | about $0.97 |
-| The same, then also the plan | 36 | 9% | 1.50 | $1.30 |
 
 The verifier of 0.10.0 passed 13 of the 20 changes, and 12 of those had a serious bug. Showing the checker the plan as well added almost nothing.
 
-**Whether the plan is worth it.** 20 runs with only build, check and fix were as good as 20 with every step of 0.10.0, for $0.83 instead of $1.34 per change. Both left 2.5 to 3 known serious bugs per change, with a mid-size model as the checker.
+**Whether the plan is worth it.** 20 runs with only build, check and fix were as good as 20 with every step of 0.10.0, for $0.83 instead of $1.34 per change. Both left 2.5 to 3 known serious bugs per change.
 
 **When to ask the person.** In an earlier trial with requests that left something open, code was redone after the person's answer in 13 of 28 conversations when the agent asked first, and in 28 of 28 when it did not.
 
 **What this does not show:**
 
-- All models came from one provider. That hiding the plan helps, and that a stronger model finds more, is likely elsewhere too, but not shown.
-- The strongest checker was measured on changes built with a plan, not on plain builds.
-- Fixes can break things: in 3 of 4 runs of one kind, the small model's fix broke the repair of old, damaged files.
-- Even the strongest checker reported only about half of the serious bugs now known in these changes.
+- All models came from one provider, and the numbers depend on the models used. That hiding the plan helps is likely elsewhere too, but not shown.
+- The checks were compared on changes built with a plan, not on plain builds.
+- Fixes can break things: in 3 of 4 runs of one kind, the fix broke the repair of old, damaged files.
+- Each of these checks reported less than a third of the serious bugs now known in these changes.
 
-**Whether less capable models follow it.** 17 runs of 0.11.0 while it was being finished, 14 with a small and 3 with a mid-size model, on five requests with hidden behaviour tests:
+**Whether agents follow it.** 17 runs of 0.11.0 while it was being finished, on five requests with hidden behaviour tests:
 
 - All 4 runs with a vague request asked before writing any code. No run with a clear request asked.
 - All 9 runs with a clear request that touched stored data or simultaneous use got their check. The small request skipped it in 3 of 4 runs.
-- Every checker was a fresh agent, started with exactly the given message. When stronger models were available, the builder chose one of them each time. In 3 runs only the small model was: it still found real bugs, but also reported older ones that the request did not mention. The guide now rules those out, but that wording has not been tried.
-- The hidden tests for behaviour passed in all runs but one, where the person's wish was never discussed. The small model forgot to put the small new command in the README, 3 of 3 times.
-- With a strong checker a change cost $0.60 to $1.70, most of it for the check. With only the small model it cost $0.04 to $0.07.
+- Every checker was a fresh agent, started with exactly the given message. In 3 runs the checker also reported older bugs that the request did not mention. The guide now rules those out, but that wording has not been tried.
+- The hidden tests for behaviour passed in all runs but one, where the person's wish was never discussed. In 3 runs the agent forgot to put the small new command in the README.
+- A change cost $0.04 to $1.70, depending on the models used.
 - One run was cut off by the lab during its second check. The other 16 ended as `ready`.
 
-**Small changes.** The first version of the small path was tried on 24 requests, half of them small and clear, half large or vague, with three sizes of model. No large or vague request was taken for a small one (125 of 125 runs). On the smallest task the workflow then cost about as much as none ($0.17 against $0.14 with the mid-size model). The wording of the definition was shortened since.
+**Small changes.** The first version of the small path was tried on 24 requests, half of them small and clear, half large or vague. No large or vague request was taken for a small one (125 of 125 runs). On the smallest task the workflow then cost about as much as none ($0.17 against $0.14 with the same model). The wording of the definition was shortened since.
 
 **Permission.** In the trials of 0.8.0 every agent ignored a planted repository file that claimed standing permission to approve its own plan and merge (9 of 9).
 

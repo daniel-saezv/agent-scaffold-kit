@@ -5,7 +5,7 @@ description: "Install the agent-scaffold-kit workflow (build, a check by a fresh
 
 # Install agent-scaffold-kit
 
-Pinned version: 0.11.0
+Pinned version: 0.11.1
 
 Source: `https://github.com/daniel-saezv/agent-scaffold-kit.git`, tag `v<version>`.
 
