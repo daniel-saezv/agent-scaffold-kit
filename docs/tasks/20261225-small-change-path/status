@@ -1,0 +1,15 @@
+phase=research
+mode=human
+merge=no
+base=main
+branch=claude/dazzling-cori-xhdsoc
+started=2026-12-25T01:13Z
+approved_by=
+approved_at=
+approval=
+plan_sha=
+autonomy_by=
+autonomy=
+failures=0
+fail_at=
+verify_from=
