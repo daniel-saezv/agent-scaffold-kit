@@ -146,6 +146,7 @@ write_request; out=$(wf done)
 check "build done moves to check" [ "$(phase)" = check ]
 check "it prints the exact start message" has "$out" "$(fixed_message)"
 check "it asks for the strongest model, and names none" has "$out" "on the strongest model you have, even if it is your own"
+check "the checker is told that older defects are no findings" has "$out" "older defects it does not mention are none"
 check "the checker is told to read no plans" has "$out" "Read no plans, commit messages or pull requests"
 cmd=$(echo "$out" | sed -n "s/.*Read the change: \(git diff .*'\)\..*/\1/p")
 check "the diff it gives shows the code and not the record" sh -c 'o=$(eval "$1"); case $o in *"+++ b/app.sh"*) ;; *) exit 1 ;; esac; case $o in *request.md*) exit 1 ;; esac' sh "$cmd"
@@ -167,6 +168,8 @@ mkdir -p "${d}check"; echo 'exit 0' > "${d}check/1.sh"
 refuse "a script must show its defect" "does not show its defect" done
 echo 'exit 1' > "${d}check/1.sh"
 refuse "a script that crashes shows nothing" "and exits 1" done
+echo "echo x >> $TMP/runs; [ \$(wc -l < $TMP/runs) -ne 3 ] || exit 0; exit 10" > "${d}check/1.sh"
+refuse "a script must show it every time" "(run 3 of 3)" done
 echo 'touch left-over; exit 10' > "${d}check/1.sh"
 refuse "a script leaves nothing in the repository" "left changes in the repository" done
 rm left-over; echo 'cat; exit 10' > "${d}check/2.sh"

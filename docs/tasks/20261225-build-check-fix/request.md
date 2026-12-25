@@ -31,3 +31,5 @@ They answered: "Yes"
 - Tasks that an older version left unfinished go on with Build; finished ones stay valid as they are.
 - `replan` and `reverify` become one command, `reopen`. `approve --auto` is gone: without a plan there is nothing to approve in autonomous mode.
 - After a fix the checker's scripts and the project checks run again, but no second checker starts by itself. It was not measured, and the person can ask for one with `reopen`.
+
+After the change was built, the person also wrote: "Try it with the less capable models"

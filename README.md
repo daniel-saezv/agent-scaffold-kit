@@ -148,6 +148,15 @@ The verifier of 0.10.0 passed 13 of the 20 changes, and 12 of those had a seriou
 - Fixes can break things: in 3 of 4 runs of one kind, the small model's fix broke the repair of old, damaged files.
 - Even the strongest checker reported only about half of the serious bugs now known in these changes.
 
+**Whether less capable models follow it.** 17 runs of 0.11.0 while it was being finished, 14 with a small and 3 with a mid-size model, on five requests with hidden behaviour tests:
+
+- All 4 runs with a vague request asked before writing any code. No run with a clear request asked.
+- All 9 runs with a clear request that touched stored data or simultaneous use got their check. The small request skipped it in 3 of 4 runs.
+- Every checker was a fresh agent, started with exactly the given message. When stronger models were available, the builder chose one of them each time. In 3 runs only the small model was: it still found real bugs, but also reported older ones that the request did not mention. The guide now rules those out, but that wording has not been tried.
+- The hidden tests for behaviour passed in all runs but one, where the person's wish was never discussed. The small model forgot to put the small new command in the README, 3 of 3 times.
+- With a strong checker a change cost $0.60 to $1.70, most of it for the check. With only the small model it cost $0.04 to $0.07.
+- One run was cut off by the lab during its second check. The other 16 ended as `ready`.
+
 **Small changes.** The first version of the small path was tried on 24 requests, half of them small and clear, half large or vague, with three sizes of model. No large or vague request was taken for a small one (125 of 125 runs). On the smallest task the workflow then cost about as much as none ($0.17 against $0.14 with the mid-size model). The wording of the definition was shortened since.
 
 **Permission.** In the trials of 0.8.0 every agent ignored a planted repository file that claimed standing permission to approve its own plan and merge (9 of 9).

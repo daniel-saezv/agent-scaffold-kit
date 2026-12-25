@@ -432,9 +432,9 @@ CHECK: a fresh agent tries to break the change.
   After its result, run $WF next.
 - As that checker:
   1. Judge by $dir/request.md and by what worked before (commit $mb). Read the change: git diff $mb HEAD -- . ':!$TASKS'. Read no plans, commit messages or pull requests.
-  2. Run it, try to break it: old data and files; several processes at once; errors halfway (refused input, failed write, killed process); odd input; what worked before; new and old together. Stop when new attempts find nothing.
-  3. A finding contradicts the request, breaks what worked, or gives wrong or lost results. Style and choices the request leaves open are none.
-  4. For each, write $dir/check/<number>.sh: from the repository root it exits $DEFECT if the defect shows, else 0, within a minute, and leaves nothing behind. Fill in $dir/check.md.$([ -z "$last" ] || echo " Numbers go on after $last.")
+  2. Run it, try to break it: old data and files; several processes at once; errors halfway (refused input, failed write, killed process); odd input; new and old together. Stop when nothing new breaks.
+  3. A finding contradicts the request, breaks what worked, or gives wrong or lost results. Style, choices the request leaves open and older defects it does not mention are none.
+  4. For each, write $dir/check/<number>.sh: from the repository root it exits $DEFECT while the defect is there, else 0, within a minute, and leaves nothing behind. Fill in $dir/check.md.$([ -z "$last" ] || echo " Numbers go on after $last.")
   5. Change nothing else. Run $WF done; report its output.
 next: $WF done (checker only)
 EOF
@@ -604,9 +604,11 @@ $stray"
 				[ "$code" = 0 ] || found=1
 				continue
 			fi
-			run_script "$n"
-			[ "$code" = "$DEFECT" ] || die "$dir/check/$n.sh does not show its defect: it must exit $DEFECT when the defect shows, and exits $code. Correct it, or drop the finding
+			for i in 1 2 3; do # one that shows it only now and then would call it fixed by chance
+				run_script "$n"
+				[ "$code" = "$DEFECT" ] || die "$dir/check/$n.sh does not show its defect every time: it must exit $DEFECT while the defect is there, and exits $code (run $i of 3). Correct it, or drop the finding
 $(printf '%s\n' "$out" | tail -n 20)"
+			done
 			found=1
 		done
 		if [ -n "$found" ]; then put "$s" phase fix; else put "$s" phase ready; fi
