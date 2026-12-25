@@ -3,7 +3,7 @@
 <!-- rpi-kit:begin read-first -->
 ## Workflow
 
-Every change to this repository is a task on its own branch that goes Research → Plan → Approval → Implement → Verify. Only a small, clear change skips Research, Plan and Approval: the first step says which those are. In doubt, do every step.
+Every change to this repository is a task on its own branch that goes Research → Plan → Approval → Implement → Verify. Only a small, clear change skips all but Implement: the first step says which those are. In doubt, do every step.
 
 - Drive the task with `sh .agents/wf.sh`. Start with `sh .agents/wf.sh new <short-slug>`. `sh .agents/wf.sh next` prints what the current step needs; then `sh .agents/wf.sh done` checks the step, records it and prints the next one. You need not read the script; never edit `docs/tasks/*/status` by hand.
 - A line starting with `STOP:` means: report to the person and wait for their answer.

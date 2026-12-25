@@ -1,6 +1,6 @@
 # agent-scaffold-kit
 
-A small, vendor-neutral workflow for repositories where people and coding agents work together. It guarantees four things for every change, except that a [small, clear one](#small-clear-changes) goes straight to the code and its verification:
+A small, vendor-neutral workflow for repositories where people and coding agents work together. It guarantees four things for every change, except that a [small, clear one](#small-clear-changes) goes straight to the code, its tests and a pull request:
 
 - **Research comes before planning.** The agent reads the code and records what it found before it proposes anything.
 - **The request becomes an agreed specification.** The plan ends in acceptance criteria that can be checked by running something, and a person approves it before any code is written.
@@ -29,19 +29,19 @@ sh .agents/wf.sh done            # check the step, record it, print the next one
 | Implement | The agent makes the approved plan true. Changing the plan afterwards needs a new approval. | the code, and `## Deviations` in `plan.md` |
 | Verify | A fresh agent runs every criterion and writes PASS, FAIL or HUMAN with evidence. A FAIL sends the task back to Implement. A PASS does not count if the verifier was started with anything but the fixed message `next` gives. After three such results the task stops for the person. | `verify.md` |
 
-Each task keeps its record in `docs/tasks/<id>/`, on its own branch. The `status` file is written only by the script. `sh .agents/wf.sh check`, which `scripts/check.sh` runs and so does CI, refuses a record that is inconsistent: for example code past the plan without a recorded approval or a reason why the change is small, a plan changed after it was approved, or a task marked verified without a passing report.
+Each task keeps its record in `docs/tasks/<id>/`, on its own branch. The `status` file is written only by the script. `sh .agents/wf.sh check`, which `scripts/check.sh` runs and so does CI, refuses a record that is inconsistent: for example code past the plan without a recorded approval, a change that skipped steps without saying why it is small, a plan changed after it was approved, or a task marked verified without a passing report.
 
 ### Small, clear changes
 
-Research, Plan and Approval are for changes where they can prevent something. The first step asks the agent to look at the code and decide. A change is small and clear only if all of this holds:
+Research, Plan, Approval and Verify are for changes where they can prevent something. The first step asks the agent to look at the code and decide. A change is small and clear only if all of this holds:
 
 - **a.** The request, the project's docs and what the program does now answer everything the person would want to decide. A wish such as "faster" or "better" does not.
 - **b.** It is one change of under 100 lines, tests included, in files the agent can name.
 - **c.** It leaves alone stored data, security, simultaneous use, dependencies, releases, and what users or programs already rely on. A new command or option is fine.
 
-Then `sh .agents/wf.sh small --reason "<why>"` skips to Implement. If one is false, or in doubt, the task takes every step, and its research says which one.
+Then `sh .agents/wf.sh small --reason "<why>"` leaves only Implement. If one is false, or in doubt, the task takes every step, and its research says which one.
 
-A small change still has its own branch, acceptance criteria, tests, the project checks, a fresh verifier and a pull request, which says what was skipped and why. It never goes straight to the default branch, and the person still decides on the merge. The script refuses a small change of more than 200 added and removed lines. If the change turns out larger or less clear than it looked, `sh .agents/wf.sh replan --reason "<why>"` starts it again at Research, and it cannot become small again.
+A small change still has its own branch, tests, the project checks and a pull request, which says what was skipped and why. It never goes straight to the default branch, and the person still decides on the merge. Nobody but its author has run it by then, so the review of the pull request is the only other look at it; if you let agents merge on their own, there is none. The task ends as `ready`, not `verified`. The script refuses a small change of more than 200 added and removed lines. If the change turns out larger or less clear than it looked, `sh .agents/wf.sh replan --reason "<why>"` starts it again at Research, and it cannot become small again.
 
 ### Which model to use where
 
@@ -133,10 +133,17 @@ Every design stopped for approval in every human-mode trial (42 of 42), and ever
 
 The small path of 0.10.0 was tried with Claude Haiku, Sonnet and Opus on 24 requests, half of them small and clear, half large or vague:
 
-- No large or vague request was taken for a small one (97 of 97 runs).
-- 95 of 101 runs with a small request took the small path. The other 6, all with Haiku, took every step because they were in doubt. After the last change of the wording, 12 new requests went the right way in all 60 runs, with Haiku and Sonnet.
+- No large or vague request was taken for a small one (125 of 125 runs).
+- 108 of 114 runs with a small request took the small path. The other 6, all with Haiku, took every step because they were in doubt. After the last change of the definition, 12 requests it had not been tried on went the right way in all 82 runs, with Haiku and Sonnet.
 - The message that asks for approval had 132 to 202 words in 6 runs. Before, it had about 290, and pointed to a plan of about 600 to 800.
-- On the smallest task, the small path cost Sonnet about $0.46 and 2 minutes (2 runs). The whole workflow had cost it about $0.67 and 4 minutes, and working without any workflow $0.14 and half a minute. Most of what is left is the verification. With Haiku the small path costs more than the whole workflow did before ($0.32 against $0.04), because Sonnet now verifies.
+- A first version of the small path kept the independent verification. On the smallest task that was most of the cost, and what it found was mostly rare, such as a limit of 5,000 digits. Without it, all 13 complete runs with Haiku and Sonnet did what was asked, and their pull requests said what was skipped.
+
+What the smallest task cost, in 1 to 4 runs for each figure:
+
+| Model | No workflow | Every step (0.9.1) | Small path with verification | Small path |
+|---|---|---|---|---|
+| Sonnet | $0.14 | $0.67 | $0.46 | $0.17 |
+| Haiku | $0.01 | $0.04 | $0.32 | $0.01 |
 
 ## Getting help and contributing
 

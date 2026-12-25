@@ -4,9 +4,9 @@
 #
 #   sh .agents/wf.sh new <slug>                     start a task (Research)
 #   sh .agents/wf.sh next [<id>]                    what the current step needs
-#   sh .agents/wf.sh small [<id>] --reason <why>    a small, clear change: skip to Implement
+#   sh .agents/wf.sh small [<id>] --reason <why>    a small, clear change: only Implement
 #   sh .agents/wf.sh done [<id>]                    check the step, record it, move on
-#                                                   (verified: check again before landing)
+#                                                   (verified or ready: check again before landing)
 #   sh .agents/wf.sh approve [<id>] --by <who> --quote <words>
 #   sh .agents/wf.sh approve [<id>] --auto          approve under recorded autonomy
 #   sh .agents/wf.sh autonomy [<id>] --by <who> --quote <words> [--merge]
@@ -17,7 +17,7 @@
 #   sh .agents/wf.sh version
 #
 # Output: the first line is "wf: task=<id> phase=<phase> mode=<mode>", with
-# "path=small" for a task that skipped Research, Plan and Approval; a line
+# "path=small" for a small change, which only has Implement; a line
 # starting with "STOP:" means report to the person and wait; the last line is
 # "next: <action>". Errors go to standard error, with exit status 1.
 # Task records live in docs/tasks/<id>/; "status" is written only by this tool.
@@ -69,6 +69,8 @@ current_branch() { # HEAD when it is detached
 	echo "${b#refs/heads/}"
 }
 
+is_over() { case $1 in verified|ready) return 0 ;; esac; return 1; } # is_over <phase>: ready is the end of a small change
+
 # The task of the current branch: its unfinished task, else its latest one.
 branch_task() {
 	cur=$(current_branch) last= open=
@@ -76,10 +78,10 @@ branch_task() {
 		[ -f "$f" ] || continue
 		p=$(get "$f" phase) b=$(get "$f" branch)
 		# 0.8.0 recorded HEAD for a task started on a detached HEAD.
-		if [ "$b" = HEAD ]; then [ "$p" != verified ] || continue
+		if [ "$b" = HEAD ]; then ! is_over "$p" || continue
 		else [ "$b" = "$cur" ] || continue; fi
 		last=$(basename "$(dirname "$f")")
-		[ "$p" = verified ] || open=$last
+		is_over "$p" || open=$last
 	done
 	if [ -n "$open" ]; then echo "$open"; else echo "$last"; fi
 }
@@ -157,10 +159,11 @@ find_commit() { # find_commit <git log option>: the last commit of the task's st
 }
 entered() { find_commit "-G^phase=$1\$"; } # the commit that moved the task to its current phase
 
-find_verified() { # sets from: the commit the verifier judges
-	first=$(entered verify); from=$(git show "HEAD:$s" | sed -n 's/^verify_from=//p')
+find_verified() { # sets from: the commit the verifier, or for a small change the project checks, judged
+	last=verify; ! is_small "$dir" || last=ready
+	first=$(entered $last); from=$(git show "HEAD:$s" | sed -n 's/^verify_from=//p')
 	[ -n "$from" ] || from=$first # 0.8.0 did not push it
-	git merge-base --is-ancestor "$from" HEAD 2>/dev/null || die "this branch no longer has the commit verification started from ($from); restore its history, or run $WF replan --reason \"<why>\""
+	git merge-base --is-ancestor "$from" HEAD 2>/dev/null || die "this branch no longer has the commit that was checked ($from); restore its history, or run $WF replan --reason \"<why>\""
 }
 
 merge_base() { # where the task's branch left the default one; else where the task started
@@ -187,8 +190,8 @@ tip_is_in() { # this branch has all the default branch has
 	if [ "$(git rev-parse --is-shallow-repository)" = true ] && ! git merge-base "$tip" HEAD >/dev/null; then git fetch -q --unshallow origin >/dev/null 2>&1 || true; fi
 	git merge-base --is-ancestor "$tip" HEAD 2>/dev/null
 }
-landed() { # the default branch holds this verified task, however it was merged
-	[ -n "$tip" ] && [ "$(get "$s" phase)" = verified ] && [ "$(git show "$tip:$s" 2>/dev/null)" = "$(git show "HEAD:$s")" ]
+landed() { # the default branch holds this finished task, however it was merged
+	[ -n "$tip" ] && is_over "$(get "$s" phase)" && [ "$(git show "$tip:$s" 2>/dev/null)" = "$(git show "HEAD:$s")" ]
 }
 
 bring_in() { # bring_in [<command to run first>]: merge what the default branch has and this one lacks
@@ -212,6 +215,9 @@ Bring it in yourself: ${1:-}git merge $name
 Resolve it so that both changes keep working, commit, then run $WF done"
 }
 
+own_files() { # what a finished task may still write, as a pattern for changed
+	if is_small "$dir"; then echo "^$dir/"; else echo "^$dir/verify\.md$|^$s$"; fi
+}
 changed() { # changed <commit> <own files>: other files that differ from it, committed or not
 	own=$2
 	# An upgrade of this script is not a change of the task.
@@ -277,17 +283,17 @@ plan_skeleton() { # plan_skeleton <id> <mode>: the summary is for the person who
 	[ "$2" = auto ] || printf '## Summary\n\nWill change:\n\nWill not change:\n\nYou decide:\n\n'
 	printf '## Changes\n\n## Acceptance criteria\n\n- AC-1:\n\n## Risks and out of scope\n'
 }
-small_skeleton() { printf '# Plan: %s\n\n## Request\n\n## Acceptance criteria\n\n- AC-1:\n' "$1"; }
 
 is_small() { [ "$(get "$1/status" path)" = small ]; }
 small_size() { # lines the task added and removed, without its own record
-	from=$(merge_base); start=$(find_commit --diff-filter=A)
-	# On a branch that already had work of its own, count from the start of the task.
-	if git merge-base --is-ancestor "$from" "$start"; then from=$start; fi
-	git diff --numstat "$from" HEAD -- . ":(exclude)$dir" | awk '{ n += $1 + $2 } END { print n + 0 }'
+	start=$(find_commit --diff-filter=A) n=
+	# The branch may have had work of its own, and the default branch may have been merged since: the smaller count is the task's.
+	for how in "diff --numstat $(merge_base) HEAD" "log --first-parent --no-merges --format= --numstat $start..HEAD"; do
+		m=$(git $how -- . ":(exclude)$dir" | awk '{ n += $1 + $2 } END { print n + 0 }')
+		[ -n "$n" ] && [ "$n" -le "$m" ] || n=$m
+	done
+	echo "$n"
 }
-
-small_unverified() { is_small "$dir" && [ -z "$(get "$s" plan_sha)" ]; } # its criteria are not fixed yet
 
 summary() { awk '/^## / { on = 0 } on { print } /^## Summary/ { on = 1 }' "$1/plan.md"; }
 check_summary() { # what the person reads before approving: complete and short
@@ -301,15 +307,25 @@ check_summary() { # what the person reads before approving: complete and short
 		END { for (i = 1; i <= 3; i++) if (!full[i]) { printf "%s\047%s\047", s, want[i]; s = ", " } }')
 	[ -z "$missing" ] || die "the '## Summary' of $dir/plan.md says nothing after $missing (write \"nothing\" if so)"
 }
-check_criteria() {
-	[ -n "$(acs "$dir")" ] || die "$dir/plan.md has no '- AC-N: <criterion>' lines under '## Acceptance criteria'"
-	dup=$(acs "$dir" | sort | uniq -d)
-	[ -z "$dup" ] || die "$dir/plan.md: duplicate criterion ids: $dup"
-	! grep -q '<doing X>' "$dir/plan.md" || die "$dir/plan.md still has the example criterion '<doing X> shows <Y>'"
-}
 
 project_checks() { # sets out; fails when they fail
 	[ ! -f scripts/check.sh ] || out=$(sh scripts/check.sh 2>&1)
+}
+need_checks() {
+	project_checks || die "the project checks fail (sh scripts/check.sh):
+$(printf '%s\n' "$out" | tail -n 20)"
+}
+
+check_small() { # nobody else verifies a small change: its size and the project checks are what judges it
+	no_pending
+	from=$(merge_base)
+	[ -n "$(changed "$from" "^$dir/")" ] || die "no changes outside $dir yet"
+	n=$(small_size)
+	[ "$n" -le "$SMALL_LINES" ] || die "this change has $n added and removed lines; a small one has at most $SMALL_LINES. Run $WF replan --reason \"<why>\": the task then starts again at Research, and your commits stay"
+	bring_in
+	need_checks
+	put "$s" phase ready; put "$s" verify_from "$(git rev-parse HEAD)"
+	commit_push "wf: $id ready"
 }
 
 start_message() { echo "Verify task $1: run \"$WF next $1\" and follow it as the verifier."; }
@@ -332,7 +348,7 @@ guide() { # guide <id>
 	id=$1 dir=$TASKS/$1 s=$TASKS/$1/status
 	phase=$(get "$s" phase) mode=$(get "$s" mode) base=$(get "$s" base) f=$(get "$s" failures)
 	header "$id"
-	case $phase in plan|approval|verified) find_tip ;; esac
+	case $phase in plan|approval|verified|ready) find_tip ;; esac
 	case $phase in plan|approval) overlaps ;; esac
 	case $phase in
 	research) cat <<EOF
@@ -385,13 +401,10 @@ EOF
 			echo "Verification failed (attempt $f of 3): fix what $dir/verify-fail-$f.md marks FAIL."
 		fi
 		if is_small "$dir"; then cat <<EOF
-IMPLEMENT: make a small, clear change, without research, plan or approval.
-- In $dir/plan.md, write the request word for word and, under "## Acceptance criteria", what must be true at the end, one per line:
-    - AC-1: <doing X> shows <Y>
-  Each must be observable by running the program, a command or the tests.
-- Make the change, with tests, and only what the request needs.
+IMPLEMENT: make a small, clear change. Nobody plans, approves or verifies it, so you make sure that it works.
+- Make the change, with tests, and only what the request needs. Then run the program as a user would, and see that it does what was asked.
 - If it turns out to be unclear, larger or riskier than you thought, commit and run $WF replan --reason "<why>": the task then starts again at Research.
-- Commit your changes, then run $WF done: it runs the project checks and starts verification.
+- Commit your changes, then run $WF done: it runs the project checks.
 next: $WF done
 EOF
 		else cat <<EOF
@@ -420,7 +433,7 @@ VERIFY: check every criterion independently, against real behaviour.
 next: $WF done (verifier only)
 EOF
 	;;
-	verified)
+	verified|ready)
 		if landed; then
 			echo "LANDED: this task is on $base. Nothing is left to do."
 			echo "next: report to the person"
@@ -429,25 +442,37 @@ EOF
 		[ -z "$note" ] || echo "$note"
 		news=
 		if ! tip_is_in; then news="$name has moved since"
-		elif ! (find_verified && [ -z "$(changed "$from" "^$dir/verify\.md$|^$s$")" ]) 2>/dev/null; then news="this branch has changed since"
+		elif ! (find_verified && [ -z "$(changed "$from" "$(own_files)")" ]) 2>/dev/null; then news="this branch has changed since"
 		fi
 		if [ -n "$news" ]; then
+			if is_small "$dir"; then
+				echo "READY, but $news. Before anything else, run $WF done: it brings $name in and repeats the project checks."
+				echo "next: $WF done"
+				return
+			fi
 			echo "VERIFIED, but $news. Before anything else, run $WF done: it brings $name in, repeats the project checks and says whether a new verification is needed."
 			echo "next: $WF done (if you are the verifier, report this instead)"
 			return
 		fi
 		overlaps
-		cat <<EOF
-VERIFIED: finish the pull request$(! is_small "$dir" || echo " (open it now if there is none)"), in this order:
-1. Put the table from $dir/verify.md, and any HUMAN rows for the person to check, in the pull request description.$(! is_small "$dir" || echo " Say there that this change had no research, plan or approval, because: $(get "$s" small)")
+		if is_small "$dir"; then human= report="what you changed"; cat <<EOF
+READY: the project checks pass on this small change. Finish its pull request, in this order:
+1. Open it if there is none. Its description says what changed, what you ran to see it work and what you saw, and that it had no research, plan, approval or independent verification, because: $(get "$s" small)
+2. Mark the pull request ready for review.
+3. Read what the hosting platform reports for it (checks, merge blockers). If a check fails because of this change, fix the code, commit, and run $WF done.
+EOF
+		else human=" and $dir/verify.md has no HUMAN rows" report="the verdict"; cat <<EOF
+VERIFIED: finish the pull request, in this order:
+1. Put the table from $dir/verify.md, and any HUMAN rows for the person to check, in the pull request description.
 2. Mark the pull request ready for review.
 3. Read what the hosting platform reports for it (checks, merge blockers). If a check fails because of this task's code, run $WF reverify, fix the code, commit, and run $WF done.
 EOF
+		fi
 		if [ "$mode" = auto ] && [ "$(get "$s" merge)" = yes ]; then
-			echo "4. Merge permission is recorded. When the checks pass and $dir/verify.md has no HUMAN rows, run $WF next again, since $base may have moved: if it prints this same list, merge the pull request at once. Otherwise report to the person and wait."
+			echo "4. Merge permission is recorded. When the checks pass$human, run $WF next again, since $base may have moved: if it prints this same list, merge the pull request at once. Otherwise report to the person and wait."
 			echo "next: merge when the checks pass"
 		else
-			echo "4. Report the verdict and the pull request to the person. Merging is theirs; right before it, $WF next says whether $base has moved."
+			echo "4. Report $report and the pull request to the person. Merging is theirs; right before it, $WF next says whether $base has moved."
 			echo "next: report to the person"
 		fi
 	;;
@@ -503,26 +528,26 @@ check_report() { # check_report <dir> [<verdict of a finished task>]: print prob
 check_task() { # check_task <id>: print problems; return 1 if any
 	id=$1 dir=$TASKS/$1 s=$TASKS/$1/status bad=0
 	phase=$(get "$s" phase) mode=$(get "$s" mode) merge=$(get "$s" merge)
-	case $phase in research|plan|approval|implement|verify|verified|blocked) ;; *) echo "$s: unknown phase '$phase'"; return 1 ;; esac
+	case $phase in research|plan|approval|implement|verify|verified|ready|blocked) ;; *) echo "$s: unknown phase '$phase'"; return 1 ;; esac
 	case $mode in human) ;; auto) [ -n "$(get "$s" autonomy)" ] || { echo "$s: autonomous mode without the person's recorded words"; bad=1; } ;; *) echo "$s: unknown mode '$mode'"; bad=1 ;; esac
 	case $merge in no) ;; yes) [ "$mode" = auto ] || { echo "$s: merge permission outside autonomous mode"; bad=1; } ;; *) echo "$s: merge must be yes or no"; bad=1 ;; esac
-	if is_small "$dir"; then # it has no research and no approval, but says why
+	if is_small "$dir"; then # it has nothing but its code, and says why
 		[ -n "$(get "$s" small)" ] || { echo "$s: small path without its reason"; bad=1; }
-		case $phase in
-		implement|verify|verified|blocked) ;;
-		*) echo "$s: a task on the small path cannot be in $phase"; bad=1 ;;
-		esac
-	else case $phase in plan|approval|implement|verify|verified|blocked)
+		case $phase in implement|ready) ;; *) echo "$s: a small change cannot be in $phase"; bad=1 ;; esac
+		return $bad
+	fi
+	case $phase in ready) echo "$s: only a small change ends without verification"; bad=1 ;; esac
+	case $phase in plan|approval|implement|verify|verified|blocked)
 		[ -s "$dir/research.md" ] || { echo "$dir: research.md missing"; bad=1; } ;;
-	esac; fi
+	esac
 	case $phase in approval|implement|verify|verified|blocked)
-		[ -n "$(acs "$dir")" ] || { [ "$phase" = implement ] && small_unverified; } || { echo "$dir/plan.md: no acceptance criteria"; bad=1; } ;;
+		[ -n "$(acs "$dir")" ] || { echo "$dir/plan.md: no acceptance criteria"; bad=1; } ;;
 	esac
 	case $phase in implement|verify|verified|blocked)
 		by=$(get "$s" approved_by)
-		is_small "$dir" || { [ -n "$by" ] && [ -n "$(get "$s" approval)" ]; } || { echo "$s: no approval recorded"; bad=1; }
+		[ -n "$by" ] && [ -n "$(get "$s" approval)" ] || { echo "$s: no approval recorded"; bad=1; }
 		case $by in self*) [ "$mode" = auto ] || { echo "$s: self-approval without recorded autonomy"; bad=1; } ;; esac
-		{ [ "$phase" = implement ] && small_unverified; } || [ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || { echo "$dir/plan.md: changed after approval (run: $WF replan --reason \"<why>\")"; bad=1; } ;;
+		[ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || { echo "$dir/plan.md: changed after approval (run: $WF replan --reason \"<why>\")"; bad=1; } ;;
 	esac
 	case $phase in verified) check_report "$dir" PASS || bad=1 ;; esac
 	case $phase in blocked) [ "$(get "$s" failures)" -ge 3 ] 2>/dev/null || { echo "$s: blocked before three failed verifications"; bad=1; } ;; esac
@@ -542,7 +567,7 @@ cmd_new() {
 $dirty"
 	base=$(base_branch) cur=$(current_branch)
 	open=$(branch_task)
-	if [ -n "$open" ] && [ "$cur" != "$base" ] && [ "$(get "$TASKS/$open/status" phase)" != verified ]; then
+	if [ -n "$open" ] && [ "$cur" != "$base" ] && ! is_over "$(get "$TASKS/$open/status" phase)"; then
 		die "task $open is still open on branch $cur; finish it first ($WF next)"
 	fi
 	fetched=; if fetch_all; then fetched=1; fi
@@ -591,7 +616,10 @@ cmd_done() {
 		commit_push "wf: $id research done" ;;
 	plan)
 		no_code plan planning
-		check_criteria
+		[ -n "$(acs "$dir")" ] || die "$dir/plan.md has no '- AC-N: <criterion>' lines under '## Acceptance criteria'"
+		dup=$(acs "$dir" | sort | uniq -d)
+		[ -z "$dup" ] || die "$dir/plan.md: duplicate criterion ids: $dup"
+		! grep -q '<doing X>' "$dir/plan.md" || die "$dir/plan.md still has the example criterion '<doing X> shows <Y>'"
 		[ "$(get "$s" mode)" = auto ] || check_summary
 		put "$s" phase approval
 		commit_push "wf: $id plan ready for approval" ;;
@@ -599,8 +627,8 @@ cmd_done() {
 		if [ "$(get "$s" mode)" = auto ]; then die "approve first: $WF approve --auto"; fi
 		die "the plan is waiting for the person's approval; record it with: $WF approve --by \"<name>\" --quote \"<their words>\"" ;;
 	implement)
-		if is_small "$dir"; then check_criteria; fi
-		small_unverified || [ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || die "plan.md changed after approval$(! is_small "$dir" || echo " (on the small path: after verification started)"): run $WF replan --reason \"<why>\""
+		if is_small "$dir"; then find_tip; check_small; guide "$id"; return; fi
+		[ "$(get "$s" plan_sha)" = "$(plan_sha "$dir")" ] || die "plan.md changed after approval: run $WF replan --reason \"<why>\""
 		no_pending
 		from=$(merge_base)
 		[ -n "$(changed "$from" "^$dir/")" ] || die "no changes outside $dir yet"
@@ -608,20 +636,13 @@ cmd_done() {
 			from=$(entered implement)
 			[ -n "$(changed "$from" "^$dir/")" ] || die "nothing changed outside $dir since the task came back to implementation; fix the code first"
 		fi
-		if is_small "$dir"; then
-			n=$(small_size)
-			[ "$n" -le "$SMALL_LINES" ] || die "this change has $n added and removed lines; a small one has at most $SMALL_LINES. Run $WF replan --reason \"<why>\": the task then starts again at Research, and your commits stay"
-		fi
 		# What is checked and verified is what will land.
 		find_tip; bring_in
-		project_checks || die "the project checks fail (sh scripts/check.sh):
-$(printf '%s\n' "$out" | tail -n 20)"
-		# From here on the criteria of a small change are as fixed as an approved plan.
-		! small_unverified || put "$s" plan_sha "$(plan_sha "$dir")"
+		need_checks
 		start_verification "wf: $id implemented" ;;
 	verify)
 		find_verified
-		other=$(changed "$from" "^$dir/verify\.md$|^$s$")
+		other=$(changed "$from" "$(own_files)")
 		[ -z "$other" ] || die "the verifier changes nothing but $dir/verify.md; changed:
 $other"
 		problems=$(check_report "$dir") || die "$dir/verify.md is incomplete:
@@ -649,6 +670,9 @@ $problems"
 	verified)
 		find_tip
 		if ! landed; then check_again; fi ;;
+	ready)
+		find_tip; find_verified
+		if ! landed && ! { tip_is_in && [ -z "$(changed "$from" "$(own_files)")" ]; }; then check_small; fi ;;
 	blocked) ;;
 	esac
 	guide "$id"
@@ -661,7 +685,7 @@ check_again() { # before a verified task lands: judge it together with what the 
 	# The files of the task: as verified, and as they are now.
 	ours=$(git diff --name-only --no-renames "$(git merge-base "$from" "${tip:-$from}" || echo "$from")" "$from")
 	bring_in "$WF reverify && "
-	since=$(changed "$from" "^$dir/verify\.md$|^$s$")
+	since=$(changed "$from" "$(own_files)")
 	if [ -z "$since" ] && [ "$(git rev-parse HEAD)" = "$was" ]; then return 0; fi
 	ours=$(echo "$ours"; changed "$(merge_base)" "^$dir/")
 	both=$(echo "$since" | grep -v "^$dir/" | grep -Fx -e "$(echo "$ours" | grep .)" || true)
@@ -725,7 +749,6 @@ cmd_small() {
 	[ "$(get "$s" path)" != full ] || die "this task turned out not to be small; do every step ($WF next)"
 	[ "$(get "$s" phase)" = research ] || die "only a task in research can take the small path; the phase is $(get "$s" phase)"
 	[ "$(research_skeleton "$id")" != "$(cat "$dir/research.md")" ] || rm -f "$dir/research.md"
-	small_skeleton "$id" > "$dir/plan.md"
 	put "$s" path small; put "$s" small "$reason"; put "$s" phase implement
 	commit_push "wf: $id takes the small path"
 	guide "$id"
@@ -743,7 +766,6 @@ cmd_replan() {
 	if is_small "$dir"; then # it had no research: every step from the start
 		no_pending
 		to=research; put "$s" path full; put "$s" small ""
-		[ "$(small_skeleton "$id")" != "$(cat "$dir/plan.md")" ] || rm -f "$dir/plan.md"
 		[ -f "$dir/research.md" ] || research_skeleton "$id" > "$dir/research.md"
 	fi
 	rm -f "$dir/verify.md"
@@ -790,7 +812,8 @@ records() { # tasks that are not on the default branch yet, the last one to move
 				t = order[i]; ref = best[t]; p = F[ref, t, "phase"]
 				d = "refs/remotes/origin/" F[ref, t, "base"]; if (!(d in last)) d = "refs/heads/" F[ref, t, "base"]
 				# On the default branch already, unless its own branch reopened it since.
-				if (F[d, t, "phase"] == "verified" && (!mine[t] || (p == "verified" && F[ref, t, "verify_from"] == F[d, t, "verify_from"]))) continue
+				q = F[d, t, "phase"]
+				if ((q == "verified" || q == "ready") && (!mine[t] || (p == q && F[ref, t, "verify_from"] == F[d, t, "verify_from"]))) continue
 				print t, p, F[ref, t, "mode"], last[ref], F[ref, t, "branch"], ref
 			}
 		}'
@@ -804,7 +827,7 @@ open_tasks() {
 
 touches() { # touches <ref> <task> <phase>: files the task changed on that ref, or its plan names
 	git diff --name-only --no-renames "$tip...$1" 2>/dev/null || true
-	case $3 in verify|verified|blocked) return 0 ;; plan) git show "$1:$TASKS/$2/research.md" 2>/dev/null | cited_paths - ;; esac
+	case $3 in verify|verified|ready|blocked) return 0 ;; plan) git show "$1:$TASKS/$2/research.md" 2>/dev/null | cited_paths - ;; esac
 	git show "$1:$TASKS/$2/plan.md" 2>/dev/null | awk '/^## Acceptance criteria/ { exit } { print }' | cited_paths -
 }
 some_of() { # some_of <lines>: the first four, on one line

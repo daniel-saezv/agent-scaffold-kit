@@ -289,9 +289,8 @@ check "recorded merge permission allows merging after checks" has "$out" "Merge 
 check "check passes on an autonomous task" wf check
 
 # ---------------------------------------------------------------------------
-# The small path: no research, plan or approval, and everything else.
+# The small path: only the code, its tests, the project checks and a pull request.
 # ---------------------------------------------------------------------------
-small_plan() { printf '# Plan\n\n## Request\n\nGreet by name.\n\n## Acceptance criteria\n\n%s\n' "${1:-- AC-1: running \`sh app.sh Ann\` prints \`hello Ann\`}" > "docs/tasks/$id/plan.md"; }
 new_repo small; out=$(wf new greet); id=$(basename "$(ls -d docs/tasks/*/)")
 check "the first step offers the small path" has "$out" "sh .agents/wf.sh small --reason"
 refuse "the small path needs a reason" "say why the change is small and clear" small
@@ -300,33 +299,51 @@ check "small moves to implement" [ "$(phase)" = implement ]
 check "the wf line names the small path" has "$out" "mode=human path=small"
 check "it has its own guide" has "$out" "IMPLEMENT: make a small, clear change"
 WORDS_SMALL=$(echo "$out" | wc -w)
-check "it leaves no empty research behind" [ ! -e "docs/tasks/$id/research.md" ]
-check "check accepts a small task without research and approval" wf check
+check "its record is the status alone" [ "$(ls "docs/tasks/$id")" = status ]
+check "check accepts it" wf check
 check "its step is pushed" [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "refs/heads/task/$id" | cut -f1)" ]
 check "it is on its own branch" [ "$(git symbolic-ref HEAD)" = "refs/heads/task/$id" ]
-implement_code Ann
-refuse "a small change needs criteria too" "no '- AC-N" done
-small_plan "- AC-1: <doing X> shows <Y>"; refuse "and not the example one" "example criterion" done
-small_plan; touch BROKEN; git add BROKEN; git commit -q -m broken
+refuse "a small change needs a change" "no changes outside" done
+implement_code Ann; echo x > notes
+refuse "and a committed one" "commit your changes first" done
+rm notes; touch BROKEN; git add BROKEN; git commit -q -m broken
 refuse "the project checks judge a small change" "project checks fail" done
-git rm -q BROKEN; git commit -q -m fixed; q wf done
-check "a small change goes to a verifier" [ "$(phase)" = verify ]
-check "check accepts it there" wf check
-small_plan "- AC-1: running \`sh app.sh\` prints something"
-refuse "its criteria are fixed once verification starts" "changed after approval" check
-git checkout -q -- docs/tasks; fill_verify FAIL FAIL; q wf done
-small_plan "- AC-1: running \`sh app.sh\` prints something"; implement_code easier
-refuse "also after a failed one" "after verification started" done
-git checkout -q -- docs/tasks; q wf done; fill_verify PASS PASS; out=$(wf done)
-check "a small change is verified like any other" [ "$(phase)" = verified ]
-check "the end says to open its pull request" has "$out" "open it now if there is none"
+check "a refused one stays in implement" [ "$(phase)" = implement ]
+git rm -q BROKEN; git commit -q -m fixed; out=$(wf done)
+check "a small change ends without a verifier" [ "$(phase)" = ready ]
+check "and is not called verified" sh -c '! printf "%s" "$1" | grep -q VERIFIED' sh "$out"
+check "the end says to open its pull request" has "$out" "Open it if there is none"
 check "and to say what it skipped and why" has "$out" "because: one line, and the request says the output"
-WORDS_VERIFIEDSMALL=$(echo "$out" | wc -w)
+check "merging stays with the person" has "$out" "Merging is theirs"
+WORDS_READY=$(echo "$out" | wc -w)
 check "check accepts it at the end" wf check
+check "the end is pushed" [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "refs/heads/task/$id" | cut -f1)" ]
+was=$(git rev-parse HEAD); q wf done
+check "done again changes nothing" [ "$(git rev-parse HEAD)" = "$was" ]
+refuse "there is no verification to reopen" "only a verified task" reverify
+touch BROKEN; git add BROKEN; git commit -q -m "one more"
+check "code after the end asks for the checks again" has "$(wf next)" "READY, but this branch has changed since"
+refuse "which it must pass" "project checks fail" done
+git rm -q BROKEN; git commit -q -m fixed; out=$(wf done)
+check "then it is ready again" has "$out" "READY: the project checks pass"
+i=0; while [ $i -lt 201 ]; do echo "# line $i"; i=$((i + 1)); done >> app.sh; git commit -q -am "much more"
+refuse "it cannot grow after the end either" "a small one has at most 200" done
+git reset -q --hard HEAD~1
+git clone -q "$TMP/small.git" "$TMP/smallother"; cd "$TMP/smallother"; echo other > other; git add other; git commit -q -m other; git push -q origin main; cd "$TMP/small"
+check "it notices that main has moved" has "$(wf next)" "READY, but origin/main has moved since"
+out=$(wf done); check "done brings main in" [ -f other ]
+check "and it is ready with it" has "$out" "READY: the project checks pass"
 sed 's/^small=.*/small=/' "docs/tasks/$id/status" > "$TMP/s"; cp "$TMP/s" "docs/tasks/$id/status"
 refuse "check refuses a small path without its reason" "small path without its reason" check
+sed 's/^phase=.*/phase=verified/' "docs/tasks/$id/status" > "$TMP/s"; cp "$TMP/s" "docs/tasks/$id/status"
+refuse "check refuses to call a small change verified" "a small change cannot be in verified" check
+git checkout -q -- docs/tasks; check "it is still an open task" has "$(wf status)" "phase=ready"
+git push -q origin HEAD:main
+check "next says when it has landed" has "$(wf next)" "LANDED"
+check "then it is no open task" has "$(wf status)" "no open tasks"
+q wf new another; check "and the branch can take the next one" [ "$(ls docs/tasks | wc -l)" -eq 2 ]
 
-at research outgrown; q wf small --reason "looks small"; small_plan
+at research outgrown; q wf small --reason "looks small"; id=$(basename "$(ls -d docs/tasks/*/)")
 i=0; while [ $i -lt 201 ]; do echo "# line $i"; i=$((i + 1)); done >> app.sh; git commit -q -am "much more"
 refuse "a change of more than 200 lines is not small" "a small one has at most 200" done
 echo x > notes; refuse "leaving the small path needs committed changes" "commit your changes first" replan --reason "grew"; rm notes
@@ -345,12 +362,17 @@ check "check accepts it after the approval" wf check
 at plan late; refuse "after research there is no small path" "only a task in research" small --reason "small after all"
 at implement forged; sed -e 's/^approval=.*/approval=/' -e 's/^approved_by=.*/approved_by=/' "docs/tasks/$id/status" > "$TMP/s"; cp "$TMP/s" "docs/tasks/$id/status"
 refuse "a full task still needs its approval" "no approval recorded" check
-new_repo smallauto; q wf new greet; q wf autonomy --by Ann --quote "do it all"; q wf small --reason "one line"; id=$(basename "$(ls -d docs/tasks/*/)")
-small_plan; implement_code Ann; q wf done; fill_verify PASS PASS; q wf done
-check "the small path works in autonomous mode" [ "$(phase)" = verified ]
-new_repo smallsecond; git checkout -q -b claude/two; i=0; while [ $i -lt 300 ]; do echo "line $i"; i=$((i + 1)); done > big; git add big; git commit -q -m big
-q wf new greet; q wf small --reason "one line"; id=$(basename "$(ls -d docs/tasks/*/)"); small_plan; implement_code Ann; q wf done
-check "work the branch had before does not count for its size" [ "$(phase)" = verify ]
+git checkout -q -- docs/tasks; sed 's/^phase=.*/phase=ready/' "docs/tasks/$id/status" > "$TMP/s"; cp "$TMP/s" "docs/tasks/$id/status"
+refuse "and cannot end without its verification" "only a small change ends without verification" check
+new_repo smallauto; q wf new greet; q wf autonomy --by Ann --quote "do it all and merge" --merge; q wf small --reason "one line"; implement_code Ann; out=$(wf done)
+check "the small path works in autonomous mode" [ "$(phase)" = ready ]
+check "with the merge permission the person gave" has "$out" "Merge permission is recorded. When the checks pass, run"
+lines() { i=0; while [ $i -lt "$1" ]; do echo "line $i"; i=$((i + 1)); done; }
+new_repo smallsecond; git checkout -q -b claude/two; lines 300 > big; git add big; git commit -q -m big
+q wf new greet; q wf small --reason "one line"; implement_code Ann; q wf done
+check "work the branch had before does not count for its size" [ "$(phase)" = ready ]
+git clone -q "$TMP/smallsecond.git" "$TMP/smallthird"; cd "$TMP/smallthird"; lines 300 > other; git add other; git commit -q -m other; git push -q origin main; cd "$TMP/smallsecond"
+check "nor does what main brings in" has "$(wf done)" "READY: the project checks pass"
 
 # ---------------------------------------------------------------------------
 # A task behaves the same in every clone, and missing data refuses a step.
@@ -784,7 +806,7 @@ fi
 # ---------------------------------------------------------------------------
 block_words=$(awk '/rpi-kit:begin read-first/ { on = 1; next } /rpi-kit:end read-first/ { on = 0 } on' "$KIT/seeds/AGENTS.md" | wc -w)
 check "the always-read block is at most 300 words ($block_words)" [ "$block_words" -le 300 ]
-for g in RESEARCH SMALL PLAN PLANOVER APPROVAL APPROVALOVER IMPLEMENT VERIFY VERIFIEDSMALL UNCOUNTED VERIFIED VERIFIEDOVER MOVED BLOCKED; do
+for g in RESEARCH SMALL PLAN PLANOVER APPROVAL APPROVALOVER IMPLEMENT VERIFY READY UNCOUNTED VERIFIED VERIFIEDOVER MOVED BLOCKED; do
 	eval "w=\$WORDS_$g"
 	check "the $g guide is at most 220 words ($w)" [ "$w" -le 220 ]
 done
