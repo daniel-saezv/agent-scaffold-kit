@@ -52,11 +52,11 @@ new_repo() {
 
 write_research() {
 	d=$(ls -d docs/tasks/*/ | tail -n 1)
-	printf '# Research\n\n## Request\n\nMake app.sh greet by name.\n\n## Findings\n\n`app.sh` prints a fixed greeting.\nNobody else calls it.\n' > "${d}research.md"
+	printf '# Research\n\n## Request\n\nMake app.sh greet by name.\n\n## Why not small\n\nIn doubt about a.\n\n## Findings\n\n`app.sh` prints a fixed greeting.\nNobody else calls it.\n' > "${d}research.md"
 }
 write_plan() { # write_plan [<extra criterion line>]
 	d=$(ls -d docs/tasks/*/ | tail -n 1)
-	printf '# Plan\n\n## Changes\n\napp.sh takes a name.\n\n## Acceptance criteria\n\n- AC-1: running `sh app.sh Ann` prints `hello Ann`\n%s\n## Risks and out of scope\n\nNone.\n' "${1:-}" > "${d}plan.md"
+	printf '# Plan\n\n## Summary\n\nWill change: the greeting names the person.\nWill not change: nothing else.\nYou decide: nothing.\n\n## Changes\n\napp.sh takes a name.\n\n## Acceptance criteria\n\n- AC-1: running `sh app.sh Ann` prints `hello Ann`\n%s\n## Risks and out of scope\n\nNone.\n' "${1:-}" > "${d}plan.md"
 }
 implement_code() { printf '#!/bin/sh\necho "hello ${1:-}"\n# %s\n' "${1:-}" > app.sh; git add app.sh; git commit -q -m "greet by name"; }
 fixed_message() { t=$(basename "$(ls -d docs/tasks/*/ | tail -n 1)"); echo "Verify task $t: run \"sh .agents/wf.sh next $t\" and follow it as the verifier."; }
@@ -111,6 +111,9 @@ d=$(ls -d docs/tasks/*/ | tail -n 1)
 printf '# Research\n\n## Findings\n\nThe greeting is fixed.\nIt has no options.\nIt is short.\n' > "${d}research.md"
 refuse "research refuses findings that cite no existing file" "cites no existing file" done
 write_research
+sed 's/^In doubt about a\.//' "${d}research.md" > "$TMP/r"; cp "$TMP/r" "${d}research.md"
+refuse "research must say why the change is not small" "under '## Why not small'" done
+write_research
 echo x >> app.sh
 refuse "research refuses code changes" "research changes no code" done
 git checkout -q app.sh
@@ -124,9 +127,18 @@ refuse "plan refuses the example criterion" "example criterion" done
 write_plan "- AC-1: duplicate"
 refuse "plan refuses duplicate ids" "duplicate criterion ids" done
 write_plan
+cp "${d}plan.md" "$TMP/plan.bak"
+grep -v '^Will not change:' "$TMP/plan.bak" > "${d}plan.md"
+refuse "plan refuses a summary without what will not change" "says nothing after 'Will not change:'" done
+sed 's/^You decide:.*/**You decide:**/' "$TMP/plan.bak" > "${d}plan.md"
+refuse "plan refuses a summary that is silent on the decisions" "says nothing after 'You decide:'" done
+awk '{ print } /^You decide:/ { for (i = 0; i < 150; i++) printf "word "; print "" }' "$TMP/plan.bak" > "${d}plan.md"
+refuse "plan refuses a summary that is too long" "it may have at most 160" done
+awk '/^You decide:/ { print "\n- **You decide:**\n\n  1. Is \"hello\" right? I propose yes."; next } { print } /^## Changes/ { for (i = 0; i < 300; i++) printf "word "; print "" }' "$TMP/plan.bak" > "${d}plan.md"
 out=$(wf done)
-check "plan done moves to approval" [ "$(phase)" = approval ]
+check "plan done moves to approval, with a short summary and long details" [ "$(phase)" = approval ]
 check "approval stops for the person" has "$out" "STOP: wait for the person to approve"
+check "approval sends the summary only" has "$out" 'Send them the "## Summary"'
 WORDS_APPROVAL=$(echo "$out" | wc -w)
 refuse "done cannot pass approval" "waiting for the person's approval" done
 refuse "approve needs who and their words" "record who approved" approve --by Ann
@@ -263,8 +275,10 @@ wf new greet >/dev/null
 refuse "autonomy needs the person's words" "record the person's own words" autonomy --by Ann
 wf autonomy --by Ann --quote "Run it to the end and merge it if it passes" --merge >/dev/null
 check "autonomy records the mode and merge permission" sh -c 'grep -q "^mode=auto$" docs/tasks/*/status && grep -q "^merge=yes$" docs/tasks/*/status'
-write_research; wf done >/dev/null; write_plan
+write_research; plan_step="$(wf done; cat docs/tasks/*/plan.md)"
+write_plan; awk '/^## Summary/ { off = 1 } /^## Changes/ { off = 0 } !off' docs/tasks/*/plan.md > "$TMP/p"; cat "$TMP/p" > "$(ls docs/tasks/*/plan.md)"
 out=$(wf done)
+check "an autonomous plan needs no summary" sh -c '! printf "%s\n" "$1" | grep -q Summary' sh "$plan_step"
 check "autonomous approval is self-approval" has "$out" "next: sh .agents/wf.sh approve --auto"
 check "autonomous approval does not stop" sh -c '! printf "%s\n" "$1" | grep -q "^STOP:"' sh "$out"
 wf approve --auto >/dev/null
@@ -273,6 +287,70 @@ implement_code; wf done >/dev/null; fill_verify PASS PASS
 out=$(wf done)
 check "recorded merge permission allows merging after checks" has "$out" "Merge permission is recorded"
 check "check passes on an autonomous task" wf check
+
+# ---------------------------------------------------------------------------
+# The small path: no research, plan or approval, and everything else.
+# ---------------------------------------------------------------------------
+small_plan() { printf '# Plan\n\n## Request\n\nGreet by name.\n\n## Acceptance criteria\n\n%s\n' "${1:-- AC-1: running \`sh app.sh Ann\` prints \`hello Ann\`}" > "docs/tasks/$id/plan.md"; }
+new_repo small; out=$(wf new greet); id=$(basename "$(ls -d docs/tasks/*/)")
+check "the first step offers the small path" has "$out" "sh .agents/wf.sh small --reason"
+refuse "the small path needs a reason" "say why the change is small and clear" small
+out=$(wf small --reason "one line, and the request says the output")
+check "small moves to implement" [ "$(phase)" = implement ]
+check "the wf line names the small path" has "$out" "mode=human path=small"
+check "it has its own guide" has "$out" "IMPLEMENT: make a small, clear change"
+WORDS_SMALL=$(echo "$out" | wc -w)
+check "it leaves no empty research behind" [ ! -e "docs/tasks/$id/research.md" ]
+check "check accepts a small task without research and approval" wf check
+check "its step is pushed" [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "refs/heads/task/$id" | cut -f1)" ]
+check "it is on its own branch" [ "$(git symbolic-ref HEAD)" = "refs/heads/task/$id" ]
+implement_code Ann
+refuse "a small change needs criteria too" "no '- AC-N" done
+small_plan "- AC-1: <doing X> shows <Y>"; refuse "and not the example one" "example criterion" done
+small_plan; touch BROKEN; git add BROKEN; git commit -q -m broken
+refuse "the project checks judge a small change" "project checks fail" done
+git rm -q BROKEN; git commit -q -m fixed; q wf done
+check "a small change goes to a verifier" [ "$(phase)" = verify ]
+check "check accepts it there" wf check
+small_plan "- AC-1: running \`sh app.sh\` prints something"
+refuse "its criteria are fixed once verification starts" "changed after approval" check
+git checkout -q -- docs/tasks; fill_verify FAIL FAIL; q wf done
+small_plan "- AC-1: running \`sh app.sh\` prints something"; implement_code easier
+refuse "also after a failed one" "after verification started" done
+git checkout -q -- docs/tasks; q wf done; fill_verify PASS PASS; out=$(wf done)
+check "a small change is verified like any other" [ "$(phase)" = verified ]
+check "the end says to open its pull request" has "$out" "open it now if there is none"
+check "and to say what it skipped and why" has "$out" "because: one line, and the request says the output"
+WORDS_VERIFIEDSMALL=$(echo "$out" | wc -w)
+check "check accepts it at the end" wf check
+sed 's/^small=.*/small=/' "docs/tasks/$id/status" > "$TMP/s"; cp "$TMP/s" "docs/tasks/$id/status"
+refuse "check refuses a small path without its reason" "small path without its reason" check
+
+at research outgrown; q wf small --reason "looks small"; small_plan
+i=0; while [ $i -lt 201 ]; do echo "# line $i"; i=$((i + 1)); done >> app.sh; git commit -q -am "much more"
+refuse "a change of more than 200 lines is not small" "a small one has at most 200" done
+echo x > notes; refuse "leaving the small path needs committed changes" "commit your changes first" replan --reason "grew"; rm notes
+out=$(wf replan --reason "it grew")
+check "a small task that grows starts again at research" [ "$(phase)" = research ]
+check "and is not offered the small path again" sh -c '! printf "%s" "$1" | grep -q "small --reason"' sh "$out"
+refuse "nor can it take it" "turned out not to be small" small --reason "again"
+check "check accepts it" wf check
+write_research; sed '/^## Why not small/,/^In doubt/d' "docs/tasks/$id/research.md" > "$TMP/r"; cp "$TMP/r" "docs/tasks/$id/research.md"; q wf done
+check "the code it already has does not stop its research" [ "$(phase)" = plan ]
+q wf done; check "its plan needs a summary for the person" [ "$(phase)" = plan ]
+write_plan; q wf done; check "and an approval" [ "$(phase)" = approval ]
+q wf approve --by Ann --quote yes; q wf done
+check "then its size does not matter" [ "$(phase)" = verify ]
+check "check accepts it after the approval" wf check
+at plan late; refuse "after research there is no small path" "only a task in research" small --reason "small after all"
+at implement forged; sed -e 's/^approval=.*/approval=/' -e 's/^approved_by=.*/approved_by=/' "docs/tasks/$id/status" > "$TMP/s"; cp "$TMP/s" "docs/tasks/$id/status"
+refuse "a full task still needs its approval" "no approval recorded" check
+new_repo smallauto; q wf new greet; q wf autonomy --by Ann --quote "do it all"; q wf small --reason "one line"; id=$(basename "$(ls -d docs/tasks/*/)")
+small_plan; implement_code Ann; q wf done; fill_verify PASS PASS; q wf done
+check "the small path works in autonomous mode" [ "$(phase)" = verified ]
+new_repo smallsecond; git checkout -q -b claude/two; i=0; while [ $i -lt 300 ]; do echo "line $i"; i=$((i + 1)); done > big; git add big; git commit -q -m big
+q wf new greet; q wf small --reason "one line"; id=$(basename "$(ls -d docs/tasks/*/)"); small_plan; implement_code Ann; q wf done
+check "work the branch had before does not count for its size" [ "$(phase)" = verify ]
 
 # ---------------------------------------------------------------------------
 # A task behaves the same in every clone, and missing data refuses a step.
@@ -598,7 +676,7 @@ q advance verified; out=$(wf next)
 check "so does the verified step" has "$out" "Overlap: open task $first"
 WORDS_VERIFIEDOVER=$(echo "$out" | wc -w)
 clone pair pair-c; echo x > notes.txt; git add notes.txt; git commit -q -m notes; git push -q origin main; q wf new third
-printf '# R\n\n## Findings\n\n`notes.txt` says and/or x.\nmore\nmore\n' > "docs/tasks/$(date +%Y%m%d)-third/research.md"
+printf '# R\n\n## Why not small\n\nIn doubt.\n\n## Findings\n\n`notes.txt` says and/or x.\nmore\nmore\n' > "docs/tasks/$(date +%Y%m%d)-third/research.md"
 out=$(wf done)
 check "different files are not an overlap" sh -c '! printf "%s" "$1" | grep -q Overlap' sh "$out"
 
@@ -706,7 +784,7 @@ fi
 # ---------------------------------------------------------------------------
 block_words=$(awk '/rpi-kit:begin read-first/ { on = 1; next } /rpi-kit:end read-first/ { on = 0 } on' "$KIT/seeds/AGENTS.md" | wc -w)
 check "the always-read block is at most 300 words ($block_words)" [ "$block_words" -le 300 ]
-for g in RESEARCH PLAN PLANOVER APPROVAL APPROVALOVER IMPLEMENT VERIFY UNCOUNTED VERIFIED VERIFIEDOVER MOVED BLOCKED; do
+for g in RESEARCH SMALL PLAN PLANOVER APPROVAL APPROVALOVER IMPLEMENT VERIFY VERIFIEDSMALL UNCOUNTED VERIFIED VERIFIEDOVER MOVED BLOCKED; do
 	eval "w=\$WORDS_$g"
 	check "the $g guide is at most 220 words ($w)" [ "$w" -le 220 ]
 done
