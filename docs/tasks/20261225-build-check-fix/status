@@ -1,4 +1,4 @@
-phase=fix
+phase=ready
 mode=human
 merge=no
 base=main
@@ -12,4 +12,4 @@ autonomy_by=
 autonomy=
 path=
 small=
-verify_from=0040349c2dcd4b3dc2a830b7f3c3dec2544996bc
+verify_from=d1bbf858412314c45f39b685ce69f074530b50f0
