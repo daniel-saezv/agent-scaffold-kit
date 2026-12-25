@@ -62,7 +62,7 @@ The first three phases come from the **Research → Plan → Implement (RPI)** p
 Clone the kit at a release tag and run the installer against your repository:
 
 ```sh
-git clone --depth 1 --branch v0.9.1 https://github.com/daniel-saezv/agent-scaffold-kit.git
+git clone --depth 1 --branch v0.9.2 https://github.com/daniel-saezv/agent-scaffold-kit.git
 sh agent-scaffold-kit/scripts/install.sh --dry-run /path/to/your-repo
 sh agent-scaffold-kit/scripts/install.sh /path/to/your-repo
 ```
@@ -82,8 +82,8 @@ You can also let an agent install it: point it at [`skills/install-rpi-kit/SKILL
 Clone the version you want and run the upgrade from that checkout:
 
 ```sh
-sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.9.1
-sh scripts/upgrade.sh --yes /path/to/your-repo 0.9.1
+sh scripts/upgrade.sh --dry-run /path/to/your-repo 0.9.2
+sh scripts/upgrade.sh --yes /path/to/your-repo 0.9.2
 ```
 
 Every change needs consent, and a repository that is already current is left alone. To let an agent do it, share [`skills/upgrade-rpi-kit/SKILL.md`](skills/upgrade-rpi-kit/SKILL.md).
