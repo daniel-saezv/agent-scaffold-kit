@@ -156,7 +156,12 @@ refuse "the checker cannot change code" "changes nothing but" done
 git checkout -q app.sh; implement_code tampered
 refuse "nor commit code" "changes nothing but" done
 git reset -q --hard HEAD~1
-fill_check 1 serious "something breaks"
+fill_check; cp "${d}check.md" "$TMP/none"
+for line in '- serious: it breaks' '1. serious: it breaks' '- 1 Serious: it breaks' 'It breaks.' ''; do
+	sed "s/^none\$/$line/" "$TMP/none" > "${d}check.md"
+	refuse "a finding in another form is not dropped ($line)" "every line under '## Findings'" done
+done
+git checkout -q -- docs; fill_check 1 serious "something breaks"
 refuse "a finding needs its script" "every finding needs one line" done
 mkdir -p "${d}check"; echo 'exit 0' > "${d}check/1.sh"
 refuse "a script must show its defect" "does not show its defect" done
@@ -180,8 +185,10 @@ WORDS_FIX=$(echo "$out" | wc -w)
 refuse "fix refuses while a script shows its defect" "check/1.sh does not pass (exit status 10)" done
 fix_code Ann
 refuse "every finding counts" "check/2.sh does not pass" done
-echo 'exit 0' > "${d}check/2.sh"; git commit -q -am "make it pass"
+echo 'exit 0' > "${d}check/2.sh"
 refuse "the scripts stay as the checker wrote them" "the checker's scripts in" done
+git commit -q -am "make it pass"
+refuse "also when the change is committed" "the checker's scripts in" done
 git revert --no-edit HEAD >/dev/null
 sed 's/^- 2 minor.*/- 2 minor: nothing/' "${d}check.md" > "$TMP/c"; cp "$TMP/c" "${d}check.md"
 refuse "so do its findings" "only add lines to" done
@@ -201,7 +208,7 @@ check "it marks the pull request ready before reporting" [ "${r:-99}" -lt "${t:-
 check "merging stays with the person" has "$out" "Merging is theirs"
 check "check passes on a ready task" wf check
 check "the task branch was pushed whole" [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "refs/heads/task/$id" | cut -f1)" ]
-at check clean-check; fill_check; out=$(wf done)
+at check clean-check; fill_check; sed 's/^none$/- None./' "$(last)check.md" > "$TMP/c"; cp "$TMP/c" "$(last)check.md"; out=$(wf done)
 check "a check that finds nothing makes the task ready" [ "$(phase)" = ready ]
 check "and its pull request says so" has "$out" "found nothing"
 
@@ -214,7 +221,7 @@ edit 's/^merge=no/merge=yes/' status; refuse "check refuses merging outside auto
 edit 's/^phase=ready/phase=done/' status; refuse "check refuses an unknown phase" "unknown phase" check; restore
 rm "${d}check.md"; refuse "check refuses a ready task without its check" "check.md: missing" check; restore
 printf '# Request\n' > "${d}request.md"; refuse "check refuses a ready task without its request" "word for word" check; restore
-write_proposal; refuse "check refuses a proposal nobody agreed to" "has not agreed" check; restore
+write_proposal; edit 's/^proposal_sha=.*/proposal_sha=open/' status; refuse "check refuses a proposal nobody agreed to" "has not agreed" check; restore
 
 # ---------------------------------------------------------------------------
 # Asking the person first.
@@ -246,10 +253,23 @@ check "it is recorded" grep -q '^approval=Yes, but say hi$' "${d}status"
 check "the checker can read it" grep -q '^Yes, but say hi$' "${d}request.md"
 check "build no longer offers to ask" sh -c '! printf "%s" "$1" | grep -q "wf.sh ask"' sh "$out"
 refuse "nothing is asked twice by accident" "nothing was asked" approve --by Ann --quote yes
+out=$(wf reopen --reason "Ann wants it faster too")
+check "new work after an answer can ask again" has "$out" "run sh .agents/wf.sh ask"
+wf ask >/dev/null; check "with a new proposal" [ "$(grep -c '^## Proposal$' "${d}request.md")-$(grep -c '^## Earlier proposal$' "${d}request.md")" = 1-1 ]
+git reset -q --hard HEAD~1; git push -q -f origin HEAD
 cp "${d}request.md" "$TMP/agreed"; sed 's/^Will not change:.*/Will not change: little./' "$TMP/agreed" > "${d}request.md"
 refuse "a proposal changed after the answer needs a new one" "as it is now" done
 cp "$TMP/agreed" "${d}request.md"; q wf done
 check "what was agreed goes on to the check" [ "$(phase)" = check ]
+at ask granted; refuse "a waiting task cannot be reopened past the person" "waits for the person's answer" reopen --reason "never mind"
+out=$(wf autonomy --by Ann --quote "decide it all yourself")
+check "granting autonomy answers what was asked" has "$out" "BUILD:"
+implement_code; q wf done; check "and the task goes on" [ "$(phase)" = check ]
+at build headings; printf '# Request\n\n## Request\n\n## Problem\n\nIt does not greet.\n\n## Proposal\n\nGreet by name.\n' > "$(last)request.md"
+q wf ask; check "the person's own headings are not taken for a proposal" [ "$(grep -c '^Will change:$' "$(last)request.md")-$(phase)" = 1-build ]
+at build headings-2; printf '# Request\n\n## Request\n\n## Problem\n\nIt does not greet.\n\n## Proposal\n\nGreet by name.\n' > "$(last)request.md"
+implement_code; q wf done; check "nor do they stop Build" [ "$(phase)" = check ]
+cd "$TMP/asks"
 refuse "after building it is too late to ask" "ask before you build" ask
 
 # ---------------------------------------------------------------------------
@@ -278,6 +298,12 @@ implement_code undone; echo bye > farewell; git add farewell; git commit -q -m f
 refuse "a fix must keep the old findings fixed" "check/1.sh does not pass" done
 fix_code again; q wf done
 check "then it is ready again" [ "$(phase)" = ready ]
+at fix unfixed; out=$(wf reopen --reason "more")
+check "a reopened task is told that old findings count" has "$out" "What an earlier check found counts"
+implement_code more; q wf done; fill_check; q wf done
+check "a finding that was never fixed is not lost" [ "$(phase)" = fix ]
+fix_code; q wf done; check "until it is fixed" [ "$(phase)" = ready ]
+cd "$TMP/assigned"
 
 # status sees open work on other branches.
 git checkout -q main; git branch -q -D claude/assigned
@@ -540,6 +566,12 @@ q git merge origin/main; implement_code Both; q wf done
 check "after resolving it, done goes on" [ "$(phase)" = check ]
 at fix fresh-fix; fix_code; on_main other new; q wf done
 check "so does the end of the fix" [ "$(phase)-$(cat other)" = ready-new ]
+at build fix-shared; on_main app.sh "$LONG"; git pull -q --no-rebase --no-edit origin main
+write_request; printf '%s\n# task\n' "$LONG" > app.sh; git commit -q -am "task"; q wf done
+mkdir -p "$(last)check"; echo 'grep -q "^# fixed" app.sh || exit 10' > "$(last)check/1.sh"; fill_check 1 serious "it is not fixed"; q wf done
+echo '# fixed' >> app.sh; git commit -q -am "fix"; on_main app.sh "$(printf '%s\n' "$LONG" | sed 's/# a/# A/')"; out=$(wf done)
+check "a file of the task that changed there meanwhile needs a new check" [ "$(phase)" = check ]
+check "which is told why" has "$out" "so it needs a new one: app.sh"
 
 at ready apart; on_main other new
 out=$(wf next)
@@ -711,14 +743,25 @@ for v in 0.8.0 0.8.1 0.10.0; do
 		clone "old-$v-$p" "old-$v-$p-b"; upgrade; out=$(wf next)
 		case $p in
 		approval) check "a $v task still waits for the person ($p)" has "$out" "STOP: wait for the person's answer"
-			check "and sends them the summary of its plan" has "$out" 'the "## Summary" of' ;;
-		blocked) check "a $v task still waits for the person ($p)" has "$out" "what docs/tasks/$id/verify-fail-*.md marks FAIL" ;;
+			check "and sends them the summary of its plan" has "$out" 'the "## Summary" of'
+			grep -v '^## Summary' "$(last)plan.md" > "$TMP/p"; cat "$TMP/p" > "$(last)plan.md"
+			check "or, without one, what the plan will change" has "$(wf next)" "plan.md will change and each decision"
+			git checkout -q -- docs ;;
+		blocked) check "a $v task still waits for the person ($p)" has "$out" "what docs/tasks/$id/verify-fail-*.md marks FAIL"
+			sed -e 's/^mode=.*/mode=auto/' -e 's/^autonomy=.*/autonomy=go/' "$(last)status" > "$TMP/s"; cat "$TMP/s" > "$(last)status"
+			check "in autonomous mode too" has "$(wf next)" "STOP: wait for the person's answer"
+			git checkout -q -- docs ;;
 		*) check "a $v task in $p goes on with Build" has "$out" "BUILD:" ;;
 		esac
 		check "a $v task in $p is still valid" wf check
 		check "a $v task in $p can be finished in another clone" advance ready
 	done
 	at verified "old-$v-done"; upgrade; check "a finished $v task stays valid" wf check
+	sed -e 's/^mode=.*/mode=auto/' -e 's/^merge=.*/merge=yes/' -e 's/^autonomy=.*/autonomy=go/' "$(last)status" > "$TMP/s"; cat "$TMP/s" > "$(last)status"
+	check "it can be merged with that permission" has "$(wf next)" "next: merge when the checks pass"
+	echo '| AC-2 | `none` | a person must look | HUMAN |' >> "$(last)verify.md"; out=$(wf next)
+	check "but not before a person did what it leaves to them" has "$out" "which they must check first"
+	check "so it is not merged" has "$out" "next: report to the person"; git checkout -q -- docs
 	on_main other new; q wf done
 	check "a finished $v task is brought up to date" [ "$(phase)-$(cat other)" = verified-new ]
 	check "and its record still holds" wf check
